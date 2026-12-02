@@ -181,14 +181,20 @@ function Understood({ p, busy, onSave, onNote, onEdit }) {
   </div>`;
 }
 
+// The tiles of the forms by hand: a deadline's hourglass (the feed's mark), an event's flag, a grade's check
+const FORM_ICONS = {
+  deadline: '<path d="M7 3h10M7 21h10M8 3v3l4 6 4-6V3M8 21v-3l4-6 4 6v3"/>',
+  event: '<path d="M5 21V4h12l-2 4 2 4H5"/>',
+  grade: '<path d="M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M9 14l2 2 4-4"/>',
+};
+
 export function AddSheet({ shared, course, onClose, onOut }) {
   const { data, error: loadError } = useLoad("/add", onOut);
   const [place, setPlace] = useState(null);           // {class_uid} or {} (the inbox); null until loaded
-  const [mode, setMode] = useState(null);             // note, deadline, event, grade
+  const [mode, setMode] = useState(null);             // null (the menu), or a form: deadline, event, grade
   const [line, setLine] = useState("");
   const [proposal, setProposal] = useState(null);
   const [form, setForm] = useState({});               // a manual form's first values (from the model)
-  const [note, setNote] = useState("");
   const [incoming, setIncoming] = useState(null);     // shared {files, text}
   const [progress, setProgress] = useState("");
   const { busy, error, run } = useAct();
@@ -206,7 +212,7 @@ export function AddSheet({ shared, course, onClose, onOut }) {
     if (shared !== "1") return;
     sharedFiles().then((found) => {
       setIncoming(found);
-      if (found.text) { setNote(found.text); setMode("note"); }
+      if (found.text) setLine(found.text);
     });
   }, [shared]);
 
@@ -221,7 +227,7 @@ export function AddSheet({ shared, course, onClose, onOut }) {
     try {
       const answer = await upload(files, place || {});
       if (answer.error && !(answer.added && answer.added.length)) throw new ApiError(400, answer.error);
-      const notePending = fromShare && mode === "note" && note.trim();
+      const notePending = fromShare && line.trim();
       if (fromShare) setIncoming({ files: [], text: "" });
       if (!notePending) await forgetShared();
       if (answer.error) {  // some went in, some did not: say both, and stay open
@@ -232,6 +238,7 @@ export function AddSheet({ shared, course, onClose, onOut }) {
     } finally { setProgress(""); }
   });
   const pick = (name) => inputs[name].current && inputs[name].current.click();
+  const open = (what) => { setForm(place && place.course ? { course: place.course } : {}); setMode(what); };
   const chosen = (event) => { const files = [...event.target.files]; event.target.value = ""; send(files); };
   const saveNote = (text) => run(async () => {
     done(await api("POST", "/add/note", { text, ...(place || {}) }), t("noteSaved"));
@@ -250,63 +257,60 @@ export function AddSheet({ shared, course, onClose, onOut }) {
   };
 
   // Typed text is not lost to a stray tap above the sheet
-  const typed = line.trim() || (mode === "note" && note.trim()) || proposal;
+  const typed = line.trim() || proposal;
   const leave = () => { if (!typed || confirm(t("dropTyped"))) onClose(); };
   return html`<div class="scrim" onClick=${leave}></div>
     <section class="sheet" role="dialog" aria-label=${t("add")}><div>
       <div class="grab" aria-hidden="true"></div>
-      <h1>${t("add")}</h1>
+      ${mode === null ? html`<h1>${t("add")}</h1>` : html`<div style="display:flex;align-items:center;gap:12px">
+        <button class="rb" type="button" aria-label=${t("back")} onClick=${() => setMode(null)}>${icon(ICONS.back)}</button>
+        <h1>${t({ deadline: "newDeadline", event: "newEvent", grade: "newGrade" }[mode])}</h1></div>`}
       <div class="err" role="alert">${loadError}</div>
       ${shared === "lost" && html`<div class="hint">${t("shareLost")}</div>`}
       ${data && place !== null && html`
-        ${data.library && html`<${Place} data=${data} place=${place} setPlace=${setPlace} />`}
-        ${incoming && incoming.files.length > 0 && html`<div class="box stack" style="gap:8px">
-          <span class="lab">${t("sharedN", { n: incoming.files.length })}</span>
-          <div class="mut small">${incoming.files.map((f) => f.name).join(", ")}</div>
-          <button class="btn" disabled=${busy} onClick=${() => send(incoming.files, true)}>${t("addThem")}</button>
-        </div>`}
-        ${data.library && html`<div class="grid4">
-          <button class="tile" disabled=${busy} onClick=${() => pick("photo")}>${icon(ICONS.camera, 24)}${t("photo")}</button>
-          <button class="tile" disabled=${busy} onClick=${() => pick("gallery")}>${icon(ICONS.gallery, 24)}${t("gallery")}</button>
-          <button class="tile" disabled=${busy} onClick=${() => pick("file")}>${icon(ICONS.file, 24)}${t("fileTile")}</button>
-          <button class="tile" disabled=${busy} aria-pressed=${mode === "note"}
-                  onClick=${() => setMode(mode === "note" ? null : "note")}>${icon(ICONS.note, 24)}${t("noteLink")}</button>
-          <input ref=${inputs.photo} type="file" accept="image/*" capture="environment" multiple hidden onChange=${chosen} />
-          <input ref=${inputs.gallery} type="file" accept="image/*,video/*" multiple hidden onChange=${chosen} />
-          <input ref=${inputs.file} type="file" multiple hidden onChange=${chosen} />
-        </div>`}
-        ${progress && html`<div class="note">${progress}</div>`}
-        ${mode === "note" && html`<form class="stack" style="gap:10px" onSubmit=${(e) => {
-          e.preventDefault(); saveNote(note);
-        }}>
-          <textarea class="field area" rows="4" placeholder=${t("notePlaceholder")} value=${note}
-                    onInput=${(e) => setNote(e.target.value)}></textarea>
-          <button class="btn" type="submit" disabled=${busy || !note.trim()}>${t("saveNote")}</button>
-        </form>`}
-        <span class="lab">${t("oneLine")}</span>
-        ${data.line ? html`<form class="acts" onSubmit=${read}>
-            <input class="field" style="flex:1 1 200px;width:auto" placeholder=${t("linePlaceholder")} value=${line}
-                   maxlength="500" onInput=${(e) => { setLine(e.target.value); setProposal(null); }} />
-            <button class="btn" style="flex:0 0 auto;padding:0 18px" type="submit"
-                    disabled=${busy || !line.trim()}>${t("readLine")}</button>
+        ${mode === null ? html`
+          ${data.library && html`<${Place} data=${data} place=${place} setPlace=${setPlace} />`}
+          ${incoming && incoming.files.length > 0 && html`<div class="box stack" style="gap:8px">
+            <span class="lab">${t("sharedN", { n: incoming.files.length })}</span>
+            <div class="mut small">${incoming.files.map((f) => f.name).join(", ")}</div>
+            <button class="btn" disabled=${busy} onClick=${() => send(incoming.files, true)}>${t("addThem")}</button>
+          </div>`}
+          <div class="grid3">
+            ${data.library && html`
+              <button class="tile" disabled=${busy} onClick=${() => pick("photo")}>${icon(ICONS.camera, 24)}${t("photo")}</button>
+              <button class="tile" disabled=${busy} onClick=${() => pick("gallery")}>${icon(ICONS.gallery, 24)}${t("gallery")}</button>
+              <button class="tile" disabled=${busy} onClick=${() => pick("file")}>${icon(ICONS.file, 24)}${t("fileTile")}</button>
+              <input ref=${inputs.photo} type="file" accept="image/*" capture="environment" multiple hidden onChange=${chosen} />
+              <input ref=${inputs.gallery} type="file" accept="image/*,video/*" multiple hidden onChange=${chosen} />
+              <input ref=${inputs.file} type="file" multiple hidden onChange=${chosen} />`}
+            ${["deadline", "event", ...(data.grades ? ["grade"] : [])].map((what) => html`<button key=${what}
+              class="tile" disabled=${busy} onClick=${() => open(what)}>${icon(FORM_ICONS[what], 24)}${t(
+                { deadline: "deadline", event: "eventWord", grade: "gradeWord" }[what])}</button>`)}
+          </div>
+          ${progress && html`<div class="note">${progress}</div>`}
+          <form class="stack" style="gap:8px" onSubmit=${data.line ? read : (e) => { e.preventDefault(); saveNote(line.trim()); }}>
+            <textarea class="field area" rows="2" maxlength="2000" style="min-height:64px" value=${line}
+              placeholder=${data.line ? t("anyText") : t("anyNote")} aria-label=${data.line ? t("anyText") : t("anyNote")}
+              onInput=${(e) => { setLine(e.target.value); setProposal(null); }}></textarea>
+            ${line.trim() && !proposal && html`<div class="acts">
+              ${data.line && html`<button class="btn" style="flex:1 1 auto" type="submit" disabled=${busy}>
+                ${t("readLine")}</button>`}
+              ${data.library && html`<button class=${data.line ? "sec" : "btn"} style="flex:1 1 auto"
+                type=${data.line ? "button" : "submit"} disabled=${busy}
+                onClick=${data.line ? () => saveNote(line.trim()) : undefined}>${t("saveNote")}</button>`}
+            </div>`}
+            ${!line.trim() && html`<div class="mut small">${data.line ? t("anyHint") : t("lineOff")}</div>`}
           </form>
-          <div class="mut small">${t("lineHint")}</div>`
-          : html`<div class="note small">${t("lineOff")}</div>`}
-        ${proposal && html`<${Understood} p=${proposal} busy=${busy} onSave=${saveProposal}
-          onNote=${() => saveNote(proposal.line)}
-          onEdit=${() => { setForm(proposal); setMode(proposal.kind); setProposal(null); }} />`}
-        <span class="lab">${t("byHand")}</span>
-        <div class="acts">
-          ${["deadline", "event", ...(data.grades ? ["grade"] : [])].map((what) => html`<button key=${what}
-            class="sec" aria-pressed=${mode === what} onClick=${() => { setForm(place && place.course ? { course: place.course } : {}); setMode(mode === what ? null : what); }}>
-            ${t({ deadline: "deadline", event: "eventWord", grade: "gradeWord" }[what])}</button>`)}
-        </div>
-        ${mode === "deadline" && html`<${DeadlineForm} key=${JSON.stringify(form)} courses=${data.courses}
-          start=${form} busy=${busy} onSave=${(v) => byHand("deadline", v)} />`}
-        ${mode === "event" && html`<${EventForm} key=${JSON.stringify(form)} start=${form} busy=${busy}
-          onSave=${(v) => byHand("event", v)} />`}
-        ${mode === "grade" && html`<${GradeForm} courses=${data.courses} course=${place && place.course} busy=${busy}
-          onSave=${(v) => byHand("grade", v)} />`}`}
+          ${proposal && html`<${Understood} p=${proposal} busy=${busy} onSave=${saveProposal}
+            onNote=${() => saveNote(proposal.line)}
+            onEdit=${() => { setForm(proposal); setMode(proposal.kind); setProposal(null); }} />`}`
+        : html`
+          ${mode === "deadline" && html`<${DeadlineForm} key=${JSON.stringify(form)} courses=${data.courses}
+            start=${form} busy=${busy} onSave=${(v) => byHand("deadline", v)} />`}
+          ${mode === "event" && html`<${EventForm} key=${JSON.stringify(form)} start=${form} busy=${busy}
+            onSave=${(v) => byHand("event", v)} />`}
+          ${mode === "grade" && html`<${GradeForm} courses=${data.courses} course=${place && place.course} busy=${busy}
+            onSave=${(v) => byHand("grade", v)} />`}`}`}
       <div class="err" role="alert">${error}</div>
       <button class="sec wide" onClick=${leave}>${t("close")}</button>
     </div></section>`;

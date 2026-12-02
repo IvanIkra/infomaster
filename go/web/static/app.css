@@ -434,3 +434,5 @@ div.stat { cursor: default; }
 .row.sheetrow > a.sec { flex: 0 0 auto; text-decoration: none; color: inherit; }
 a.btn { text-decoration: none; }
 input[type="search"].field { -webkit-appearance: none; appearance: none; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid3 .tile { min-height: 76px; padding: 10px; font-size: 13px; overflow-wrap: anywhere; }

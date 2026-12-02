@@ -822,7 +822,9 @@ decides what:
   sends a test; the feed offers them once on a device without them (except an iPhone outside the Home Screen, where
   the app says to add it first). The service worker shows a message and, on a tap, brings the app to its screen.
 
-**«+»** (step 16.5, D64, `web/quick.py`). One button for everything added by hand:
+**«+»** (step 16.5, D64, `web/quick.py`). One button for everything added by hand. The sheet is one menu: the
+place, a grid of tiles (photo of the board, from the gallery, file, deadline, event, grade) and one text field below
+them for a note, a link or a line for the model; a tile of a form opens that form alone, with a way back:
 
 - material for the library (D58, source `web`): a photo of the board (the camera), photos and videos from the
   gallery, any files (a recording too: the file input cannot record sound, iOS opens the video camera for it), a
@@ -830,8 +832,9 @@ decides what:
   «Another» lists the classes of the last week, and «No class» sends it to the library's inbox. Files are written to
   disk as they come (`POST /web/api/add/files`, multipart: `class_uid` or `course` first, then the files; a refused
   file stops the upload and the ones before it stay). Every addition is journaled with its undo (`remove_material`);
-- one line (`POST /web/api/add/line`): Haiku (task `quick`, within the daily limit; no key or the limit spent: «add
-  by hand») is given today, the lenses with their other names and the classes of the next three weeks, and answers
+- one line (`POST /web/api/add/line`, the text field's «Read»; «Save the note» beside it saves the text as it is,
+  and without the key it is the only button): Haiku (task `quick`, within the daily limit; no key or the limit
+  spent: «add by hand») is given today, the lenses with their other names and the classes of the next three weeks, and answers
   what the line is (a deadline, an event or a note), its course among the lenses, the date, and a sentence on how it
   read the date. The server checks the answer (an unknown course or a bad date is dropped; a deadline without a date
   is a note) and nothing is saved before the owner confirms: «Save», «No, save it as a note», or «Edit» into the
