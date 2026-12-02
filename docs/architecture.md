@@ -1215,7 +1215,7 @@ own; Claude is an optional door, not the brain (D53).
       and the own calendars, and stays in its lens.
     - 19.6 deleting a document of the knowledge base (done, D92): `delete_document` and a cross in the course's
       knowledge base, undone for 30 days.
-- Stage 20: HSE App X beyond the deadlines (02.12.2026). What the app's API has was taken from public reverses
+- Stage 20: HSE App X beyond the deadlines (02.12.2026; 20.1 deployed the same day). What the app's API has was taken from public reverses
   of the app and checked on the owner's account read-only.
     - 20.1 people, groups, rooms and free rooms (done, D93, D94): a search of HSE App X's directory with the
       timetable of anyone found, and the rooms free for a window, in the web app («+») and the connector
