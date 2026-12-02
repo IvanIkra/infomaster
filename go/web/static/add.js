@@ -181,6 +181,109 @@ function Understood({ p, busy, onSave, onNote, onEdit }) {
   </div>`;
 }
 
+// A voice recording made in the page: the phone's file input cannot record sound (iOS opens the video camera for
+// it), so the microphone goes through MediaRecorder. The screen is kept awake while it records: a locked phone stops
+// the page. The recording is uploaded as one audio file, as a picked one would be.
+const RECORD_TYPES = [["audio/mp4", "m4a"], ["audio/webm;codecs=opus", "webm"], ["audio/webm", "webm"],
+                      ["audio/ogg;codecs=opus", "ogg"]];
+export const canRecord = () => typeof MediaRecorder !== "undefined" && !!(navigator.mediaDevices &&
+  navigator.mediaDevices.getUserMedia);
+const two = (n) => String(n).padStart(2, "0");
+const elapsed = (seconds) => (seconds >= 3600 ? Math.floor(seconds / 3600) + ":" : "") +
+  two(Math.floor(seconds / 60) % 60) + ":" + two(seconds % 60);
+
+function Recorder({ busy, onRecorded, onPickFile, onCancel, onState }) {
+  const [state, setState] = useState("idle");          // idle, recording, saving
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState("");
+  const live = useRef(null);                            // {recorder, stream, chunks, timer, lock, type, ext, keep}
+  const release = () => {
+    const r = live.current;
+    if (!r) return;
+    clearInterval(r.timer);
+    r.stream.getTracks().forEach((track) => track.stop());
+    if (r.lock) r.lock.release().catch(() => {});
+  };
+  useEffect(() => () => {                               // the sheet closed: nothing keeps the microphone
+    const r = live.current;
+    if (r) { r.keep = false; if (r.recorder.state !== "inactive") r.recorder.stop(); release(); }
+  }, []);
+  useEffect(() => { if (onState) onState(state); }, [state]);
+  // A screen lock dropped when the page was hidden is asked for again when it comes back
+  useEffect(() => {
+    const back = async () => {
+      const r = live.current;
+      if (r && state === "recording" && document.visibilityState === "visible" && navigator.wakeLock) {
+        try { r.lock = await navigator.wakeLock.request("screen"); } catch { /* not granted: recording goes on */ }
+      }
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [state]);
+
+  const start = async () => {
+    setError("");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setError(t("micDenied"));
+      return;
+    }
+    const [type, ext] = RECORD_TYPES.find(([mime]) => MediaRecorder.isTypeSupported(mime)) || ["", "webm"];
+    const recorder = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+    const r = { recorder, stream, chunks: [], ext, keep: true, lock: null, timer: null };
+    live.current = r;
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
+    recorder.onstop = () => {
+      release();
+      live.current = null;
+      setSeconds(0);
+      if (!r.keep || !r.chunks.length) { setState("idle"); return; }
+      const mime = (recorder.mimeType || type || "audio/webm").split(";")[0];
+      const now = new Date();
+      const name = `recording-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-` +
+        `${two(now.getHours())}${two(now.getMinutes())}.${r.ext}`;
+      setState("idle");
+      onRecorded(new File(r.chunks, name, { type: mime }));
+    };
+    recorder.start(10000);                              // a chunk every 10 s: a stop by the system keeps what came
+    const began = Date.now();
+    r.timer = setInterval(() => setSeconds(Math.floor((Date.now() - began) / 1000)), 500);
+    if (navigator.wakeLock) {
+      try { r.lock = await navigator.wakeLock.request("screen"); } catch { /* not granted: recording goes on */ }
+    }
+    setState("recording");
+  };
+  const stop = (keep) => {
+    const r = live.current;
+    if (!r) return;
+    r.keep = keep;
+    setState(keep ? "saving" : "idle");
+    if (r.recorder.state !== "inactive") r.recorder.stop();
+  };
+
+  return html`<div class="box stack rec" style="gap:10px">
+    <div class="err" role="alert">${error}</div>
+    ${state === "recording" ? html`
+      <div class="rec-now" aria-live="polite"><span class="rec-dot" aria-hidden="true"></span>
+        <b>${elapsed(seconds)}</b><span class="mut small">${t("recordingNow")}</span></div>
+      <div class="note small">${t("keepScreenOn")}</div>
+      <div class="acts">
+        <button class="btn" onClick=${() => stop(true)}>${icon(ICONS.check)}${t("stopAndSave")}</button>
+        <button class="sec danger" onClick=${() => stop(false)}>${t("discard")}</button>
+      </div>`
+    : html`
+      <button class="btn" disabled=${busy || state === "saving"} onClick=${start}>
+        ${icon(ICONS.mic)}${t("startRecording")}</button>
+      <div class="acts">
+        <button class="sec" disabled=${busy} onClick=${onPickFile}>${icon(ICONS.file, 18)}${t("pickAudio")}</button>
+        <button class="sec" onClick=${onCancel}>${t("cancel")}</button>
+      </div>
+      <div class="note small">${t("longLecture")}</div>`}
+  </div>`;
+}
+
 export function AddSheet({ shared, course, onClose, onOut }) {
   const { data, error: loadError } = useLoad("/add", onOut);
   const [place, setPlace] = useState(null);           // {class_uid} or {} (the inbox); null until loaded
@@ -191,6 +294,7 @@ export function AddSheet({ shared, course, onClose, onOut }) {
   const [note, setNote] = useState("");
   const [incoming, setIncoming] = useState(null);     // shared {files, text}
   const [progress, setProgress] = useState("");
+  const [recording, setRecording] = useState("idle");  // the recorder's state: a stray tap must not lose it
   const { busy, error, run } = useAct();
   const inputs = { photo: useRef(null), audio: useRef(null), file: useRef(null) };
 
@@ -250,8 +354,10 @@ export function AddSheet({ shared, course, onClose, onOut }) {
   };
 
   // Typed text is not lost to a stray tap above the sheet
-  const typed = line.trim() || (mode === "note" && note.trim()) || proposal;
-  const leave = () => { if (!typed || confirm(t("dropTyped"))) onClose(); };
+  const typed = line.trim() || (mode === "note" && note.trim()) || proposal || recording === "recording";
+  const leave = () => {
+    if (!typed || confirm(t(recording === "recording" ? "dropRecording" : "dropTyped"))) onClose();
+  };
   return html`<div class="scrim" onClick=${leave}></div>
     <section class="sheet" role="dialog" aria-label=${t("add")}><div>
       <div class="grab" aria-hidden="true"></div>
@@ -267,14 +373,18 @@ export function AddSheet({ shared, course, onClose, onOut }) {
         </div>`}
         ${data.library && html`<div class="grid4">
           <button class="tile" disabled=${busy} onClick=${() => pick("photo")}>${icon(ICONS.camera, 24)}${t("photo")}</button>
-          <button class="tile" disabled=${busy} onClick=${() => pick("audio")}>${icon(ICONS.mic, 24)}${t("recording")}</button>
+          <button class="tile" disabled=${busy} aria-pressed=${mode === "record"} onClick=${() => (canRecord()
+            ? setMode(mode === "record" ? null : "record") : pick("audio"))}>${icon(ICONS.mic, 24)}${t("recording")}</button>
           <button class="tile" disabled=${busy} onClick=${() => pick("file")}>${icon(ICONS.file, 24)}${t("fileTile")}</button>
           <button class="tile" disabled=${busy} aria-pressed=${mode === "note"}
                   onClick=${() => setMode(mode === "note" ? null : "note")}>${icon(ICONS.note, 24)}${t("noteLink")}</button>
-          <input ref=${inputs.photo} type="file" accept="image/*" capture="environment" multiple hidden onChange=${chosen} />
-          <input ref=${inputs.audio} type="file" accept="audio/*" capture multiple hidden onChange=${chosen} />
+          <input ref=${inputs.photo} type="file" accept="image/*" multiple hidden onChange=${chosen} />
+          <input ref=${inputs.audio} type="file" accept="audio/*" multiple hidden onChange=${chosen} />
           <input ref=${inputs.file} type="file" multiple hidden onChange=${chosen} />
         </div>`}
+        ${mode === "record" && html`<${Recorder} busy=${busy} onState=${setRecording}
+          onRecorded=${(file) => { setMode(null); send([file]); }} onPickFile=${() => pick("audio")}
+          onCancel=${() => setMode(null)} />`}
         ${progress && html`<div class="note">${progress}</div>`}
         ${mode === "note" && html`<form class="stack" style="gap:10px" onSubmit=${(e) => {
           e.preventDefault(); saveNote(note);

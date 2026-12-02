@@ -824,7 +824,9 @@ decides what:
 
 **«+»** (step 16.5, D64, `web/quick.py`). One button for everything added by hand:
 
-- material for the library (D58, source `web`): a photo of the board (the camera), a recording, any files, a note or a
+- material for the library (D58, source `web`): a photo of the board (the camera or the gallery, the phone asks), a
+  recording (made in the page through the microphone, the screen kept awake, or an audio file picked: the file
+  input cannot record sound, and iOS opens the video camera for it), any files, a note or a
   link. It goes to the class in progress: one that starts within 20 minutes, is on, or ended within 90 minutes;
   «Another» lists the classes of the last week, and «No class» sends it to the library's inbox. Files are written to
   disk as they come (`POST /web/api/add/files`, multipart: `class_uid` or `course` first, then the files; a refused
