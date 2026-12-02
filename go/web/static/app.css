@@ -434,10 +434,3 @@ div.stat { cursor: default; }
 .row.sheetrow > a.sec { flex: 0 0 auto; text-decoration: none; color: inherit; }
 a.btn { text-decoration: none; }
 input[type="search"].field { -webkit-appearance: none; appearance: none; }
-
-/* the voice recorder of «+» */
-.rec-now { display: flex; align-items: center; gap: 10px; font-size: 22px; }
-.rec-now b { font-variant-numeric: tabular-nums; }
-.rec-dot { width: 12px; height: 12px; border-radius: 6px; background: var(--bad); animation: rec-blink 1.2s infinite; }
-@keyframes rec-blink { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
