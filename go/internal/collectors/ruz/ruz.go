@@ -71,6 +71,7 @@ type Class struct {
 	End       time.Time
 	Kind      string // "Лекция", "Seminar", "Ongoing interim assessment"
 	Room      string // "R609", "online" or ""
+	Building  string // "Трёхсвят": the building when it is not the home one (Pokrovka); "" for Pokrovka or none
 	Link      *string
 	Cancelled bool
 }
@@ -84,6 +85,7 @@ type Row struct {
 	End        string  `json:"end"`
 	Kind       string  `json:"kind"`
 	Room       string  `json:"room"`
+	Building   string  `json:"building"`
 	Link       *string `json:"link"`
 	Cancelled  bool    `json:"cancelled"`
 	DeadlineID *int64  `json:"deadline_id"`
@@ -103,6 +105,59 @@ func Room(location, description, address string) string {
 		return "online"
 	}
 	return ""
+}
+
+// buildings are the HSE buildings in Moscow by a word of their street, with the short name students use. Pokrovka
+// is home: no mark. A street not listed is shown as RUZ writes it.
+var buildings = []struct{ word, name string }{
+	{"покровск", ""},
+	{"трехсвят", "Трёхсвят"},
+	{"мясницк", "Мясницкая"},
+	{"басманн", "Басманная"},
+	{"шаболовк", "Шаболовка"},
+	{"кочновск", "Кочновский"},
+	{"таллинск", "Таллинская"},
+	{"пионерск", "Пионерская"},
+	{"хитровск", "Хитровский"},
+	{"вавилова", "Вавилова"},
+	{"ордынк", "Ордынка"},
+	{"солянк", "Солянка"},
+	{"армянск", "Армянский"},
+	{"петровк", "Петровка"},
+	{"кирпичн", "Кирпичная"},
+	{"колобовск", "Колобовский"},
+	{"славянск", "Славянская"},
+	{"бауманск", "Бауманская"},
+}
+
+// BuildingChars caps a street shown as RUZ writes it.
+const BuildingChars = 40
+
+// Building is the building of LOCATION's address, the part after the room ('109, Б. Трехсвятительский пер., д. 3'
+// -> 'Трёхсвят'): its short name, the street as written for one not listed, "" for Pokrovka, an online class or
+// LOCATION without an address.
+func Building(location string) string {
+	location = strings.TrimSpace(location)
+	if location == "" || matchAtStart(location) {
+		return ""
+	}
+	_, address, found := strings.Cut(location, ",")
+	address = strings.TrimSpace(address)
+	if !found || address == "" {
+		return ""
+	}
+	lower := strings.ReplaceAll(strings.ToLower(address), "ё", "е")
+	for _, b := range buildings {
+		if strings.Contains(lower, b.word) {
+			return b.name
+		}
+	}
+	street, _, _ := strings.Cut(address, ",")
+	street = strings.TrimSpace(street)
+	if runes := []rune(street); len(runes) > BuildingChars {
+		street = string(runes[:BuildingChars-1]) + "…"
+	}
+	return street
 }
 
 func matchAtStart(text string) bool {
@@ -172,7 +227,7 @@ func Parse(data []byte) ([]Class, error) {
 		}
 		kind, _, _ := strings.Cut(description, "\n")
 		classes = append(classes, Class{UID: uid, Subject: subject, Start: start, End: end,
-			Kind: strings.TrimSpace(kind), Room: Room(location, description, address),
+			Kind: strings.TrimSpace(kind), Room: Room(location, description, address), Building: Building(location),
 			Link: MeetingLink(location, description, address), Cancelled: strings.ToUpper(event.text("STATUS")) == "CANCELLED"})
 	})
 	if failed != nil {
@@ -272,7 +327,7 @@ func (r *Ruz) LastError() string {
 
 // --- reading ----------------------------------------------------------------------
 
-const columns = "id, uid, subject, start, end, kind, room, link, cancelled, deadline_id, seen_at, gone_at"
+const columns = "id, uid, subject, start, end, kind, room, building, link, cancelled, deadline_id, seen_at, gone_at"
 
 // Querier is what *sql.DB and *sql.Tx both do.
 type Querier interface {
@@ -283,7 +338,7 @@ type Querier interface {
 
 func scanRow(scan func(...any) error) (*Row, error) {
 	var row Row
-	err := scan(&row.ID, &row.UID, &row.Subject, &row.Start, &row.End, &row.Kind, &row.Room, &row.Link, &row.Cancelled,
+	err := scan(&row.ID, &row.UID, &row.Subject, &row.Start, &row.End, &row.Kind, &row.Room, &row.Building, &row.Link, &row.Cancelled,
 		&row.DeadlineID, &row.SeenAt, &row.GoneAt)
 	return &row, err
 }
@@ -359,7 +414,13 @@ func (r *Ruz) Run(ctx context.Context) error {
 type etag struct {
 	URL  string  `json:"url"`
 	Etag *string `json:"etag"`
+	// Fields is what the stored rows hold (FieldsNow): a tag saved before a field was added is not sent, so the
+	// next poll fills the field in every class of the feed.
+	Fields int `json:"fields,omitempty"`
 }
+
+// FieldsNow: 1 is the building (D87).
+const FieldsNow = 1
 
 // Poll fetches the feed once: the diff, or nil when the fetch failed (the classes stay as they were). An error is a
 // failure of the database, not of the source.
@@ -374,7 +435,7 @@ func (r *Ruz) Poll(ctx context.Context) (*Diff, error) {
 		return nil, err
 	}
 	var tag *string
-	if !relinked && count > 0 {
+	if !relinked && count > 0 && saved.Fields >= FieldsNow {
 		tag = saved.Etag
 	}
 	body, notModified, tag, failure := r.fetch(ctx, tag)
@@ -403,7 +464,7 @@ func (r *Ruz) Poll(ctx context.Context) (*Diff, error) {
 			return nil, err
 		}
 	}
-	if err := r.store.PutJSON(EtagKey, etag{URL: digest(r.URL), Etag: tag}); err != nil {
+	if err := r.store.PutJSON(EtagKey, etag{URL: digest(r.URL), Etag: tag, Fields: FieldsNow}); err != nil {
 		return nil, err
 	}
 	r.recovered()
@@ -544,9 +605,9 @@ func (r *Ruz) Sync(classes []Class, relinked bool) (*Diff, error) {
 		start, end := item.Start.In(clock.TZ).Format(clock.LocalLayout), item.End.In(clock.TZ).Format(clock.LocalLayout)
 		old := stored[item.UID]
 		if old == nil {
-			if _, err := tx.Exec("insert into classes(uid, subject, start, end, kind, room, link, cancelled, seen_at) "+
-				"values(?, ?, ?, ?, ?, ?, ?, ?, ?)", item.UID, item.Subject, start, end, item.Kind, item.Room, item.Link,
-				item.Cancelled, now); err != nil {
+			if _, err := tx.Exec("insert into classes(uid, subject, start, end, kind, room, building, link, cancelled, "+
+				"seen_at) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", item.UID, item.Subject, start, end, item.Kind, item.Room,
+				item.Building, item.Link, item.Cancelled, now); err != nil {
 				return nil, err
 			}
 			if !diff.First && start <= horizon {
@@ -558,9 +619,9 @@ func (r *Ruz) Sync(classes []Class, relinked bool) (*Diff, error) {
 			}
 			continue
 		}
-		if _, err := tx.Exec("update classes set subject = ?, start = ?, end = ?, kind = ?, room = ?, link = ?, "+
-			"cancelled = ?, seen_at = ?, gone_at = null where uid = ?", item.Subject, start, end, item.Kind, item.Room,
-			item.Link, item.Cancelled, now, item.UID); err != nil {
+		if _, err := tx.Exec("update classes set subject = ?, start = ?, end = ?, kind = ?, room = ?, building = ?, "+
+			"link = ?, cancelled = ?, seen_at = ?, gone_at = null where uid = ?", item.Subject, start, end, item.Kind,
+			item.Room, item.Building, item.Link, item.Cancelled, now, item.UID); err != nil {
 			return nil, err
 		}
 		if kind := change(old, start, end, item); kind != "" {

@@ -98,6 +98,7 @@ func (d *Data) courseGrades(key string, names []string) (httpx.Object, error) {
 		new     bool
 	}
 	var tally []counted
+	var courseNow any // the course's grade by the first gradebook that counts one (D89)
 	found, err := d.books(key, names)
 	if err != nil {
 		return nil, err
@@ -264,9 +265,23 @@ func (d *Data) courseGrades(key string, names []string) (httpx.Object, error) {
 			v := float64(item.Value)
 			tally = append(tally, counted{&v, false, item.New})
 		}
+		targets := sheet.Targets()
+		var now any
+		if target := sheet.DefaultTarget(targets); target != "" {
+			if bd := sheet.Breakdown(target); bd != nil {
+				tab, col := calc.Split(target)
+				now = httpx.Object{{Key: "cell", Value: bd.Cell}, {Key: "tab", Value: bd.Tab}, {Key: "name", Value: bd.Name},
+					{Key: "value", Value: bd.Value}, {Key: "how", Value: told(tab, col)}, {Key: "shares", Value: bd.Shares},
+					{Key: "parts", Value: bd.Parts}, {Key: "best", Value: bd.Best}}
+				if courseNow == nil {
+					courseNow = httpx.Object{{Key: "book", Value: sid}, {Key: "name", Value: bd.Name},
+						{Key: "value", Value: bd.Value}, {Key: "best", Value: bd.Best}}
+				}
+			}
+		}
 		booksOut = append(booksOut, httpx.Object{{Key: "id", Value: sid}, {Key: "url", Value: b.URL},
 			{Key: "label", Value: b.Label}, {Key: "name", Value: b.Name}, {Key: "summaries", Value: summaries},
-			{Key: "calc", Value: len(sheet.Targets()) > 0}})
+			{Key: "calc", Value: len(targets) > 0}, {Key: "now", Value: now}})
 	}
 	if d.Grades != nil {
 		// the grades added by hand: their course is a title, as «+» gives it
@@ -323,7 +338,8 @@ func (d *Data) courseGrades(key string, names []string) (httpx.Object, error) {
 		average = pyjson.Float(round1(sum / float64(len(values))))
 	}
 	return httpx.Object{{Key: "count", Value: len(values)}, {Key: "pending", Value: pending}, {Key: "new", Value: fresh},
-		{Key: "average", Value: average}, {Key: "works", Value: works}, {Key: "books", Value: booksOut}}, nil
+		{Key: "average", Value: average}, {Key: "now", Value: courseNow}, {Key: "works", Value: works},
+		{Key: "books", Value: booksOut}}, nil
 }
 
 // shownValue is a formula's value as JSON: a number as Python's float, a bool as 1.0 or 0.0.

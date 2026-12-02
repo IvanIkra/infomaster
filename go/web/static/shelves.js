@@ -107,6 +107,13 @@ const TEXTS = {
   calcAlready: ["reached already, whatever you get", "уже есть при любом результате"],
   ofMax: ["of {max}", "из {max}"],
   notYetShort: ["not graded", "не оценено"],
+  nowTitle: ["The grade now", "Итог сейчас"],
+  avgOfWorks: ["average of works {v}", "среднее по работам {v}"],
+  bestIs: ["the rest at the maximum: up to {v}", "если остальное на максимум — до {v}"],
+  bringsTitle: ["What each work brings", "Что даёт каждая работа"],
+  sumIs: ["together {v}, the sheet rounds it to {r}", "вместе {v}, таблица округляет до {r}"],
+  noShares: ["The formula is not a plain sum of the works: the calculator shows how each one moves it.",
+    "Формула — не простая сумма работ: как каждая меняет итог, покажет калькулятор."],
 };
 const KINDS = { photo: ["photo", "фото"], audio: ["audio", "аудио"], video: ["video", "видео"],
                 notes: ["notes", "конспект"], slides: ["slides", "слайды"], sheet: ["sheet", "листочек"],
@@ -301,11 +308,17 @@ export function GradesList({ course, onOut }) {
   const state = (sid) => (status ? status.sheets.find((b) => b.id === sid) : null);
   return html`<${Screen} title=${(data && data.title) || course} sub=${t("grades")} back=${lensBack(course)}
       error=${error || act.error}>
-    ${g && html`<div class="stat dark grade-hero">
+    ${g && html`${g.now ? html`<div class="stat dark grade-hero">
+        <span class="lab">${s("nowTitle")} · ${g.now.name}</span>
+        <big>${numOf(g.now.value)}</big>
+        <small>${[g.now.best !== null && s("bestIs", { v: numOf(g.now.best) }),
+          g.average !== null && s("avgOfWorks", { v: dec(g.average) }),
+          g.pending > 0 && s("pendingN", { n: g.pending })].filter(Boolean).join(" · ")}</small></div>`
+      : html`<div class="stat dark grade-hero">
         <span class="lab">${t("byCourse")}</span>
         <big>${g.average === null ? "—" : String(g.average).replace(".", getDecimal())}<small> / 10</small></big>
         <small>${[g.count > 0 && t("worksN", { n: g.count }), g.pending > 0 && s("pendingN", { n: g.pending })]
-          .filter(Boolean).join(" · ") || t("noGrades")}</small></div>
+          .filter(Boolean).join(" · ") || t("noGrades")}</small></div>`}
       ${g.books.map((b) => {
         const st = state(b.id), works = g.works.filter((w) => w.book === b.id);
         const tabs = [...new Set(works.map((w) => w.tab))];
@@ -320,6 +333,7 @@ export function GradesList({ course, onOut }) {
               ${icon(ICONS.edit, 16)}${s("bookSettings")}</a>
             <a class="sec" href=${b.url} target="_blank" rel="noopener">${icon(ICONS.link, 16)}${m("open")}</a>
           </div>
+          ${b.now && html`<${GradeNow} now=${b.now} />`}
           ${tabs.map((tab) => html`<div key=${tab} class="box">
             ${tab && html`<div class="lab" style="padding-top:10px">${tab}</div>`}
             ${works.filter((w) => w.tab === tab).map((w) => html`<${GradeRow} key=${w.id} w=${w} />`)}</div>`)}
@@ -344,6 +358,32 @@ export function GradesList({ course, onOut }) {
 // and cells it is counted from with the sheet's values, any of them changed to see the grade counted again as the
 // sheet would, and «How much is needed»: the least result on one of them for a grade. Nothing is saved.
 const dec = (v) => String(v).replace(".", getDecimal());
+const numOf = (v) => (v === null || v === undefined || v === "" ? "—" : typeof v === "number"
+  ? dec(Math.round(v * 100) / 100) : String(v));
+
+// How a gradebook counts the course's grade now (D89): its value as the sheet counts it, the formula in words, every
+// work it is counted from with what that work brings (when the formula is a sum of shares), and how high it can still
+// go with what is not graded yet at the maximum.
+function GradeNow({ now }) {
+  return html`<div class="box calc">
+    <div class="lab">${s("nowTitle")} · ${now.tab} · ${now.name}</div>
+    <div class="res"><big>${numOf(now.value)}</big>
+      ${now.best !== null && html`<span class="mut small">${s("bestIs", { v: numOf(now.best) })}</span>`}</div>
+    ${now.how && html`<div class="how">${now.how.text && html`<span>${now.how.text}</span>`}
+      ${now.how.formula && html`<code>${now.how.formula}</code>`}</div>`}
+    <div class="lab">${now.shares ? s("bringsTitle") : s("calcFrom")}</div>
+    <dl class="pairs">${now.parts.map((p) => html`<dt key=${"t" + p.cell}>${p.name}<small class="mut"> · ${p.tab}</small></dt>
+      <dd key=${"d" + p.cell}>${numOf(p.value)}${p.max ? html`<small class="mut"> ${s("ofMax", { max: dec(p.max) })}</small>` : ""}
+        ${p.pending ? html`<small class="mut"> · ${s("notYetShort")}</small>` : ""}
+        ${p.brings !== null && p.brings !== undefined && html` <span class="acc">+${dec(p.brings)}</span>`}</dd>`)}</dl>
+    ${now.shares && (() => {
+      const sum = Math.round(now.parts.reduce((a, p) => a + (p.brings || 0), 0) * 100) / 100;
+      return typeof now.value === "number" && Math.abs(sum - now.value) > 0.005
+        && html`<div class="mut small">${s("sumIs", { v: dec(sum), r: numOf(now.value) })}</div>`;
+    })()}
+    ${!now.shares && html`<div class="note">${s("noShares")}</div>`}
+  </div>`;
+}
 
 function Calculator({ course, book }) {
   const [open, setOpen] = useState(false);

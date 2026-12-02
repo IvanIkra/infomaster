@@ -183,7 +183,11 @@ func Build(entries []schedule.Entry, feed string, stamp time.Time, editLink func
 		}
 		w.line("DESCRIPTION:" + escape(strings.Join(lines, "\n")))
 		if entry.Location != "" {
-			w.line("LOCATION:" + escape(entry.Location))
+			location := entry.Location
+			if entry.Building != "" && feed != "tablo" { // Tablo's room stays as it was (§4.2)
+				location += ", " + entry.Building
+			}
+			w.line("LOCATION:" + escape(location))
 		}
 		status := "CONFIRMED"
 		if entry.Cancelled {

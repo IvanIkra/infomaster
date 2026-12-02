@@ -67,7 +67,8 @@ func (a *Actions) deadlinesState() (any, error) {
 		item := httpx.Object{{Key: "uid", Value: todo.UID(d)}, {Key: "title", Value: d.Title},
 			{Key: "due", Value: todo.DueText(d.Due)}, {Key: "category", Value: d.Category},
 			{Key: "source", Value: d.Source}, {Key: "course", Value: d.Name},
-			{Key: "overdue", Value: todo.DueText(d.Due) < todo.DueText(today)}, {Key: "assumed", Value: d.Assumed}}
+			{Key: "overdue", Value: todo.DueText(d.Due) < todo.DueText(today)}, {Key: "assumed", Value: d.Assumed},
+			{Key: "submit", Value: d.Submit}}
 		items = append(items, append(item, origin...))
 	}
 	ownList, err := merged.Todo.Own()

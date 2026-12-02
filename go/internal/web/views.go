@@ -296,6 +296,7 @@ type ClassItem struct {
 	End       string   `json:"end"`
 	AllDay    bool     `json:"all_day"`
 	Place     string   `json:"place"`
+	Building  string   `json:"building"` // a building other than Pokrovka (D87), "" for none
 	Online    bool     `json:"online"`
 	Cancelled bool     `json:"cancelled"`
 	OfClass   bool     `json:"of_class"`
@@ -319,6 +320,7 @@ type DeadlineItem struct {
 	Assumed     bool     `json:"assumed"`
 	Overdue     bool     `json:"overdue"`
 	AtClass     *AtClass `json:"at_class"`
+	Submit      *string  `json:"submit"` // where the work is handed in (D88); nil for none
 }
 
 // ClassItem is an entry as the feed shows it.
@@ -328,7 +330,7 @@ func (d *Data) ClassItem(entry schedule.Entry, key string, now time.Time) *Class
 		notes = []string{}
 	}
 	return &ClassItem{Kind: "class", UID: entry.UID, Title: entry.Title, Type: entry.Type, Start: isoLocal(entry.Start),
-		End: isoLocal(entry.End), AllDay: entry.AllDay, Place: entry.Location,
+		End: isoLocal(entry.End), AllDay: entry.AllDay, Place: entry.Location, Building: entry.Building,
 		Online: strings.HasPrefix(entry.Location, "http"), Cancelled: entry.Cancelled, OfClass: entry.OfClass,
 		Notes: notes, Course: nullable(key), Past: !entry.End.After(now), Due: []DueRef{}}
 }
@@ -356,7 +358,7 @@ func (d *Data) DeadlineItem(dl todo.Deadline, today string) (*DeadlineItem, erro
 	due := todo.DueText(dl.Due)
 	return &DeadlineItem{Kind: "deadline", UID: todo.UID(dl), Title: dl.Title, Due: due, Course: nullable(key),
 		CourseTitle: courseTitle, Category: dl.Category, Source: dl.Source, From: from, Assumed: dl.Assumed,
-		Overdue: due < today}, nil
+		Overdue: due < today, Submit: dl.Submit}, nil
 }
 
 func (d *Data) sourceName(dl todo.Deadline) (any, error) {

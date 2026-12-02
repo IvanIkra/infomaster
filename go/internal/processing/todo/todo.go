@@ -62,6 +62,7 @@ type Deadline struct {
 	Ref     string
 	Name    *string // the course as the source names it, for showing
 	Assumed bool    // a sheet's date the service assumed (§6.3)
+	Submit  *string // where the work is handed in (D88), from a chat or a letter; nil for none
 }
 
 // Ident is what Python's dataclass equality compares: title, due, category, source and course.

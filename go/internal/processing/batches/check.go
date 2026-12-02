@@ -163,6 +163,7 @@ type Deadline struct {
 	Label  string `json:"label"`
 	Due    string `json:"due"`
 	Moves  string `json:"moves"`
+	Submit string `json:"submit"` // where the work is handed in (D88): a link of the message; "" for none
 }
 
 // Event is an event of an item; Start "" (a cancellation alone) and End "" are none.
@@ -283,6 +284,7 @@ var (
 	minutePattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$`)
 	refPattern    = regexp.MustCompile(`^[ec][0-9]+$`)
 	movesPattern  = regexp.MustCompile(`^d[0-9]+$`)
+	submitPattern = regexp.MustCompile(`^https?://[^\s<>"]+$`)
 )
 
 // due is a YYYY-MM-DD that is a real date; "" otherwise.
@@ -334,6 +336,7 @@ func ref(value any) string {
 const (
 	CourseChars = 80  // a course name as the model gives it: it enters the dictionary and every later prompt (D79)
 	RoomChars   = 200 // a room, or a meeting's link
+	SubmitChars = 500 // a hand-in link
 	KindChars   = 40
 	TextChars   = 400 // a label or a title past its retry: Tablo's budget is far below
 )
@@ -469,7 +472,7 @@ func Check(answer map[string]any, msgIDs, pdfs map[int64]bool, materials bool) [
 			}
 			if label != "" && day != "" {
 				item.Deadlines = append(item.Deadlines, Deadline{Course: cleanText(d["course"], CourseChars),
-					Label: label, Due: day, Moves: moves})
+					Label: label, Due: day, Moves: moves, Submit: SubmitLink(str(d["submit"]))})
 			}
 		}
 		for _, e := range objects(raw["events"]) {
@@ -654,4 +657,14 @@ func SplitLines(s string) []string {
 		lines = append(lines, string(cur))
 	}
 	return lines
+}
+
+// SubmitLink is a hand-in link as the model gave it (D88): one http(s) link within SubmitChars, the punctuation a
+// sentence leaves after it cut off; "" for anything else.
+func SubmitLink(raw string) string {
+	link := strings.TrimRight(pytext.Strip(raw), ".,;:!?)»\"'")
+	if len(link) > SubmitChars || !submitPattern.MatchString(link) {
+		return ""
+	}
+	return link
 }

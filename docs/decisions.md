@@ -695,3 +695,33 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   from 192 on than ASCII letters is read as T2A, otherwise it is left alone (T1). Not covered: TeX's math fonts
   that come without a map to Unicode still give wrong signs (Δ, ∈, a minus). A sheet's kept text is read again at
   every start while its file is kept (14 days). The check was every PDF the server kept, old walk against new.
+- **D87. A class away from Pokrovka is marked with its building, 02.12.2026.** RUZ's LOCATION is the room, then the
+  address («109, Б. Трехсвятительский пер., д. 3»), and the room alone was kept, so a class in another building looked
+  like any other. The address part now goes to `classes.building` as a short name by a word of its street
+  («Трёхсвят», «Мясницкая», «Басманная», …; ё and е alike); a street not listed is kept as RUZ writes it, and
+  Pokrovka, home, gets no mark. The web app shows it as a chip in the feed, the class card and «now», and as a line
+  in the week's grid; the own iCal feeds add it to LOCATION («109, Трёхсвят»). `room` stays as it was: Tablo reads
+  it (§4.2) and its feed is left alone. The building is not compared in a poll's diff, so filling it in tells no
+  «room changed»; an ETag saved before the field existed is not sent once, so the first poll after the update reads
+  the feed in full and fills every class in. A chat's correction with its own room clears the mark: RUZ's building
+  may not be the new room's.
+- **D88. Where to hand in homework is read from the chats and the mail, 02.12.2026.** A deadline has `submit`: the
+  link where its work goes (a form, a contest, an LMS assignment, a folder). The batch prompt asks for it with each
+  deadline and says it is not the task, a chat or a meeting; a message that only tells where to hand in a listed
+  deadline gives that deadline again with its id in `moves` and the same date, and the link goes on it without a new
+  deadline. A listed deadline with a link is marked «submit known», so the model does not give it again. A link is
+  kept only when it is in the text, the first PDF page or the PDF's link of the item's messages (the model made up
+  none of it), is one http(s) link of at most 500 characters, and comes from a trusted study source (D79). A moved
+  deadline keeps its link; in the merge a duplicate dropped for HSE App X's deadline gives it its link. The card has
+  «Hand in» with the link's host, the feed's row a small link icon, `list_deadlines` the field. Not done: HSE App X's
+  own links (its API's fields are not known), changing the link by hand (an edit makes an own copy, which has none).
+- **D89. The course's grade now, and what each work brings, 02.12.2026.** The grades' hero showed a plain average of
+  the works, and the grade by the course's formula only in the calculator, after a tap. Now a gradebook whose own
+  row has formulas gives `now`: its default target (the course's grade as the sheet counts it, D75) with its value,
+  how it is counted, every input with its value, maximum and whether it is graded yet, and `best`, the value with
+  every input not graded yet at its maximum. When the formula is a sum of shares, each input has what it brings: the
+  value counted without the formula's rounding (ROUND, ROUNDUP and ROUNDDOWN taken out of the tree) less the same
+  with that input at 0; the shares count only when they add up to the unrounded value and the inputs at 0 give 0, so
+  a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
+  hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
+  now) keeps the average.

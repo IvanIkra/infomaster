@@ -846,3 +846,57 @@ func TestHasDate(t *testing.T) {
 		expect(t, HasDate(text) == want, "%q: %v", text, !want)
 	}
 }
+
+func submitted(d map[string]any, link string) map[string]any {
+	d["submit"] = link
+	return d
+}
+
+func TestHandInLinks(t *testing.T) {
+	f := setup(t)
+	form := "https://forms.example.org/hw5"
+	f.add(1, "ДЗ 5 до 22.10, сдавать сюда: "+form+".")
+	f.add(2, "ДЗ 6 до 29.10")
+	f.llm.push(answer(item(l(1), withDeadlines(submitted(deadline("", "", ""), form+"."))),
+		item(l(2), withDeadlines(submitted(deadline("Calc HW 6", "2026-10-29", ""), "https://made.up/hw6")))))
+	f.parseChat(chat)
+	up := f.upcoming()
+	expect(t, len(up) == 2 && up[0].Submit != nil && *up[0].Submit == form, "the link of the message, its dot cut: %+v",
+		up[0])
+	expect(t, up[1].Submit == nil, "a link the message does not carry is made up: %+v", up[1].Submit)
+
+	// a later message tells where to hand in a listed deadline: the link goes on it, nothing new is added
+	contains(t, f.prompt(0), "Deadlines (upcoming and recently passed):\n(none)")
+	contest := "https://contest.example.org/42"
+	f.add(3, "ДЗ 6 сдаём в контест "+contest)
+	f.llm.push(answer(item(l(3), withDeadlines(submitted(deadline("Calc contest", "2026-10-29",
+		fmt.Sprintf("d%d", up[1].ID)), contest)))))
+	changes := f.parseChat(chat)
+	contains(t, f.prompt(1), fmt.Sprintf(`- d%d: "Calc HW 5" 2026-10-22 submit known`, up[0].ID))
+	again := f.upcoming()
+	expect(t, len(again) == 2 && len(changes.Deadlines) == 0 && len(changes.Moved) == 0, "changes %+v", changes)
+	expect(t, again[1].Submit != nil && *again[1].Submit == contest, "attached: %+v", again[1])
+
+	// a new date keeps the old place to hand in
+	f.add(4, "ДЗ 5 переносится на 24.10")
+	f.llm.push(answer(item(l(4), withDeadlines(deadline("", "2026-10-24", fmt.Sprintf("d%d", up[0].ID))))))
+	f.parseChat(chat)
+	moved := f.upcoming()
+	expect(t, len(moved) == 2 && moved[0].Due == "2026-10-24" && moved[0].Submit != nil && *moved[0].Submit == form,
+		"moved %+v", moved)
+}
+
+func TestSubmitLink(t *testing.T) {
+	for raw, want := range map[string]string{
+		" https://forms.example.org/a?b=1). ": "https://forms.example.org/a?b=1",
+		"forms.example.org/a":                 "",
+		"javascript:alert(1)":                 "",
+		"https://a.example/ b":                "",
+		"":                                    "",
+		"https://x.example/" + strings.Repeat("a", SubmitChars): "",
+	} {
+		if got := SubmitLink(raw); got != want {
+			t.Errorf("%q: %q", raw, got)
+		}
+	}
+}

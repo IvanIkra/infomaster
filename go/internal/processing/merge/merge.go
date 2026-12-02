@@ -128,14 +128,18 @@ func abs(n int) int {
 // Same is the same deadline: the same work on the same date.
 func Same(a, b Deadline) bool { return sameDay(a.Due, b.Due) && SameWork(a, b) }
 
-// MergeDeadlines is one list from several sources, most reliable first; a duplicate of a kept deadline is dropped.
+// MergeDeadlines is one list from several sources, most reliable first; a duplicate of a kept deadline is dropped,
+// its hand-in link (D88) going to the kept one that has none.
 func MergeDeadlines(sources ...[]Deadline) []Deadline {
 	kept := []Deadline{}
 	for _, items := range sources {
-		before := kept
+		before := len(kept)
 		for _, d := range items {
-			if !slices.ContainsFunc(before, func(k Deadline) bool { return Same(d, k) }) {
+			i := slices.IndexFunc(kept[:before], func(k Deadline) bool { return Same(d, k) })
+			if i < 0 {
 				kept = append(kept, d)
+			} else if kept[i].Submit == nil && d.Submit != nil {
+				kept[i].Submit = d.Submit
 			}
 		}
 	}
@@ -284,7 +288,8 @@ func (l *DeadlineList) Sources() ([][]Deadline, []Deadline, error) {
 			return nil, nil, err
 		}
 		d := Deadline{Title: row.Label, Due: due, Category: "study", Source: row.Source, Course: abbr(row.Course),
-			Ref: "dl:" + strconv.FormatInt(row.ID, 10), Name: row.Course, Assumed: row.Assumed}
+			Ref: "dl:" + strconv.FormatInt(row.ID, 10), Name: row.Course, Assumed: row.Assumed,
+			Submit: row.Submit}
 		if d.Source == "ical" {
 			ical = append(ical, d)
 		} else if slices.Contains(NewsOrder, d.Source) {

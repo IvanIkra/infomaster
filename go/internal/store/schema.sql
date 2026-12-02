@@ -89,7 +89,8 @@ create table if not exists deadlines (  -- deadlines from the chats, mail and RU
     gone_at text,
     created_at text not null,
     sheet_id integer,           -- read in the pages of a sheet: an edit of its message does not withdraw it
-    assumed integer not null default 0  -- a sheet's due date the service assumed: its course's next seminar (§6.3)
+    assumed integer not null default 0, -- a sheet's due date the service assumed: its course's next seminar (§6.3)
+    submit text                 -- where the work is handed in (D88): a form, a contest, an LMS page; null for none
 );
 create index if not exists deadlines_due on deadlines(due);
 create table if not exists own_deadlines (     -- the owner's own: HA, the web app, Claude (§5.4, D8)
@@ -125,6 +126,7 @@ create table if not exists classes (    -- the RUZ timetable (§5.2, §4.2): the
     end text not null,
     kind text not null,         -- the first line of DESCRIPTION: Лекция, Seminar, Ongoing interim assessment
     room text not null,         -- R609, online or ""
+    building text not null default '',  -- Трёхсвят: a building other than Pokrovka (D87); "" for Pokrovka or none
     link text,                  -- of an online class: from LOCATION, DESCRIPTION or URL
     cancelled integer not null default 0,  -- STATUS:CANCELLED in the feed
     deadline_id integer,        -- the Midterm deadline of an interim assessment (§4.4)

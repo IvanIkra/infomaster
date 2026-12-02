@@ -973,6 +973,15 @@ over the sheet's, its inputs (the works and the hand-filled cells it is counted 
 followed through), and with `solve` the least value of one input in [0, its maximum] for a goal, or none. Nothing is
 saved. The lens bar has no cross: «All» goes back from a course.
 
+**The grade now** (D89). `grades.books[].now` is the course's grade as the gradebook counts it: `value`, `how`,
+`parts` (each input with `brings`, its share before rounding, when the formula is a sum of shares; `shares` says
+so) and `best` (every input not graded yet at its maximum); `grades.now` is the first gradebook's. `#/grades` opens
+with it and the lens's tile shows it, the average beside it.
+
+**Buildings and hand-in links** (D87, D88). A class item has `building` («Трёхсвят»; "" for Pokrovka): a chip in the
+feed, the card and «now», a line in the week's grid. A deadline item has `submit`: the card's «Hand in» with the
+link's host, a link icon in the feed's row.
+
 ## 9. Storage (SQLite)
 
 Times are local Moscow time without a zone, except `llm_runs.at` (UTC), as in Tablo (§9).
@@ -986,10 +995,10 @@ Times are local Moscow time without a zone, except `llm_runs.at` (UTC), as in Ta
 | `files` | downloaded PDFs and images: message, kind, hash, path, the page count and first-page text of a PDF, the reading of an image, the error |
 | `subjects` | the dictionary (§2.2) |
 | `news` | parsed news, `replaced_by` |
-| `deadlines` | deadlines from external sources, `moved_by` |
+| `deadlines` | deadlines from external sources, `moved_by`, `submit` (where the work is handed in, D88) |
 | `own_deadlines`, `hidden_deadlines` | own and hidden ones (§5.4); an own one may have a course (its key, from the web app); a hidden one keeps why, when the web app says (`reason`: done, not_mine, duplicate of `kept`) |
 | `events` | events from chats (consultations, events) and changes to RUZ classes; own events and changes have the source `own` (D44) |
-| `classes` | classes from RUZ |
+| `classes` | classes from RUZ; `building`: one other than Pokrovka (D87) |
 | `sheets` | problem sheets: message, file hash, course, number, due date, text, summary, previous version, the bot's message id |
 | `grade_sheets`, `grade_items`, `grade_events` | grades (§3.6); `kv` holds the view of every tab after a read and the own tab layouts (D44) |
 | `own_grades` | own grades and corrections of sheet grades (D44) |
@@ -1149,6 +1158,13 @@ own; Claude is an optional door, not the brain (D53).
     - 18.5 the switch (done, D82): the Go image beside a copy of `data/` answered the same as Python on every route
       `compare` checks, then took over the server; the twin logged in again; the root Dockerfile and compose build
       Go, the Python package and its tests are gone, and `scripts/deploy.sh` deploys without compiling on the host.
+- Stage 19: notes from the phone (02.12.2026).
+    - 19.1 a class's building (done, D87): a class away from Pokrovka is marked with its building in the web app
+      and the own iCal feeds; Tablo's room is left alone.
+    - 19.2 hand-in links (done, D88): a deadline keeps the link where its work goes, read from the chats and the
+      mail, and its card opens it.
+    - 19.3 the grade now (done, D89): the course's grade by the gradebook's formula on the grades' screen and the
+      lens's tile, with what each work brings and how high it can still go.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

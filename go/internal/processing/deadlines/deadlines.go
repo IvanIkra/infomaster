@@ -74,6 +74,7 @@ type Deadline struct {
 	CreatedAt string  `json:"created_at"`
 	SheetID   *int64  `json:"sheet_id"`
 	Assumed   bool    `json:"assumed"`
+	Submit    *string `json:"submit"` // where the work is handed in (D88): a form, a contest, an LMS page; nil for none
 }
 
 // CourseName is the course, "" for none.
@@ -94,9 +95,11 @@ type New struct {
 	Due     string
 	SheetID *int64
 	Assumed bool
+	Submit  string // "" for none
 }
 
-const columns = "id, source, chat_id, msg_ids, course, label, due, moved_by, gone_at, created_at, sheet_id, assumed"
+const columns = "id, source, chat_id, msg_ids, course, label, due, moved_by, gone_at, created_at, sheet_id, assumed, " +
+	"submit"
 
 // Deadlines is the table.
 type Deadlines struct{ db Querier }
@@ -111,7 +114,7 @@ func scan(scan func(...any) error) (*Deadline, error) {
 	var row Deadline
 	var ids *string
 	if err := scan(&row.ID, &row.Source, &row.ChatID, &ids, &row.Course, &row.Label, &row.Due, &row.MovedBy,
-		&row.GoneAt, &row.CreatedAt, &row.SheetID, &row.Assumed); err != nil {
+		&row.GoneAt, &row.CreatedAt, &row.SheetID, &row.Assumed, &row.Submit); err != nil {
 		return nil, err
 	}
 	var err error
@@ -264,9 +267,14 @@ func (d *Deadlines) Add(deadline New, at time.Time) (int64, error) {
 	if deadline.Course != "" {
 		course = deadline.Course
 	}
+	var submit any
+	if deadline.Submit != "" {
+		submit = deadline.Submit
+	}
 	result, err := d.db.Exec("insert into deadlines(source, chat_id, msg_ids, course, label, due, created_at, sheet_id, "+
-		"assumed) values(?, ?, ?, ?, ?, ?, ?, ?, ?)", deadline.Source, deadline.ChatID, EncodeIDs(deadline.MsgIDs),
-		course, deadline.Label, deadline.Due, clock.LocalISO(at), deadline.SheetID, deadline.Assumed)
+		"assumed, submit) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", deadline.Source, deadline.ChatID,
+		EncodeIDs(deadline.MsgIDs), course, deadline.Label, deadline.Due, clock.LocalISO(at), deadline.SheetID,
+		deadline.Assumed, submit)
 	if err != nil {
 		return 0, err
 	}
@@ -281,6 +289,16 @@ func (d *Deadlines) OfSheet(sheetID int64) ([]*Deadline, error) {
 // Confirm: an assumed date told for real (the same work on the same date) is no longer assumed.
 func (d *Deadlines) Confirm(id int64) error {
 	_, err := d.db.Exec("update deadlines set assumed = 0 where id = ?", id)
+	return err
+}
+
+// SetSubmit gives a deadline the link where its work is handed in; "" takes it away.
+func (d *Deadlines) SetSubmit(id int64, link string) error {
+	var value any
+	if link != "" {
+		value = link
+	}
+	_, err := d.db.Exec("update deadlines set submit = ? where id = ?", value, id)
 	return err
 }
 

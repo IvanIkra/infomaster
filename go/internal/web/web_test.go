@@ -576,7 +576,7 @@ func TestCourse(t *testing.T) {
 	}
 	r := h.call("GET", "/course?key=DM", nil, req{token: h.token})
 	body := r.Body.String()
-	if !strings.Contains(body, `"grades": {"count": 0, "pending": 0, "new": 0, "average": null, "works": [], "books": []}`) ||
+	if !strings.Contains(body, `"grades": {"count": 0, "pending": 0, "new": 0, "average": null, "now": null, "works": [], "books": []}`) ||
 		!strings.Contains(body, `"documents": []`) || !strings.Contains(body, `"sheets": {"count": 0}`) {
 		t.Fatal(body)
 	}

@@ -55,6 +55,9 @@ function placeOf(item) {
   return item.online ? t("online") : item.place;
 }
 
+// A class away from Pokrovka (D87): its building as a mark that catches the eye.
+const Building = ({ item }) => item.building ? html`<span class="chip bld">${item.building}</span>` : null;
+
 // --- rows ----------------------------------------------------------------------------------------------------
 
 function Row({ item, todayIso }) {
@@ -65,12 +68,14 @@ function Row({ item, todayIso }) {
     return html`<button class=${"it" + (item.past ? " past" : "")} onClick=${() => openItem(item)}>
       <span class="t">${item.all_day ? "—" : hm(item.start)}</span>${mark(item.type)}
       <span class="ttl">${item.cancelled ? html`<s>${title}</s>` : title}<small>${small.join(" · ")}</small></span>
+      <${Building} item=${item} />
     </button>`;
   }
   const small = [item.course_title, item.from].filter(Boolean);
   return html`<button class="it" onClick=${() => openItem(item)}>
     <span class="t due">${item.at_class ? hm(item.at_class.start) : ""}</span>${mark("Deadline")}
     <span class="ttl"><b>${item.title}</b><small>${small.join(" · ")}</small></span>
+    ${item.submit && html`<span class="mut" title=${t("submitWork")}>${icon(ICONS.link, 16)}</span>`}
     ${item.assumed && html`<span class="chip">${t("assumed")}</span>`}
     ${!item.at_class && todayIso && html`<span class="mut small">${dueWhen(item.due, todayIso)}</span>`}
   </button>`;
@@ -91,7 +96,8 @@ function NowCard({ item, now }) {
   const small = [`${hm(item.start)}–${hm(item.end)}`, placeOf(item),
                  item.due.length && `${t("handIn")}: ${item.due.map((d) => d.title).join(", ")}`].filter(Boolean);
   return html`<button class="now" onClick=${() => openItem(item)}>
-    <span class="lab">${label}</span><b>${item.title} · ${kind(item.type)}</b><p>${small.join(" · ")}</p>
+    <span class="lab">${label}</span><b>${item.title} · ${kind(item.type)}</b><p>${small.join(" · ")}
+      ${item.building && html` <${Building} item=${item} />`}</p>
   </button>`;
 }
 
@@ -220,15 +226,20 @@ function CourseHead({ info, todayIso }) {
   return html`<div class="stack">
     <div class="stats">
       <button class="stat dark" onClick=${() => open("grades")}>
-        <span class="lab">${t("byCourse")}</span>
+        ${g.now ? html`<span class="lab">${t("gradeNow")} · ${g.now.name}</span>
+          <big>${typeof g.now.value === "number" ? String(Math.round(g.now.value * 100) / 100).replace(".", getDecimal())
+            : g.now.value ?? "—"}</big>
+          <small>${[g.average !== null && `${t("byCourse")} ${String(g.average).replace(".", getDecimal())}`,
+            g.new && t("newN", { n: g.new })].filter(Boolean).join(" · ")}</small>`
+        : html`<span class="lab">${t("byCourse")}</span>
         <big>${g.average === null ? "—" : String(g.average).replace(".", getDecimal())}<small> / 10</small></big>
         <small>${g.count ? t("worksN", { n: g.count }) + (g.new ? " · " + t("newN", { n: g.new }) : "")
-          : t("noGrades")}</small>
+          : t("noGrades")}</small>`}
       </button>
       ${n ? html`<button class="stat" onClick=${() => openItem(n)}>
         <span class="lab">${t("nextClass")}</span>
         <em>${capital(day(n.start, { weekday: "short", day: "numeric" }))}, ${hm(n.start)}</em>
-          <small>${[kind(n.type), placeOf(n), n.due.length && `${t("handIn")}: ${n.due.map((d) => d.title)
+          <small>${[kind(n.type), placeOf(n), n.building, n.due.length && `${t("handIn")}: ${n.due.map((d) => d.title)
             .join(", ")}`].filter(Boolean).join(" · ")}</small>
       </button>` : html`<div class="stat"><span class="lab">${t("nextClass")}</span>
         <small>${t("noNext")}</small></div>`}
@@ -301,11 +312,13 @@ export function Week({ start, course, onOut }) {
         <span></span>
         ${data.days.map((d) => html`<div key=${d.date} class=${"wk-col" + (d.date === data.today ? " today" : "")}>
           ${d.items.filter((i) => i.kind === "class" && !i.all_day).map((c) => html`<button key=${c.uid}
-            class=${"wk-class" + (c.past ? " past" : "") + (c.due.length ? " hand" : "") + (c.cancelled ? " cancelled" : "")}
+            class=${"wk-class" + (c.past ? " past" : "") + (c.due.length ? " hand" : "") + (c.cancelled ? " cancelled" : "")
+              + (c.building ? " far" : "")}
             style=${{ top: (minutes(c.start) - top) * PPM + 1 + "px",
                       height: Math.max(22, (minutes(c.end) - minutes(c.start)) * PPM - 2) + "px" }}
             title=${c.title} onClick=${() => openItem(c)}>
-            <b>${c.course || c.title}</b><span>${kind(c.type)}</span></button>`)}
+            <b>${c.course || c.title}</b><span>${kind(c.type)}</span>${c.building && html`<i>${c.building}</i>`}
+            </button>`)}
           ${d.date === data.today && minutes(data.now) >= top && minutes(data.now) <= top + height / PPM &&
             html`<div class="wk-now" style=${{ top: (minutes(data.now) - top) * PPM + "px" }}></div>`}
         </div>`)}
@@ -430,6 +443,11 @@ function EditForm({ d, busy, onSave, onCancel }) {
 
 const shortDay = (iso) => capital(day(iso, { weekday: "short", day: "numeric", month: "short" }));
 
+// The host of a hand-in link, so the button tells where it leads (D88).
+function hostOf(link) {
+  try { return new URL(link).host.replace(/^www\./, ""); } catch { return ""; }
+}
+
 function DeadlineCard({ d, onClose }) {
   const when = [capital(day(d.due, { weekday: "short", day: "numeric", month: "long" })),
                 d.at_class && `${t("atClass")} ${hm(d.at_class.start)}`].filter(Boolean).join(", ");
@@ -445,6 +463,8 @@ function DeadlineCard({ d, onClose }) {
       <div class="when">${when} · ${dueWhen(d.due, todayIso())}</div>
       ${d.assumed && html`<div style="margin-top:8px"><span class="chip">${t("assumed")}</span></div>`}
     </div>
+    ${d.submit && html`<a class="sec wide submit" href=${d.submit} target="_blank" rel="noopener noreferrer">
+      ${icon(ICONS.link, 18)}${t("submitWork")}<small class="host">${hostOf(d.submit)}</small></a>`}
     <${Quote} quote=${d.quote} link=${d.link} from=${d.from} />
     ${d.history.length > 0 && html`<div class="stack" style="gap:8px">
       <span class="lab">${t("history")}</span>
@@ -470,7 +490,8 @@ function ClassCard({ c, onClose }) {
       <h1>${c.cancelled ? html`<s>${c.title}</s>` : c.title}</h1>
       <div class="when cls">${when}</div>
       ${c.place && html`<div class="mut" style="margin-top:4px">${c.online
-        ? html`<a class="acc" href=${c.place} target="_blank" rel="noopener">${t("online")}</a>` : c.place}</div>`}
+        ? html`<a class="acc" href=${c.place} target="_blank" rel="noopener">${t("online")}</a>` : c.place}
+        ${c.building && html` <${Building} item=${c} />`}</div>`}
     </div>
     ${c.notes.length > 0 && html`<div class="note">${c.notes.join(" · ")}</div>`}
     ${c.due.length > 0 && html`<div class="stack" style="gap:4px"><span class="lab">${t("handedHere")}</span>

@@ -338,6 +338,29 @@ func (b *Book) FormulaCells() [][2]string {
 // Compute is the value of an own cell, counted from its formula with the given values over the sheet's. An error
 // when the sheet would show an error, or the formula reads what is not kept.
 func (b *Book) Compute(tab, col string, given map[string]*float64) (fx.Value, error) {
+	return b.compute(tab, col, given, false)
+}
+
+// rounding are the functions a share of the grade is counted without (D89).
+var rounding = map[string]bool{"ROUND": true, "ROUNDUP": true, "ROUNDDOWN": true}
+
+// unrounded is a tree with its rounding taken out: the first argument stands for ROUND, ROUNDUP and ROUNDDOWN.
+func unrounded(n *fx.Node) *fx.Node {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == "call" && rounding[strings.ToUpper(n.Str)] && len(n.Args) > 0 {
+		return unrounded(n.Args[0])
+	}
+	c := *n
+	c.Args = make([]*fx.Node, len(n.Args))
+	for i, arg := range n.Args {
+		c.Args[i] = unrounded(arg)
+	}
+	return &c
+}
+
+func (b *Book) compute(tab, col string, given map[string]*float64, raw bool) (fx.Value, error) {
 	cache := map[string]fx.Value{}
 	var own func(tab, col string, depth int) (fx.Value, error)
 	lookup := func(tab, col string, row, depth int) (fx.Value, error) {
@@ -370,6 +393,9 @@ func (b *Book) Compute(tab, col string, given map[string]*float64) (fx.Value, er
 			return nil, &fx.CellError{Code: "#REF!"}
 		}
 		tree := t.tree(col)
+		if raw {
+			tree = unrounded(tree)
+		}
 		if tree == nil {
 			if _, ok := t.Formulas[col]; ok {
 				return nil, &fx.CellError{Code: "unsupported"}
@@ -693,6 +719,95 @@ func WrittenCells(b *Book) map[string]string {
 		if text := b.Written(cell[0], cell[1]); text != "" {
 			out[CellID(cell[0], cell[1])] = text
 		}
+	}
+	return out
+}
+
+// Part is an input of a target with what it brings to the target's value (D89).
+type Part struct {
+	Input
+	Brings *pyjson.Float `json:"brings"` // its share, counted without the formula's rounding; nil when shares do not add up
+}
+
+// Breakdown is how a target is counted now (D89): the sheet's value, each input with its share when the formula
+// adds its inputs' shares up (a weighted sum; not a MIN, an IF on a threshold), and Best: the value with every input
+// not graded yet at its maximum (nil when none waits).
+type Breakdown struct {
+	Cell   string `json:"cell"`
+	Tab    string `json:"tab"`
+	Name   string `json:"name"`
+	Value  any    `json:"value"`
+	Shares bool   `json:"shares"`
+	Parts  []Part `json:"parts"`
+	Best   any    `json:"best"`
+}
+
+func number(v fx.Value) (float64, bool) {
+	switch x := v.(type) {
+	case float64:
+		return x, !math.IsNaN(x) && !math.IsInf(x, 0)
+	case bool:
+		if x {
+			return 1, true
+		}
+		return 0, true
+	case nil:
+		return 0, true // an empty cell counts as 0, as the sheet counts it
+	}
+	return 0, false
+}
+
+// ShareTolerance is how far the shares may miss the value and still be called its parts.
+const ShareTolerance = 0.01
+
+// Breakdown of a target; nil for a cell that is no target.
+func (b *Book) Breakdown(target string) *Breakdown {
+	tab, col := Split(target)
+	if b.Tabs[tab] == nil || len(b.Depends(tab, col)) == 0 {
+		return nil
+	}
+	out := &Breakdown{Cell: target, Tab: tab, Name: b.Label(tab, col), Value: shown(b.Value(tab, col, nil)),
+		Parts: []Part{}}
+	inputs := b.Inputs(target, nil)
+	raw := func(given map[string]*float64) (float64, bool) {
+		v, err := b.compute(tab, col, given, true)
+		if err != nil {
+			return 0, false
+		}
+		return number(v)
+	}
+	whole, ok := raw(nil)
+	zero := 0.0
+	zeros := map[string]*float64{}
+	for _, in := range inputs {
+		zeros[in.Cell] = &zero
+	}
+	base, baseOK := raw(zeros)
+	ok = ok && baseOK && math.Abs(base) <= ShareTolerance
+	shares := make([]float64, len(inputs))
+	sum := 0.0
+	for i, in := range inputs {
+		without, fine := raw(map[string]*float64{in.Cell: &zero})
+		ok = ok && fine
+		shares[i] = whole - without
+		sum += shares[i]
+	}
+	out.Shares = ok && len(inputs) > 0 && math.Abs(sum-whole) <= ShareTolerance*max(1, math.Abs(whole))
+	best := map[string]*float64{}
+	for i, in := range inputs {
+		part := Part{Input: in}
+		if out.Shares {
+			share := pyjson.Float(fx.Round(shares[i], 2))
+			part.Brings = &share
+		}
+		if in.Pending && in.Max != nil {
+			top := float64(*in.Max)
+			best[in.Cell] = &top
+		}
+		out.Parts = append(out.Parts, part)
+	}
+	if len(best) > 0 {
+		out.Best = shown(b.Value(tab, col, best))
 	}
 	return out
 }

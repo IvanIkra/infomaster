@@ -397,3 +397,20 @@ func TestTabloReadsTheFeed(t *testing.T) {
 		t.Fatal(day)
 	}
 }
+
+func TestBuildingInLocation(t *testing.T) {
+	feed := loaded(t)
+	classes := must(ruz.Parse(must(os.ReadFile("testdata/ruz.ics"))))
+	for i := range classes {
+		if classes[i].UID == "2000001@ruz.hse.ru" {
+			classes[i].Building = "Трёхсвят"
+		}
+	}
+	must(feed.Schedule.(*schedule.Schedule).Ruz.Sync(classes, false))
+	if mine := byKey(t, render(t, feed, "main"), "UID")["2000001@ruz.hse.ru"]; mine["LOCATION"] != "D208, Трёхсвят" {
+		t.Fatal(mine["LOCATION"])
+	}
+	if tablo := byKey(t, render(t, feed, "tablo"), "UID")["2000001@ruz.hse.ru"]; tablo["LOCATION"] != "D208" {
+		t.Fatal(tablo["LOCATION"]) // Tablo's room stays as it was
+	}
+}

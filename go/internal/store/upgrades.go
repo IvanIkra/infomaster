@@ -18,4 +18,6 @@ var upgrades = [][3]string{
 	{"own_deadlines", "course", "text"},
 	{"hidden_deadlines", "kept", "text"},
 	{"sheets", "caption", "text"},
+	{"classes", "building", "text not null default ''"},
+	{"deadlines", "submit", "text"},
 }

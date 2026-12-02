@@ -166,6 +166,13 @@ func TestParse(t *testing.T) {
 	if !slices.Equal(rooms, []string{"D208", "R401", "online", "online", "109"}) {
 		t.Fatal(rooms)
 	}
+	var places []string
+	for _, k := range "12345" {
+		places = append(places, classes[byte(k)].Building)
+	}
+	if !slices.Equal(places, []string{"", "", "", "", "Трёхсвят"}) { // Pokrovka is home: no mark (D87)
+		t.Fatal(places)
+	}
 	if *classes['3'].Link != "https://my.mts-link.ru/j/11111111/22222222222" {
 		t.Fatal(*classes['3'].Link)
 	}
@@ -211,6 +218,50 @@ func TestParseOddEvents(t *testing.T) {
 	}
 	if _, err := Parse([]byte("not a calendar")); err == nil {
 		t.Fatal("not a calendar")
+	}
+}
+
+func TestBuilding(t *testing.T) {
+	for location, want := range map[string]string{
+		"R609, Покровский б-р, д.11":                 "",
+		"109, Б. Трехсвятительский пер., д. 3":       "Трёхсвят",
+		"109, Б. Трёхсвятительский пер., д. 3":       "Трёхсвят",
+		"501, Мясницкая ул., д. 20":                  "Мясницкая",
+		"204, Новая улица, д. 1":                     "Новая улица", // not listed: the street as written
+		"R609":                                       "",
+		"https://my.mts-link.ru/j/1, Покровский б-р": "",
+		"": "",
+	} {
+		if got := Building(location); got != want {
+			t.Errorf("%q: %q", location, got)
+		}
+	}
+}
+
+func TestOldEtagIsNotSentOnce(t *testing.T) {
+	srv, s, c := newServer(t), openStore(t), newClock()
+	ctx := context.Background()
+	r := collector(srv.url, s, c)
+	must(r.Poll(ctx))
+	// a tag saved before the building was kept: the next poll reads the feed in full and fills it in
+	must(s.DB.Exec("update classes set building = ''"))
+	if err := s.PutJSON(EtagKey, map[string]any{"url": digest(srv.url), "etag": `W/"v1"`}); err != nil {
+		t.Fatal(err)
+	}
+	again := must(r.Poll(ctx))
+	if srv.last() != "" || len(again.Changes) != 0 {
+		t.Fatal(srv.last(), again.Changes)
+	}
+	var n int
+	if err := s.DB.QueryRow("select count(*) from classes where building = 'Трёхсвят'").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatal(n)
+	}
+	must(r.Poll(ctx))
+	if srv.last() != `W/"v1"` {
+		t.Fatal(srv.last())
 	}
 }
 

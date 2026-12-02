@@ -147,6 +147,7 @@ type Entry struct {
 	End       time.Time
 	Type      string
 	Location  string // a room or a link
+	Building  string // a class's building other than Pokrovka (D87): "Трёхсвят"; "" for Pokrovka, none or a new room
 	Required  bool   // the main calendar, else the optional one
 	Cancelled bool
 	Source    string    // ruz, tg, mail, pdf, own
@@ -391,7 +392,7 @@ func (s *Schedule) ClassEntry(item *ruz.Row, correction *events.Event) (Entry, e
 	}
 	entry := Entry{UID: item.UID, Title: title, Start: mustLocal(item.Start), End: mustLocal(item.End),
 		Type: TypeOf(item.Kind, true), Location: Location(item.Room, item.Link), Required: true,
-		Cancelled: item.Cancelled, Source: "ruz", Notes: []string{}, OfClass: true, Abbr: abbr}
+		Cancelled: item.Cancelled, Source: "ruz", Notes: []string{}, OfClass: true, Abbr: abbr, Building: item.Building}
 	if !Applies(item, correction) {
 		return entry, nil
 	}
@@ -430,7 +431,7 @@ func (s *Schedule) ClassEntry(item *ruz.Row, correction *events.Event) (Entry, e
 		}
 	}
 	if correction.Room != item.Room {
-		entry.Location = correction.Room
+		entry.Location, entry.Building = correction.Room, "" // the chat's room: RUZ's building may not be its
 		if sameTime {
 			entry.Notes = append(entry.Notes, "Room changed "+by)
 		}

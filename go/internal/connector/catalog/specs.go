@@ -11,7 +11,7 @@ var specs = []spec{
 		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {}, \"required\": [], \"additionalProperties\": false}"),
 		write:       false, destructive: true, idempotent: false, journal: true},
 	{name: "list_deadlines", part: "catalog", title: "Deadlines",
-		description: "The one merged list of deadlines (HSE App X, RUZ midterms, chats, mail, own ones), as the web app and Tablo show it, in screen order. Each item has a uid (for the change tools), title, due date, category (study/personal), source, course, overdue, and for chats and mail the chat and the message (chat, msg) it came from. `own` lists the owner's own deadlines.",
+		description: "The one merged list of deadlines (HSE App X, RUZ midterms, chats, mail, own ones), as the web app and Tablo show it, in screen order. Each item has a uid (for the change tools), title, due date, category (study/personal), source, course, overdue, submit (the link where the work is handed in, read from a chat or a letter, or null), and for chats and mail the chat and the message (chat, msg) it came from. `own` lists the owner's own deadlines.",
 		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {}, \"required\": [], \"additionalProperties\": false}"),
 		write:       false, destructive: true, idempotent: false, journal: true},
 	{name: "list_hidden_deadlines", part: "catalog", title: "Hidden deadlines",

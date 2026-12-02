@@ -826,6 +826,21 @@ func imageSize(m *message) int {
 	return min(pytext.Len(m.image.Shows)+pytext.Len(m.image.Text), ImageLimit)
 }
 
+// carries: a link is in the text, the first PDF page or the PDF's link of one of the messages (D88).
+func carries(ids []int64, byID map[int64]*message, link string) bool {
+	for _, id := range ids {
+		m := byID[id]
+		if m == nil {
+			continue
+		}
+		if strings.Contains(m.Text, link) || strings.Contains(firstPage(m), link) ||
+			(m.pdf != nil && text(m.pdf.URL) == link) {
+			return true
+		}
+	}
+	return false
+}
+
 func firstPage(m *message) string {
 	if m.pdf == nil {
 		return ""
@@ -1151,6 +1166,9 @@ func (b *Batches) prompt(chat *Box, s settings.Chat, messages []*message, c *Con
 		}
 		if d.Assumed {
 			line += " assumed"
+		}
+		if d.Submit != nil {
+			line += " submit known"
 		}
 		part = append(part, line)
 	}
@@ -1486,8 +1504,10 @@ func (b *Batches) save(chat *Box, s settings.Chat, chunk []*message, items []Ite
 	for _, n := range c.News {
 		knownNews[fmt.Sprintf("n%d", n.ID)] = n.ID
 	}
+	listedDeadlines := map[int64]*deadlines.Deadline{}
 	for _, d := range c.Deadlines {
 		knownDeadlines[fmt.Sprintf("d%d", d.ID)] = d.ID
+		listedDeadlines[d.ID] = d
 	}
 	// What edited messages gave before: replaced by their new items, the rest withdrawn.
 	type oldNews struct {
@@ -1565,6 +1585,16 @@ func (b *Batches) save(chat *Box, s settings.Chat, chunk []*message, items []Ite
 				}
 				item.Events = evs
 			}
+			// D88: a hand-in link only from a trusted study source, and only one its messages carry: the model
+			// made up none of it.
+			ds := make([]Deadline, len(item.Deadlines))
+			for i, d := range item.Deadlines {
+				if d.Submit != "" && (!trusted || !s.Study || !carries(ids, byID, d.Submit)) {
+					d.Submit = ""
+				}
+				ds[i] = d
+			}
+			item.Deadlines = ds
 			if n := item.News; n != nil {
 				posted := ""
 				for _, i := range ids {
@@ -1612,11 +1642,30 @@ func (b *Batches) save(chat *Box, s settings.Chat, chunk []*message, items []Ite
 							return err
 						}
 					}
+					if d.Submit != "" {
+						if err := t.dl.SetSubmit(same.ID, d.Submit); err != nil {
+							return err
+						}
+					}
 					settledDeadlines[same.ID] = true
 					continue
 				}
+				// only where to hand in a listed deadline, its date the same (D88): the link goes on it
+				if listed := listedDeadlines[knownDeadlines[d.Moves]]; listed != nil && d.Submit != "" &&
+					listed.Due == d.Due {
+					if err := t.dl.SetSubmit(listed.ID, d.Submit); err != nil {
+						return err
+					}
+					if listed.Assumed {
+						if err := t.dl.Confirm(listed.ID); err != nil {
+							return err
+						}
+					}
+					settledDeadlines[listed.ID] = true
+					continue
+				}
 				newID, err := t.dl.Add(deadlines.New{Source: source, ChatID: &chatID, MsgIDs: ids, Course: d.Course,
-					Label: d.Label, Due: d.Due}, now)
+					Label: d.Label, Due: d.Due, Submit: d.Submit}, now)
 				if err != nil {
 					return err
 				}
@@ -1639,6 +1688,17 @@ func (b *Batches) save(chat *Box, s settings.Chat, chunk []*message, items []Ite
 				if done {
 					settledDeadlines[moved] = true
 					changes.Moved = append(changes.Moved, [2]int64{moved, newID})
+					if d.Submit == "" { // a new date keeps the old place to hand in
+						old, err := t.dl.Get(moved)
+						if err != nil {
+							return err
+						}
+						if old != nil && old.Submit != nil {
+							if err := t.dl.SetSubmit(newID, *old.Submit); err != nil {
+								return err
+							}
+						}
+					}
 				} else {
 					changes.Deadlines = append(changes.Deadlines, newID)
 				}

@@ -292,6 +292,12 @@
   "pending": 1,
   "new": 0,
   "average": 4.8,
+  "now": {
+   "book": "abc123",
+   "name": "НК",
+   "value": 3,
+   "best": 7
+  },
   "works": [
    {
     "id": "abc123|ДЗ-1|F|Балл",
@@ -459,7 +465,57 @@
       ]
      }
     ],
-    "calc": true
+    "calc": true,
+    "now": {
+     "cell": "Итоги!F",
+     "tab": "Итоги",
+     "name": "НК",
+     "value": 3,
+     "how": {
+      "text": "0.35 × Test 1 + 0.35 × Test 2 + 0.3 × homework, rounded",
+      "formula": "ROUND(0.35·КР1 + 0.35·КР2 + 0.3·ДЗ; 0)"
+     },
+     "shares": true,
+     "parts": [
+      {
+       "cell": "КР1!F",
+       "tab": "КР1",
+       "name": "Test 1",
+       "sheet": 4.666666666666667,
+       "value": 4.666666666666667,
+       "max": 10,
+       "work": true,
+       "changed": false,
+       "pending": false,
+       "brings": 1.63
+      },
+      {
+       "cell": "КР2!F",
+       "tab": "КР2",
+       "name": "Test 2",
+       "sheet": 0,
+       "value": 0,
+       "max": 10,
+       "work": true,
+       "changed": false,
+       "pending": true,
+       "brings": 0
+      },
+      {
+       "cell": "ДЗ-1!F",
+       "tab": "ДЗ-1",
+       "name": "HW 1",
+       "sheet": 1.5,
+       "value": 1.5,
+       "max": 3,
+       "work": true,
+       "changed": false,
+       "pending": false,
+       "brings": 1.5
+      }
+     ],
+     "best": 7
+    }
    }
   ]
  },

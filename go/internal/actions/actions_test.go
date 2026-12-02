@@ -418,7 +418,7 @@ func TestActionsDeadlines(t *testing.T) {
 	uid := must(f.merged.Items())[0].UID
 	equal(t, item, map[string]any{"uid": uid, "title": "Calc HW 3", "due": "2026-10-21", "category": "study",
 		"source": "tg", "course": "Математический анализ", "overdue": false, "assumed": false, "from": "Матан",
-		"link": nil, "message": map[string]any{"chat": -1001.0, "msg": 1.0}})
+		"link": nil, "submit": nil, "message": map[string]any{"chat": -1001.0, "msg": 1.0}})
 	equal(t, []any{essay["from"], essay["link"]}, []any{"letter", nil})
 	check(t, essay["message"] != nil, "a letter's message")
 	equal(t, []any{body["own"], body["hidden"]}, []any{[]any{}, []any{}})
