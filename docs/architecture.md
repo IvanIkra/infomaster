@@ -986,6 +986,10 @@ saved. The lens bar has no cross: «All» goes back from a course.
 so) and `best` (every input not graded yet at its maximum); `grades.now` is the first gradebook's. `#/grades` opens
 with it and the lens's tile shows it, the average beside it.
 
+**The archive** (D91). `POST /web/api/course/archive {key, archived}` is `archive_course`; the feed and the week
+answer `archived` (the archived courses, for the courses' card under «Archive») and leave the archived courses out
+when no lens is asked for; `GET /course` says `archived`, and its lens shows a note and «Back from the archive».
+
 **The sheets to hand in** (D90). The shelves open with «To hand in»: the sheets whose deadline is in the list, by
 date, each with its PDF a tap away. The sheets' screen has a search (course, number, the summary's words), the
 sheets to hand in first and the rest by course; a sheet's card opens its newest PDF at the top and has «Hand in»
@@ -1181,6 +1185,8 @@ own; Claude is an optional door, not the brain (D53).
       lens's tile, with what each work brings and how high it can still go.
     - 19.4 the sheets to hand in (done, D90): the shelves show the sheets whose deadline is open with their PDFs,
       the sheets' list has a search, and a sheet's card and its deadline's card lead to each other.
+    - 19.5 the archive of courses (done, D91): a course put away leaves every list, the feed, the week, the pushes
+      and the own calendars, and stays in its lens.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

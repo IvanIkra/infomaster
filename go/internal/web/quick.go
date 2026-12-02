@@ -100,9 +100,13 @@ func (q *Quick) Place() (httpx.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	archived, err := q.Data.Archived()
+	if err != nil {
+		return nil, err
+	}
 	recent := []schedule.Entry{}
 	for _, entry := range classes {
-		if !entry.Cancelled && !entry.AllDay && !slices.Contains(schedule.NotClasses, entry.Type) &&
+		if !archived[q.Data.EntryKey(entry, nil)] && !entry.Cancelled && !entry.AllDay && !slices.Contains(schedule.NotClasses, entry.Type) &&
 			!entry.Start.Before(now.Add(-Recent)) && !entry.Start.After(now.Add(BeforeClass)) {
 			recent = append(recent, entry)
 		}
@@ -171,8 +175,12 @@ func (q *Quick) Prompt(line string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	archived, err := q.Data.Archived()
+	if err != nil {
+		return "", err
+	}
 	for _, entry := range classes {
-		if !entry.Cancelled && !entry.AllDay && !entry.Start.Before(now) && !entry.Start.After(until) {
+		if !archived[q.Data.EntryKey(entry, nil)] && !entry.Cancelled && !entry.AllDay && !entry.Start.Before(now) && !entry.Start.After(until) {
 			start := entry.Start.In(clock.TZ)
 			lines = append(lines, fmt.Sprintf("- %s %s %s %s %s", dateOf(start), weekday(start)[:3],
 				start.Format("15:04"), q.Data.EntryKey(entry, nil), entry.Type))

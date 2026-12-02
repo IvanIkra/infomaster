@@ -623,3 +623,68 @@ func pyStr(value any) string {
 	}
 	return fmt.Sprint(value)
 }
+
+// --- the archive (D91) --------------------------------------------------------------------------
+
+// ArchivedKey is the kv row of the archived courses: their lens keys (an abbreviation, or the cleaned title of a
+// course the dictionary has no abbreviation for), sorted.
+const ArchivedKey = "archived_courses"
+
+// Archived are the courses the owner put away: gone from the lists, the feed, the week and the pushes, still in
+// their own lens.
+func (s *Subjects) Archived() (map[string]bool, error) {
+	var value string
+	err := s.db.QueryRow("select value from kv where key = ?", ArchivedKey).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return map[string]bool{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	if err := json.Unmarshal([]byte(value), &keys); err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		out[key] = true
+	}
+	return out, nil
+}
+
+// SetArchived puts a course in the archive or takes it out; it reports whether that changed anything.
+func (s *Subjects) SetArchived(key string, archived bool) (bool, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return false, &Error{i18n.Phrase{En: "give the course", Ru: "укажите курс"}}
+	}
+	changed := false
+	err := inTx(s.db, func(q Querier) error {
+		in, err := s.With(q).Archived()
+		if err != nil {
+			return err
+		}
+		if in[key] == archived {
+			return nil
+		}
+		changed = true
+		if archived {
+			in[key] = true
+		} else {
+			delete(in, key)
+		}
+		keys := make([]string, 0, len(in))
+		for k := range in {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		text, err := json.Marshal(keys)
+		if err != nil {
+			return err
+		}
+		_, err = q.Exec("insert into kv(key, value) values(?, ?) on conflict(key) do update set value = excluded.value",
+			ArchivedKey, string(text))
+		return err
+	})
+	return changed, err
+}

@@ -318,3 +318,32 @@ func TestErrorGoesOnceNothingWaits(t *testing.T) {
 		t.Fatal(s.LastError())
 	}
 }
+
+// D91: the archive is a set of lens keys; putting one in twice or taking out one not there changes nothing.
+func TestArchive(t *testing.T) {
+	s, _ := setup(t)
+	if in, err := s.Archived(); err != nil || len(in) != 0 {
+		t.Fatal(in, err)
+	}
+	if changed, err := s.SetArchived(" Algo ", true); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if changed, _ := s.SetArchived("Algo", true); changed {
+		t.Fatal("twice")
+	}
+	if changed, _ := s.SetArchived("Hist", false); changed {
+		t.Fatal("not there")
+	}
+	if in, _ := s.Archived(); !in["Algo"] || len(in) != 1 {
+		t.Fatal(in)
+	}
+	if changed, _ := s.SetArchived("Algo", false); !changed {
+		t.Fatal("out")
+	}
+	if in, _ := s.Archived(); len(in) != 0 {
+		t.Fatal(in)
+	}
+	if _, err := s.SetArchived(" ", true); err == nil {
+		t.Fatal("no course")
+	}
+}

@@ -249,6 +249,10 @@ func shelfHome(c *call) error {
 	if err != nil {
 		return err
 	}
+	archived, err := data.Archived()
+	if err != nil {
+		return err
+	}
 	courses := []httpx.Object{}
 	inbox := int64(0)
 	if lib := data.Library; lib != nil {
@@ -261,7 +265,7 @@ func shelfHome(c *call) error {
 			if err != nil {
 				return err
 			}
-			if key != "" && (course.Items > 0 || course.Documents > 0) {
+			if key != "" && !archived[key] && (course.Items > 0 || course.Documents > 0) {
 				title, err := data.Title(key)
 				if err != nil {
 					return err
@@ -278,12 +282,15 @@ func shelfHome(c *call) error {
 	var sheets any
 	due := []httpx.Object{}
 	if c.app.Parts.Sheets != nil {
-		listed, _, err := c.entries()
+		listed, keys, err := c.entries()
 		if err != nil {
 			return err
 		}
 		sheets = len(listed)
-		for _, entry := range listed {
+		for i, entry := range listed {
+			if archived[keys[i]] {
+				continue // an archived course's sheets are in its lens (D91)
+			}
 			if work, _ := entry.Get("work").(httpx.Object); work != nil && work.Get("state") == "open" {
 				due = append(due, entry)
 			}
@@ -471,16 +478,24 @@ func sheetList(c *call) error {
 	if err != nil {
 		return err
 	}
-	if key != "" {
+	data, err := c.data()
+	if err != nil {
+		return err
+	}
+	archived, err := data.Archived()
+	if err != nil {
+		return err
+	}
+	if key != "" || len(archived) > 0 {
 		kept := []httpx.Object{}
 		for i, entry := range listed {
-			if keys[i] == key {
+			if key != "" && keys[i] == key || key == "" && !archived[keys[i]] {
 				kept = append(kept, entry)
 			}
 		}
 		listed = kept
 	}
-	data, err := c.data()
+	data, err = c.data()
 	if err != nil {
 		return err
 	}

@@ -176,8 +176,15 @@ func (d *Data) Courses() ([]Course, error) {
 		}
 		return keys[i] < keys[j]
 	})
+	archived, err := d.Archived()
+	if err != nil {
+		return nil, err
+	}
 	out := []Course{}
 	for _, key := range keys {
+		if archived[key] {
+			continue
+		}
 		title, err := d.Title(key)
 		if err != nil {
 			return nil, err
@@ -185,6 +192,56 @@ func (d *Data) Courses() ([]Course, error) {
 		out = append(out, Course{key, title})
 	}
 	return out, nil
+}
+
+// Archived are the lens keys of the archived courses (D91): every list leaves them out, their own lens keeps them.
+func (d *Data) Archived() (map[string]bool, error) { return d.Schedule.Subjects.Archived() }
+
+// ArchivedCourses are the archived courses with their titles, by title: the archive's list.
+func (d *Data) ArchivedCourses() ([]Course, error) {
+	archived, err := d.Archived()
+	if err != nil {
+		return nil, err
+	}
+	out := []Course{}
+	for key := range archived {
+		title, err := d.Title(key)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Course{key, title})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Title < out[j].Title })
+	return out, nil
+}
+
+// WithoutArchived are the entries of no archived course: the own calendar feeds' (D91).
+func (d *Data) WithoutArchived(entries []schedule.Entry) ([]schedule.Entry, error) {
+	archived, err := d.Archived()
+	if err != nil || len(archived) == 0 {
+		return entries, err
+	}
+	events, err := d.eventKeys()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]schedule.Entry, 0, len(entries))
+	for _, entry := range entries {
+		if !archived[d.EntryKey(entry, events)] {
+			out = append(out, entry)
+		}
+	}
+	return out, nil
+}
+
+// ArchivedDeadline is whether a deadline is of an archived course: it is not pushed.
+func (d *Data) ArchivedDeadline(dl todo.Deadline) (bool, error) {
+	archived, err := d.Archived()
+	if err != nil || len(archived) == 0 {
+		return false, err
+	}
+	key, err := d.DeadlineKey(dl)
+	return archived[key], err
 }
 
 func (d *Data) eventKeys() (map[string]string, error) {
@@ -390,14 +447,18 @@ func (d *Data) deadlines(course string) ([]todo.Deadline, error) {
 	if err != nil {
 		return nil, err
 	}
+	archived, err := d.Archived()
+	if err != nil {
+		return nil, err
+	}
 	out := []todo.Deadline{}
 	for _, dl := range visible {
-		if course != "" {
+		if course != "" || len(archived) > 0 {
 			key, err := d.DeadlineKey(dl)
 			if err != nil {
 				return nil, err
 			}
-			if key != course {
+			if course != "" && key != course || course == "" && archived[key] {
 				continue
 			}
 		}
@@ -411,9 +472,14 @@ type keyed struct {
 	key   string
 }
 
-// entries are the timetable's entries starting in [since, until), of a course's lens unless course is "".
+// entries are the timetable's entries starting in [since, until), of a course's lens unless course is ""; then
+// those of the archived courses are left out (D91).
 func (d *Data) entries(since, until time.Time, course string) ([]keyed, error) {
 	events, err := d.eventKeys()
+	if err != nil {
+		return nil, err
+	}
+	archived, err := d.Archived()
 	if err != nil {
 		return nil, err
 	}
@@ -427,7 +493,7 @@ func (d *Data) entries(since, until time.Time, course string) ([]keyed, error) {
 			continue
 		}
 		key := d.EntryKey(entry, events)
-		if course == "" || key == course {
+		if course == "" && !archived[key] || course != "" && key == course {
 			listed = append(listed, keyed{entry, key})
 		}
 	}
@@ -580,9 +646,14 @@ func (d *Data) Feed(course string) (httpx.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	shelved, err := d.ArchivedCourses()
+	if err != nil {
+		return nil, err
+	}
 	laid := days(classes, ahead, dates)
 	return httpx.Object{{Key: "now", Value: isoMinutes(now)}, {Key: "today", Value: today},
-		{Key: "course", Value: nullable(course)}, {Key: "courses", Value: courses}, {Key: "current", Value: current},
+		{Key: "course", Value: nullable(course)}, {Key: "courses", Value: courses}, {Key: "archived", Value: shelved},
+		{Key: "current", Value: current},
 		{Key: "overdue", Value: overdue}, {Key: "days", Value: laid}}, nil
 }
 
@@ -612,8 +683,13 @@ func (d *Data) Week(day time.Time, course string) (httpx.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	shelved, err := d.ArchivedCourses()
+	if err != nil {
+		return nil, err
+	}
 	return httpx.Object{{Key: "now", Value: isoMinutes(now)}, {Key: "today", Value: dateOf(now)},
 		{Key: "start", Value: dates[0]}, {Key: "course", Value: nullable(course)}, {Key: "courses", Value: courses},
+		{Key: "archived", Value: shelved},
 		{Key: "days", Value: days(classes, items, dates)}}, nil
 }
 
@@ -1126,7 +1202,11 @@ func (d *Data) Course(key string) (httpx.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	known := len(names) > 0
+	archived, err := d.Archived()
+	if err != nil {
+		return nil, err
+	}
+	known := len(names) > 0 || archived[key]
 	if !known {
 		courses, err := d.Courses()
 		if err != nil {
@@ -1198,7 +1278,7 @@ func (d *Data) Course(key string) (httpx.Object, error) {
 	}
 	return httpx.Object{{Key: "key", Value: key}, {Key: "title", Value: title}, {Key: "next", Value: next},
 		{Key: "grades", Value: gradesView}, {Key: "documents", Value: documents}, {Key: "materials", Value: materials},
-		{Key: "sheets", Value: sheets}}, nil
+		{Key: "sheets", Value: sheets}, {Key: "archived", Value: archived[key]}}, nil
 }
 
 func (d *Data) documents(names []string) ([]httpx.Object, error) {

@@ -221,6 +221,9 @@ type CalendarFeed struct {
 	Now      func() time.Time
 	// EditLink is uid -> its card in the web app; nil or "" for none.
 	EditLink func(uid string) string
+	// Keep leaves out what the own feeds do not show (the archived courses, D91); nil keeps all. Tablo's feed is
+	// never filtered: it is Tablo's timetable.
+	Keep func([]schedule.Entry) ([]schedule.Entry, error)
 }
 
 // New is the feed of a timetable.
@@ -231,6 +234,11 @@ func (c *CalendarFeed) Render(feed string) ([]byte, error) {
 	entries, err := c.Schedule.Entries()
 	if err != nil {
 		return nil, err
+	}
+	if c.Keep != nil && feed != "tablo" {
+		if entries, err = c.Keep(entries); err != nil {
+			return nil, err
+		}
 	}
 	return Build(entries, feed, c.Now(), c.EditLink), nil
 }

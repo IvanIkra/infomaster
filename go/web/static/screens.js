@@ -113,9 +113,9 @@ function Days({ days, todayIso, skipToday }) {
 
 // The lens: «All» and a «Courses» button that opens the list of courses in a card; with a course chosen the button
 // names it, and «All» goes back.
-function Lenses({ courses, active, onPick }) {
+function Lenses({ courses, archived = [], active, onPick }) {
   const [open, setOpen] = useState(false);
-  const chosen = courses.find((c) => c.key === active);
+  const chosen = courses.find((c) => c.key === active) || archived.find((c) => c.key === active);
   const pick = (key) => { setOpen(false); if (key !== (active || null)) onPick(key); };
   return html`<div class="lenses">
     <button class="lens" aria-pressed=${!active} onClick=${() => pick(null)}>${t("all")}</button>
@@ -132,6 +132,11 @@ function Lenses({ courses, active, onPick }) {
             onClick=${() => pick(c.key)}><span><b>${c.title}</b>${c.key !== c.title && html`<div class="mut small">${c.key}</div>`}</span>
             ${active === c.key && icon(ICONS.check, 18)}</button>`)}
         </div>
+        ${archived.length > 0 && html`<h2>${t("archive")}</h2>
+          <div class="box list">${archived.map((c) => html`<button key=${c.key} class="row pick"
+            aria-current=${active === c.key} onClick=${() => pick(c.key)}><span><b class="mut">${c.title}</b>
+              ${c.key !== c.title && html`<div class="mut small">${c.key}</div>`}</span>
+            ${active === c.key && icon(ICONS.check, 18)}</button>`)}</div>`}
       </div></section>`}
   </div>`;
 }
@@ -195,7 +200,7 @@ export function Feed({ course, push, onOut }) {
         ${data && data.inbox > 0 && html`<span class="count">${data.inbox}</span>`}</a>
       <${MachineDot} data=${data} error=${error} />
     </header>
-    ${data && html`<${Lenses} courses=${data.courses} active=${course} onPick=${pick} />`}
+    ${data && html`<${Lenses} courses=${data.courses} archived=${data.archived} active=${course} onPick=${pick} />`}
     <div class="err" role="alert">${error}</div>
     ${data && html`<div class="feed">
       ${!course && isIos() && !standalone() && html`<div class="hint">${t("installIos")}</div>`}
@@ -224,6 +229,7 @@ function CourseHead({ info, todayIso }) {
   const shelf = (name, title, note, badge) => html`<button class="shelf" onClick=${() => open(name)}>
     <b>${title}${badge ? html`<span class="count">${badge}</span>` : ""}</b><span>${note}</span></button>`;
   return html`<div class="stack">
+    ${info.archived && html`<div class="hint">${t("inArchive")}</div>`}
     <div class="stats">
       <button class="stat dark" onClick=${() => open("grades")}>
         ${g.now ? html`<span class="lab">${t("gradeNow")} · ${g.now.name}</span>
@@ -251,6 +257,23 @@ function CourseHead({ info, todayIso }) {
       ${shelf("grades", t("grades"), g.count ? t("worksN", { n: g.count }) : t("noGrades"), g.new)}
       ${shelf("raw", t("raw"), t("rawN", { n: info.materials.count }), info.materials.new)}
     </div>
+    <${ArchiveButton} info=${info} />
+  </div>`;
+}
+
+// «To the archive» (D91): the course leaves the feed, the week, the lists, the shelves and the pushes, and stays
+// here and in the courses' card under «Archive»; «Back from the archive» undoes it, as the toast does.
+function ArchiveButton({ info }) {
+  const { busy, error, run } = useAct();
+  const flip = () => run(async () => {
+    const answer = await api("POST", "/course/archive", { key: info.key, archived: !info.archived });
+    changed();
+    toast(t(info.archived ? "unarchived" : "archived"), answer.change.undo ? answer.change.id : null);
+  });
+  return html`<div class="stack" style="gap:6px">
+    <div class="err" role="alert">${error}</div>
+    <button class="sec" style="align-self:flex-start" disabled=${busy} onClick=${flip}>
+      ${icon(ICONS.archive, 18)}${t(info.archived ? "fromArchive" : "toArchive")}</button>
   </div>`;
 }
 
@@ -294,7 +317,8 @@ export function Week({ start, course, onOut }) {
       <button class="rb" aria-label=${t("prevWeek")} onClick=${() => shift(-1)}>${icon(ICONS.back)}</button>
       <button class="rb" aria-label=${t("nextWeek")} onClick=${() => shift(1)}>${icon(ICONS.next)}</button>
     </header>
-    <${Lenses} courses=${data.courses} active=${course} onPick=${(key) => go("/week", { start: data.start, course: key })} />
+    <${Lenses} courses=${data.courses} archived=${data.archived} active=${course}
+      onPick=${(key) => go("/week", { start: data.start, course: key })} />
     <div class="err" role="alert">${error}</div>
     <div class="wk">
       <div class="wk-head"><span></span>${data.days.map((d) => html`<div key=${d.date}

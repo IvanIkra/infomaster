@@ -510,6 +510,7 @@ Values are written by `Store.put_json` as `json.dumps(value, ensure_ascii=False)
 | `hseapp.login_told` | `collectors/hseapp.py:56, 365-392` | bool |
 | `hseapp.deadlines` | `processing/hseapp.py:33, 113-147` | `{"fetched_at": local_iso, "items": [row], "done": [row]}` with `row = {"id": str, "label": str, "due": "YYYY-MM-DD", "course": str or null (the discipline), "title": str}`, sorted by `(due, title)` |
 | `hseapp.label:<16 hex>` | `processing/hseapp.py:79-81, 155-180` | str: the cached label (formula in §6) |
+| `archived_courses` | `processing/subjects` (Go only, D91) | `["<lens key>"]`, sorted: the courses the owner archived, by abbreviation (or cleaned title) |
 | `deadlines.shown` | `outputs/deadlines.py:29-38, 78-90`; also appended by `tablo.py:83-85` | `[{"ref", "title", "due", "source", "course"}]`: the merged list as last seen, used to tell news |
 | `deadlines.reminded` | `outputs/reminders.py:25-75` | `{"day": "YYYY-MM-DD", "eve": "YYYY-MM-DD"}`: the Moscow day each reminder slot last ran |
 | `batches.done` | `processing/batches.py:766-770` | `{"<chat_id>": "<local_iso of the slot hour>"}` |
@@ -928,6 +929,7 @@ not journaled (nj).
 | update_chat_settings | W d i | |
 | set_course | W d i | |
 | delete_course | W d | |
+| archive_course | W i | Go only (D91) |
 | update_general_settings, update_images, update_notifications | W d i | settings |
 | update_reminders | W d i | settings and reminders |
 | edit_sheet, delete_sheet, join_sheet (W d), update_pdf_limits (W d i) | | settings and sheets |
@@ -970,6 +972,7 @@ Public tools used as steps, with the arguments their writers give:
 - `edit_sheet {sheet_id, ...old}`
 - `update_chat_settings {chat_id, ...old}`
 - `delete_course {name}`
+- `archive_course {course, archived}` (the other way)
 - `update_general_settings`, `update_reminders`, `update_images`, `update_pdf_limits`, `update_notifications` and
   `update_grade_settings`, each with the previous values
 - `remove_gradebook {sheet_id}`

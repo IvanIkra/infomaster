@@ -262,6 +262,7 @@ func (s *Service) build(options Options) error {
 	}
 	// The web app (§8.6, D61): its first login on a device is a code from the bot too.
 	data := web.NewData(st, s.Schedule, s.Merged)
+	s.Calendar.Keep = data.WithoutArchived // an archived course is not in the own feeds (D91)
 	data.Library, data.Grades, data.Links, data.Lang, data.News = s.Library, s.Grades, s.Links, s.language, s.News
 	data.TTLHours = s.newsTTL
 	if s.Web, err = web.New(env, st, s.toOwner, s.language, nil, data, s.LLM, options.Static); err != nil {
@@ -285,8 +286,21 @@ func (s *Service) build(options Options) error {
 	// Web Push (§8.6): the only notifications (D69).
 	s.Notifier = s.Web.Notifier
 	s.Web.Notifier.Settings = s.Settings // the kinds pushed and the quiet hours («Machine», D65)
-	s.Watch.Notify = func(d todo.Deadline, was string) { s.Notifier.Deadline(d, was) }
-	s.Reminders.Notify = func(name string, due []todo.Deadline) { s.Notifier.Reminder(name, due) }
+	// An archived course's deadlines are not pushed (D91)
+	s.Watch.Notify = func(d todo.Deadline, was string) {
+		if archived, err := data.ArchivedDeadline(d); err != nil || !archived {
+			s.Notifier.Deadline(d, was)
+		}
+	}
+	s.Reminders.Notify = func(name string, due []todo.Deadline) {
+		kept := make([]todo.Deadline, 0, len(due))
+		for _, d := range due {
+			if archived, err := data.ArchivedDeadline(d); err != nil || !archived {
+				kept = append(kept, d)
+			}
+		}
+		s.Notifier.Reminder(name, kept)
+	}
 	s.Budget.Notify = func(notice llm.Notice) { s.Notifier.Budget(notice) }
 	s.Inbox.Wake = s.Batches.Wake
 	s.Batches.Publish = s.publish

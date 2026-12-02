@@ -725,6 +725,15 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D91. Archived courses, 02.12.2026.** A course that is over (or a name of one the dictionary had merged into a
+  live one) stayed in every list as long as RUZ or a chat named it. A course can now be put in the archive by its
+  lens key (the abbreviation, kv `archived_courses`) through the connector's `archive_course`, with its undo: the
+  course's lens has «To the archive» and «Back from the archive». An archived course leaves the feed (and its
+  «now» card and overdue), the week, the course lists (the lenses, «+», the shelves and the model's one line), the
+  classes «+» attaches to, «Check», the shelves' «To hand in», the sheets' list and the raw material, the pushes of
+  new deadlines and reminders, and the own calendar feeds. It stays in its own lens, reached from the courses' card
+  under «Archive». Tablo's feed and the connector's lists keep it (`list_courses` names the archived ones): the
+  archive is a matter of what the owner sees, not of what is known.
 - **D90. The sheets to hand in, 02.12.2026.** The shelves listed the sheets by course with no word on which are
   still to do, and a sheet's PDF was two taps away under «Versions». A sheet now knows its deadline: those read in
   its pages or assumed for it (`sheet_id`) and those told by the text of one of its versions' messages, moved ones

@@ -890,6 +890,29 @@ func (c *Catalog) deleteCourse(t *tools.Context, args map[string]any) (tools.Out
 	return out, nil
 }
 
+// archiveCourse puts a course in the archive or takes it out (D91); its undo is the other way.
+func (c *Catalog) archiveCourse(_ *tools.Context, args map[string]any) (tools.Output, error) {
+	key := strings.TrimSpace(str(args, "course"))
+	archived := true
+	if value, ok := args["archived"].(bool); ok {
+		archived = value
+	}
+	changed, err := c.A.Services.Subjects.SetArchived(key, archived)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	summary := "Course «" + key + "» archived"
+	if !archived {
+		summary = "Course «" + key + "» back from the archive"
+	}
+	out := tools.Output{Data: httpx.Object{{Key: "course", Value: key}, {Key: "archived", Value: archived},
+		{Key: "changed", Value: changed}}, Summary: summary}
+	if changed {
+		out.Undo = steps(step("archive_course", "course", key, "archived", !archived))
+	}
+	return out, nil
+}
+
 func (c *Catalog) restoreCourse(_ *tools.Context, args map[string]any) (tools.Output, error) {
 	manual, _ := args["manual"].(bool)
 	return tools.Output{}, c.A.Services.Subjects.Restore(str(args, "name"), str(args, "title"), str(args, "abbr"),

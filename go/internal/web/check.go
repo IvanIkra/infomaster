@@ -142,9 +142,22 @@ func (c *Check) Items(course string) ([]httpx.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	archived, err := data.Archived()
+	if err != nil {
+		return nil, err
+	}
 	ahead := []todo.Deadline{}
 	for _, d := range visible {
 		if todo.DueText(d.Due) >= today {
+			if len(archived) > 0 {
+				key, err := data.DeadlineKey(d)
+				if err != nil {
+					return nil, err
+				}
+				if archived[key] && key != course {
+					continue // an archived course's questions wait in its lens (D91)
+				}
+			}
 			ahead = append(ahead, d)
 		}
 	}

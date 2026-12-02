@@ -470,6 +470,7 @@ func (w *WebApp) routes() []route {
 		{"GET", "/class", false, classCard},
 		{"GET", "/course", false, course},
 		{"POST", "/course/calc", false, courseCalc},
+		{"POST", "/course/archive", false, archiveCourse},
 		{"GET", "/news", false, newsList},
 		{"GET", "/news/{news_id}", false, newsCard},
 		{"POST", "/news/{news_id}/hide", false, hideNews},
@@ -806,6 +807,24 @@ func course(c *call) error {
 		return nil
 	}
 	return c.json(found)
+}
+
+// archiveCourse is POST {key, archived}: the connector's archive_course (D91), with its undo.
+func archiveCourse(c *call) error {
+	body, err := c.body()
+	if err != nil {
+		return err
+	}
+	key, _ := body["key"].(string)
+	archived, ok := body["archived"].(bool)
+	if strings.TrimSpace(key) == "" || !ok {
+		return httpx.BadRequest("key and archived expected")
+	}
+	changed, err := c.actChange("archive_course", map[string]any{"course": key, "archived": archived})
+	if err != nil {
+		return err
+	}
+	return c.json(httpx.Object{{Key: "change", Value: changed}})
 }
 
 // courseCalc is POST {key, book, target?, values: {cell: number|null}, solve?: {cell, goal}}: a gradebook's
