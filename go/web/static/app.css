@@ -230,8 +230,9 @@ blockquote {
 .wk-head .today { color: var(--acc); }
 .wk-head .today b { background: var(--acc); color: var(--on-acc); }
 .wk-due { display: grid; grid-template-columns: 34px repeat(7, 1fr); gap: 0; margin: 8px 0 6px; align-items: center; }
-.wk-due > span { font: 800 9px var(--fb); color: var(--mut); letter-spacing: 0.06em; }
-.wk-due button { margin: 0 3px; height: 30px; border-radius: 15px; border: 1px solid var(--duek); background: var(--rev-bg);
+.wk-due > span { display: flex; justify-content: center; }
+.wk-due > div { min-width: 0; }
+.wk-due button { width: calc(100% - 4px); margin: 0 2px; height: 30px; border-radius: 15px; border: 1px solid var(--duek); background: var(--rev-bg);
                  color: var(--due); font: 800 11px var(--fb); display: flex; align-items: center; justify-content: center;
                  gap: 4px; cursor: pointer; padding: 0; }
 .wk-due button.past { opacity: 0.45; }

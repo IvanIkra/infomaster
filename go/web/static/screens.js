@@ -300,7 +300,7 @@ export function Week({ start, course, onOut }) {
       <div class="wk-head"><span></span>${data.days.map((d) => html`<div key=${d.date}
         class=${d.date === data.today ? "today" : ""}>${day(d.date, { weekday: "short" })}
         <b>${Number(d.date.slice(8))}</b></div>`)}</div>
-      <div class="wk-due"><span>${t("deadlinesShort").toUpperCase()}</span>${data.days.map((d) => {
+      <div class="wk-due"><span title=${t("deadlinesShort")} aria-label=${t("deadlinesShort")}>${mark("Deadline", 14)}</span>${data.days.map((d) => {
         const due = d.items.filter((i) => i.kind === "deadline");
         return html`<div key=${d.date}>${due.length > 0 && html`<button class=${d.date < data.today ? "past" : ""}
           onClick=${() => (due.length === 1 ? openItem(due[0]) : setOpened(d.date))}>
