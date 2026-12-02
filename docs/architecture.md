@@ -1179,7 +1179,7 @@ own; Claude is an optional door, not the brain (D53).
     - 18.5 the switch (done, D82): the Go image beside a copy of `data/` answered the same as Python on every route
       `compare` checks, then took over the server; the twin logged in again; the root Dockerfile and compose build
       Go, the Python package and its tests are gone, and `scripts/deploy.sh` deploys without compiling on the host.
-- Stage 19: notes from the phone (02.12.2026).
+- Stage 19: notes from the phone (02.12.2026, deployed the same day).
     - 19.1 a class's building (done, D87): a class away from Pokrovka is marked with its building in the web app
       and the own iCal feeds; Tablo's room is left alone.
     - 19.2 hand-in links (done, D88): a deadline keeps the link where its work goes, read from the chats and the
