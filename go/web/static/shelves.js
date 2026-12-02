@@ -84,6 +84,9 @@ const TEXTS = {
   byHand: ["Added by hand", "Добавлены вручную"],
   bookAdded: ["Gradebook added: it is read in a minute", "Таблица добавлена: прочитается через минуту"],
   noDocs: ["Nothing in the knowledge base yet.", "В базе знаний пока ничего нет."],
+  deleteDocAsk: ["Delete «{title}» with all its versions? It can be brought back for 30 days.",
+    "Удалить «{title}» со всеми версиями? Вернуть можно в течение 30 дней."],
+  docDeleted: ["Document deleted", "Документ удалён"],
   removeN: ["Delete {n}", "Удалить: {n}"],
   removed: ["Deleted", "Удалено"],
   openFile: ["Open the file", "Открыть файл"],
@@ -317,10 +320,17 @@ const SheetRows = ({ sheets, oneCourse }) => html`<div class="box list">${sheets
 
 const lensBack = (course) => "#/course?key=" + encodeURIComponent(course || "");
 
+// A document is deleted with all its versions (D92); the toast brings it back, as the journal does for 30 days.
 export function DocsList({ course, onOut }) {
   const { data, error } = useLoad("/course?key=" + encodeURIComponent(course || ""), onOut);
+  const act = useAct();
+  const drop = (d) => confirm(s("deleteDocAsk", { title: d.title })) && act.run(async () => {
+    const answer = await api("POST", `/documents/${d.id}/delete`, {});
+    changed();
+    toast(s("docDeleted"), answer.change.undo ? answer.change.id : null);
+  });
   return html`<${Screen} title=${(data && data.title) || course} sub=${t("knowledge")} back=${lensBack(course)}
-      error=${error}>
+      error=${error || act.error}>
     ${data && html`<div class="box">${data.documents.length ? data.documents.map((d) => html`
       <div class="doc" key=${d.id}><span><b>${d.title}</b><div class="mut small">${d.kind === "book" ? t("book")
         : d.kind === "cheatsheet" ? t("cheatsheet") : d.day ? day(d.day, { day: "numeric", month: "long" }) : ""}
@@ -329,7 +339,9 @@ export function DocsList({ course, onOut }) {
           .map((v) => v.url ? html`<a class="sec sm" key=${v.version} href=${v.url} target="_blank" rel="noopener">v${v.version}</a>`
             : html`<span class="mut small" key=${v.version}>v${v.version}</span>`)}</div>`}
         </span>${d.url && html`<a class="sec" href=${d.url} target="_blank" rel="noopener">${d.kind === "cheatsheet"
-          ? "MD" : "PDF"} v${d.versions[0].version}</a>`}</div>`)
+          ? "MD" : "PDF"} v${d.versions[0].version}</a>`}
+        <button class="sec sm danger" disabled=${act.busy} onClick=${() => drop(d)}
+          aria-label=${s("remove") + ": " + d.title}>${icon(ICONS.cross, 16)}</button></div>`)
       : html`<div class="note">${s("noDocs")}</div>`}</div>`}
   <//>`;
 }

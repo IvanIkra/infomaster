@@ -389,7 +389,8 @@ create table if not exists knowledge (  -- the knowledge base (D58): one documen
     class_uid text,             -- a lecture's or a seminar's RUZ class
     day text,                   -- YYYY-MM-DD of that class
     title text not null,
-    created_at text not null
+    created_at text not null,
+    removed_at text             -- Go only (D92): deleted, listed nowhere; versions and files go after REMOVED_KEEP
 );
 create index if not exists knowledge_course on knowledge(course, kind);
 create table if not exists knowledge_versions (
@@ -947,6 +948,7 @@ not journaled (nj).
 | remove_material | W d |
 | start_document_version | W nj |
 | publish_document_version | W |
+| delete_document | W d, Go only (D92) |
 
 The tool implementations (their data shapes) are the functions named after the tools in the same files. Signed links
 in their results are made as in §6.4: download links live 24 h, upload links 6 h. Upload results include a ready
@@ -998,6 +1000,7 @@ Private ops (not listed, not schema-checked):
 | `_remove_own_sheet` | `{sheet_id}` | `catalog.py:561-565, 1064`; written by `web/shelves.py:326` and `processing/bot_sheets.py:149` |
 | `_restore_material` | `{id}` | `library.py:413-425, 600` |
 | `_unpublish_version` | `{version_id, processed: [ids]}` | `library.py:478-492, 620` |
+| `_restore_document` | `{doc_id, removed_at}` | Go only (D92), after `delete_document` |
 | `_ask_again` | `{id}` (a Check question id) | `web/__init__.py:157-163, 508` |
 
 Changes journaled without a tool have these `tool` names: `put_aside`, `add_material` (`{"ids": [...]}`) and

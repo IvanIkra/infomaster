@@ -4,6 +4,7 @@ package catalog_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/IvanIkra/infomaster/go/internal/collectors/files"
 	"github.com/IvanIkra/infomaster/go/internal/library"
@@ -69,14 +71,15 @@ func TestLibraryListing(t *testing.T) {
 	}
 	names := []string{"list_library", "list_materials", "get_material", "list_classes", "list_documents",
 		"get_document", "get_cheatsheet", "add_material", "sort_material", "update_material", "remove_material",
-		"start_document_version", "publish_document_version"}
+		"start_document_version", "publish_document_version", "delete_document"}
 	for _, name := range names {
 		check(t, obj(byName[name]["inputSchema"])["additionalProperties"] == false, "%s", name)
 	}
 	hint := func(name, key string) any { return obj(byName[name]["annotations"])[key] }
 	equal(t, []any{hint("get_material", "readOnlyHint"), hint("add_material", "destructiveHint"),
 		hint("sort_material", "destructiveHint"), hint("remove_material", "destructiveHint"),
-		hint("publish_document_version", "destructiveHint")}, []any{true, false, true, true, false})
+		hint("publish_document_version", "destructiveHint"), hint("delete_document", "destructiveHint")},
+		[]any{true, false, true, true, false, true})
 	check(t, strings.Contains(byName["start_document_version"]["description"].(string), "NOT solved"), "seminar")
 }
 
@@ -403,4 +406,46 @@ func TestLibraryRefusals(t *testing.T) {
 		text := f.refused(c.tool, c.args)
 		check(t, strings.Contains(text, c.want), "%s %v: %s", c.tool, c.args, text)
 	}
+}
+
+func TestLibraryDeleteDocument(t *testing.T) {
+	f, lib := libraryFixture(t)
+	started := f.data("start_document_version", map[string]any{"course": "Algebra", "kind": "cheatsheet",
+		"source_text": "# Notation"})
+	published := f.data("publish_document_version", map[string]any{"draft_id": started["draft_id"]})
+	docID := published["doc_id"]
+	check(t, strings.Contains(f.refused("delete_document", map[string]any{"doc_id": 99}), "no document 99"), "none")
+
+	deleted := f.data("delete_document", map[string]any{"doc_id": docID})
+	equal(t, obj(deleted["change"])["summary"], "Deleted Algebra cheatsheet: «Algebra: notes for Claude» with its 1 "+
+		"version(s)")
+	equal(t, f.data("list_documents", nil)["documents"], []any{})
+	equal(t, f.data("get_cheatsheet", map[string]any{"course": "Algebra"})["cheatsheet"], nil)
+	check(t, strings.Contains(f.refused("get_document", map[string]any{"doc_id": docID}), "no such document"), "gone")
+	status, _ := f.transfer("GET", published["source_url"].(string), nil)
+	equal(t, status, 404)
+	check(t, strings.Contains(f.refused("delete_document", map[string]any{"doc_id": docID}), "no document"), "twice")
+
+	f.undoLast()
+	sheet := f.data("get_cheatsheet", map[string]any{"course": "Algebra"})
+	equal(t, obj(sheet["cheatsheet"])["text"], "# Notation")
+	status, _ = f.transfer("GET", published["source_url"].(string), nil)
+	equal(t, status, 200)
+
+	// made again after the delete: the old one stays deleted
+	f.data("delete_document", map[string]any{"doc_id": docID})
+	removed := must(f.conn.Changes.Recent(1, ""))[0].ID
+	again := f.data("start_document_version", map[string]any{"course": "Algebra", "kind": "cheatsheet",
+		"source_text": "# New"})
+	f.data("publish_document_version", map[string]any{"draft_id": again["draft_id"]})
+	_, err := f.conn.Undo(context.Background(), removed)
+	check(t, err != nil && strings.Contains(err.Error(), "made since"), "restore %v", err)
+	equal(t, len(must(lib.Documents(ptr("Algebra")))), 1)
+
+	// past 30 days its versions and files go
+	f.clock.moment = f.clock.moment.Add(31 * 24 * time.Hour)
+	must(lib.Prune())
+	var rows int
+	noErr(t, f.store.DB.QueryRow("select count(*) from knowledge").Scan(&rows))
+	equal(t, rows, 1)
 }

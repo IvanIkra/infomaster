@@ -79,7 +79,8 @@ create table if not exists knowledge (  -- the knowledge base (D58): one documen
     class_uid text,             -- a lecture's or a seminar's RUZ class
     day text,                   -- YYYY-MM-DD of that class
     title text not null,
-    created_at text not null
+    created_at text not null,
+    removed_at text             -- removed by the owner or Claude (D92): listed nowhere, gone after REMOVED_KEEP
 );
 create index if not exists knowledge_course on knowledge(course, kind);
 create table if not exists knowledge_versions (
@@ -314,6 +315,9 @@ func New(s *store.Store, dataDir string) (*Library, error) {
 	if _, err := s.DB.Exec(Schema); err != nil {
 		return nil, fmt.Errorf("library schema: %w", err)
 	}
+	if err := s.AddColumn("knowledge", "removed_at", "text"); err != nil { // a database of before D92
+		return nil, fmt.Errorf("library schema: %w", err)
+	}
 	return &Library{Store: s, db: s.DB, DataDir: dataDir, Root: filepath.Join(dataDir, "library"), Now: clock.NowUTC,
 		SameCourse: func(a, b string) bool {
 			return a != "" && b != "" && pytext.Casefold(a) == pytext.Casefold(b)
@@ -443,7 +447,7 @@ func (l *Library) Courses() ([]CourseInfo, error) {
 	}
 	for _, query := range []string{
 		"select distinct course from materials where course is not null and removed_at is null",
-		"select distinct course from knowledge where course != ''"} {
+		"select distinct course from knowledge where course != '' and removed_at is null"} {
 		more, err := strs(l.db, query)
 		if err != nil {
 			return nil, err
@@ -457,7 +461,7 @@ func (l *Library) Courses() ([]CourseInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	docs, err := countsBy(l.db, "select k.course, count(*) n, 0 from knowledge k where exists "+
+	docs, err := countsBy(l.db, "select k.course, count(*) n, 0 from knowledge k where k.removed_at is null and exists "+
 		"(select 1 from knowledge_versions v where v.doc_id = k.id and v.version is not null) group by k.course")
 	if err != nil {
 		return nil, err
@@ -1238,13 +1242,13 @@ func scanVersionRow(r *VersionRow) []any {
 
 // Documents are the documents with their newest version, by course, kind and day; course nil for all.
 func (l *Library) Documents(course *string) ([]DocumentSummary, error) {
-	where, values := "", []any{}
+	where, values := "where k.removed_at is null", []any{}
 	if course != nil {
 		name, err := l.Course(*course)
 		if err != nil {
 			return nil, err
 		}
-		where, values = "where k.course = ?", []any{null(name)}
+		where, values = where+" and k.course = ?", []any{null(name)}
 	}
 	rows, err := l.db.Query("select "+documentColumns+", (select max(version) from knowledge_versions v where "+
 		"v.doc_id = k.id) version from knowledge k "+where+" order by k.course, k.kind, k.day desc, k.id", values...)
@@ -1264,10 +1268,10 @@ func (l *Library) Documents(course *string) ([]DocumentSummary, error) {
 	return out, rows.Err()
 }
 
-// GetDocument is a document with its published versions; nil for none.
+// GetDocument is a document with its published versions; nil for none or a removed one.
 func (l *Library) GetDocument(docID int64) (*DocumentVersions, error) {
 	var d DocumentVersions
-	err := l.db.QueryRow("select "+documentColumns+" from knowledge k where k.id = ?", docID).
+	err := l.db.QueryRow("select "+documentColumns+" from knowledge k where k.id = ? and k.removed_at is null", docID).
 		Scan(&d.ID, &d.Course, &d.Kind, &d.ClassUID, &d.Day, &d.Title, &d.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -1304,8 +1308,8 @@ func (l *Library) FindDocument(course, kind, classUID string) (*DocumentVersions
 		of = ""
 	}
 	var id int64
-	err = l.db.QueryRow("select id from knowledge where course = ? and kind = ? and coalesce(class_uid, '') = ?",
-		of, kind, classUID).Scan(&id)
+	err = l.db.QueryRow("select id from knowledge where course = ? and kind = ? and coalesce(class_uid, '') = ? "+
+		"and removed_at is null", of, kind, classUID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -1315,11 +1319,11 @@ func (l *Library) FindDocument(course, kind, classUID string) (*DocumentVersions
 	return l.GetDocument(id)
 }
 
-// GetVersion is a version with its document's fields; nil for none.
+// GetVersion is a version with its document's fields; nil for none or one of a removed document.
 func (l *Library) GetVersion(versionID int64) (*Version, error) {
 	var v Version
 	err := l.db.QueryRow("select "+versionColumns+", k.course, k.kind, k.title, k.class_uid from knowledge_versions v "+
-		"join knowledge k on k.id = v.doc_id where v.id = ?", versionID).
+		"join knowledge k on k.id = v.doc_id where v.id = ? and k.removed_at is null", versionID).
 		Scan(append(scanVersionRow(&v.VersionRow), &v.Course, &v.Kind, &v.Title, &v.ClassUID)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -1573,6 +1577,65 @@ func (l *Library) Unpublish(versionID int64) error {
 	return nil
 }
 
+// RemoveDocument takes a document out of the knowledge base (D92): it is listed and served nowhere, and its versions
+// and files go after RemovedKeep; until then RestoreDocument brings it back. The guide is not removed: a new version
+// of it is. When it was removed.
+func (l *Library) RemoveDocument(docID int64) (string, error) {
+	doc, err := l.GetDocument(docID)
+	if err != nil {
+		return "", err
+	}
+	if doc == nil {
+		return "", refuse("no document %d: take the id from list_documents", docID)
+	}
+	if doc.Kind == Guide {
+		return "", refuse("the guide is not removed: publish a new version of it")
+	}
+	now := clock.LocalISO(l.Now())
+	tx, err := l.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("update knowledge set removed_at = ? where id = ?", now, docID); err != nil {
+		return "", err
+	}
+	// a draft of it would publish into a document no one sees
+	if _, err := tx.Exec("delete from knowledge_versions where doc_id = ? and version is null", docID); err != nil {
+		return "", err
+	}
+	return now, tx.Commit()
+}
+
+// RestoreDocument brings back a document RemoveDocument took out at removedAt, unless one of the same course, kind
+// and class was made since.
+func (l *Library) RestoreDocument(docID int64, removedAt string) error {
+	var course, kind, classUID string
+	var at *string
+	err := l.db.QueryRow("select course, kind, coalesce(class_uid, ''), removed_at from knowledge where id = ?", docID).
+		Scan(&course, &kind, &classUID, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return refuse("document %d is gone for good", docID)
+	}
+	if err != nil {
+		return err
+	}
+	if at == nil || *at != removedAt {
+		return refuse("document %d is not removed", docID)
+	}
+	var one int
+	err = l.db.QueryRow("select 1 from knowledge where course = ? and kind = ? and coalesce(class_uid, '') = ? and "+
+		"removed_at is null", course, kind, classUID).Scan(&one)
+	if err == nil {
+		return refuse("a new %s of it was made since", kind)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	_, err = l.db.Exec("update knowledge set removed_at = null where id = ?", docID)
+	return err
+}
+
 // PartPath is where a version's part is; "" for none.
 func (l *Library) PartPath(v *Version, part string) string {
 	if v == nil {
@@ -1611,7 +1674,8 @@ func (l *Library) ReadSource(v *Version) (*string, error) {
 
 // --- upkeep ---------------------------------------------------------------------------------
 
-// Prune removes drafts whose files never came, removed items past RemovedKeep, and every file no row has. How many
+// Prune removes drafts whose files never came, removed items and documents past RemovedKeep, and every file no row
+// has. How many
 // rows went.
 func (l *Library) Prune() (int64, error) {
 	now := l.Now()
@@ -1629,6 +1693,7 @@ func (l *Library) Prune() (int64, error) {
 		{"delete from materials where status = 'uploading' and created_at < ?", stale},
 		{"delete from materials where removed_at is not null and removed_at < ?", gone},
 		{"delete from knowledge_versions where version is null and created_at < ?", stale},
+		{"delete from knowledge_versions where doc_id in (select id from knowledge where removed_at < ?)", gone},
 	} {
 		result, err := tx.Exec(step.query, step.arg)
 		if err != nil {

@@ -471,6 +471,7 @@ func (w *WebApp) routes() []route {
 		{"GET", "/course", false, course},
 		{"POST", "/course/calc", false, courseCalc},
 		{"POST", "/course/archive", false, archiveCourse},
+		{"POST", "/documents/{doc_id}/delete", false, deleteDocument},
 		{"GET", "/news", false, newsList},
 		{"GET", "/news/{news_id}", false, newsCard},
 		{"POST", "/news/{news_id}/hide", false, hideNews},
@@ -821,6 +822,19 @@ func archiveCourse(c *call) error {
 		return httpx.BadRequest("key and archived expected")
 	}
 	changed, err := c.actChange("archive_course", map[string]any{"course": key, "archived": archived})
+	if err != nil {
+		return err
+	}
+	return c.json(httpx.Object{{Key: "change", Value: changed}})
+}
+
+// deleteDocument is POST: a knowledge base document out of every list (D92), by delete_document, undone in the toast.
+func deleteDocument(c *call) error {
+	id, err := c.id("doc_id")
+	if err != nil {
+		return err
+	}
+	changed, err := c.actChange("delete_document", map[string]any{"doc_id": id})
 	if err != nil {
 		return err
 	}

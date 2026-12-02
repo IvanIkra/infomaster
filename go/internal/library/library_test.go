@@ -346,3 +346,27 @@ func TestASheetFindsItsSeminar(t *testing.T) {
 		t.Fatal("algebra")
 	}
 }
+
+// A database of before D92 has no knowledge.removed_at: opening the library adds it, and the rows stay.
+func TestRemovedAtAdded(t *testing.T) {
+	dir := t.TempDir()
+	s := must(store.Open(filepath.Join(dir, "x.db")))
+	t.Cleanup(func() { s.Close() })
+	must(s.DB.Exec("create table knowledge (id integer primary key, course text not null, kind text not null, " +
+		"class_uid text, day text, title text not null, created_at text not null)"))
+	must(s.DB.Exec("insert into knowledge(course, kind, title, created_at) values('Algebra', 'book', 'A', 'x')"))
+	lib := must(New(s, dir))
+	must(s.DB.Exec("insert into knowledge_versions(doc_id, version, created_at) values(1, 1, 'x')"))
+	docs := must(lib.Documents(nil))
+	if len(docs) != 1 || docs[0].Title != "A" {
+		t.Fatalf("docs %v", docs)
+	}
+	at := must(lib.RemoveDocument(1))
+	if len(must(lib.Documents(nil))) != 0 {
+		t.Fatal("still listed")
+	}
+	noErr(lib.RestoreDocument(1, at))
+	if len(must(lib.Documents(nil))) != 1 {
+		t.Fatal("not back")
+	}
+}

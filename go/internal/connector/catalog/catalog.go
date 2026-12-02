@@ -90,7 +90,7 @@ func Register(conn *connector.Connector, a *actions.Actions) *Catalog {
 	opsAfter := map[string][]string{"hide_news": {"_unhide_news"},
 		"set_deadline_course": {"_assume_again", "_set_course_back"}, "delete_course": {"_restore_course"},
 		"join_sheet": {"_remove_own_sheet"}, "remove_material": {"_restore_material"},
-		"publish_document_version": {"_unpublish_version"}}
+		"publish_document_version": {"_unpublish_version"}, "delete_document": {"_restore_document"}}
 	ops := c.ops()
 	for i := range specs {
 		s := &specs[i]

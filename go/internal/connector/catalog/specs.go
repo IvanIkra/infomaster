@@ -266,7 +266,11 @@ var specs = []spec{
 		description: "Make a draft whose parts are uploaded (the source, and the PDF but for a cheat sheet or the guide) the document's newest version; earlier versions are kept. The items it names become processed.",
 		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"draft_id\": {\"type\": \"integer\", \"description\": \"from start_document_version\"}}, \"required\": [\"draft_id\"], \"additionalProperties\": false}"),
 		write:       true, destructive: false, idempotent: false, journal: true},
+	{name: "delete_document", part: "library", title: "Delete a document",
+		description: "Delete a published document of the knowledge base (a book, a lecture, a seminar, a cheat sheet) with all its versions: it is listed nowhere and its links stop working. The owner can bring it back for 30 days, unless a new one of the same course, kind and class is made meanwhile. The guide is not deleted: publish a new version of it.",
+		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"doc_id\": {\"type\": \"integer\", \"description\": \"from list_documents: documents[].id\"}}, \"required\": [\"doc_id\"], \"additionalProperties\": false}"),
+		write:       true, destructive: true, idempotent: false, journal: true},
 }
 
 // ops are the undo ops Python registers, in its order.
-var opNames = []string{"_unhide_news", "_assume_again", "_set_course_back", "_restore_course", "_remove_own_sheet", "_restore_material", "_unpublish_version"}
+var opNames = []string{"_unhide_news", "_assume_again", "_set_course_back", "_restore_course", "_remove_own_sheet", "_restore_material", "_unpublish_version", "_restore_document"}

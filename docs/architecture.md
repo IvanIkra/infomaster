@@ -986,6 +986,9 @@ saved. The lens bar has no cross: «All» goes back from a course.
 so) and `best` (every input not graded yet at its maximum); `grades.now` is the first gradebook's. `#/grades` opens
 with it and the lens's tile shows it, the average beside it.
 
+**Deleting a document** (D92). `POST /web/api/documents/{doc_id}/delete` is `delete_document`: a course's
+knowledge base has a cross by each document; it asks first, and the toast undoes it.
+
 **The archive** (D91). `POST /web/api/course/archive {key, archived}` is `archive_course`; the feed and the week
 answer `archived` (the archived courses, for the courses' card under «Archive») and leave the archived courses out
 when no lens is asked for; `GET /course` says `archived`, and its lens shows a note and «Back from the archive».
@@ -1187,6 +1190,8 @@ own; Claude is an optional door, not the brain (D53).
       the sheets' list has a search, and a sheet's card and its deadline's card lead to each other.
     - 19.5 the archive of courses (done, D91): a course put away leaves every list, the feed, the week, the pushes
       and the own calendars, and stays in its lens.
+    - 19.6 deleting a document of the knowledge base (done, D92): `delete_document` and a cross in the course's
+      knowledge base, undone for 30 days.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

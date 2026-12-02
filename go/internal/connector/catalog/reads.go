@@ -64,13 +64,15 @@ func (c *Catalog) runs() map[string]tools.Run {
 		"build_document_version": c.buildDocumentVersion, "add_material": c.addMaterial, "sort_material": c.sortMaterial,
 		"update_material": c.updateMaterial, "remove_material": c.removeMaterial,
 		"start_document_version": c.startDocumentVersion, "publish_document_version": c.publishDocumentVersion,
+		"delete_document": c.deleteDocument,
 	}
 }
 
 func (c *Catalog) ops() map[string]tools.Run {
 	return map[string]tools.Run{"_unhide_news": c.unhideNews, "_assume_again": c.assumeAgain,
 		"_set_course_back": c.setCourseBack, "_restore_course": c.restoreCourse, "_remove_own_sheet": c.removeOwnSheet,
-		"_restore_material": c.restoreMaterial, "_unpublish_version": c.unpublishVersion}
+		"_restore_material": c.restoreMaterial, "_unpublish_version": c.unpublishVersion,
+		"_restore_document": c.restoreDocument}
 }
 
 func (c *Catalog) today() time.Time { return clock.LocalDay(c.Conn.Now()) }

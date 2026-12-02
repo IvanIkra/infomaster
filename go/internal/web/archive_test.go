@@ -4,6 +4,7 @@ package web
 // own lens and the archive's list; the undo brings it back.
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -92,4 +93,16 @@ func TestArchivedCourse(t *testing.T) {
 		t.Fatal("the undo brings it back", feed)
 	}
 	h.ask("POST", "/course/archive", map[string]any{"key": "Alg"}, 400)
+}
+
+// A knowledge base document is deleted by delete_document (D92), with the undo in the answer.
+func TestDeleteDocument(t *testing.T) {
+	h := actor(t)
+	seen := &calls{}
+	stub(t, h.connector, "delete_document", []string{"doc_id"}, seen.recorder("delete_document", true))
+	changed := obj(h.ask("POST", "/documents/31/delete", map[string]any{}, 200)["change"])
+	if changed["undo"] == nil || len(seen.list) != 1 || fmt.Sprint(seen.list[0]["doc_id"]) != "31" {
+		t.Fatal("deleted through the connector", changed, seen.list)
+	}
+	h.ask("POST", "/documents/x/delete", map[string]any{}, 404)
 }

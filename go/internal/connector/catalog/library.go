@@ -1017,6 +1017,44 @@ func (c *Catalog) restoreMaterial(_ *tools.Context, args map[string]any) (tools.
 
 // --- writes: the knowledge base -------------------------------------------------------------------
 
+// deleteDocument takes a published document out of the knowledge base (D92); the undo brings it back for 30 days.
+func (c *Catalog) deleteDocument(_ *tools.Context, args map[string]any) (tools.Output, error) {
+	lib, _, err := c.library()
+	if err != nil {
+		return tools.Output{}, err
+	}
+	id, _ := integer(args, "doc_id")
+	doc, err := lib.GetDocument(id)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	if doc == nil {
+		return tools.Output{}, refuse("no document %d: take the id from list_documents", id)
+	}
+	removedAt, err := lib.RemoveDocument(id)
+	if err != nil {
+		return tools.Output{}, libraryError(err)
+	}
+	what := doc.Course + " " + doc.Kind
+	if doc.Day != nil {
+		what += " " + *doc.Day
+	}
+	return tools.Output{Data: httpx.Object{{Key: "deleted", Value: id}, {Key: "course", Value: doc.Course},
+		{Key: "kind", Value: doc.Kind}, {Key: "title", Value: doc.Title}},
+		Summary: fmt.Sprintf("Deleted %s: «%s» with its %d version(s)", what, doc.Title, len(doc.Versions)),
+		Undo:    steps(step("_restore_document", "doc_id", id, "removed_at", removedAt)),
+		Note:    "its files are kept 30 days for the undo"}, nil
+}
+
+func (c *Catalog) restoreDocument(_ *tools.Context, args map[string]any) (tools.Output, error) {
+	lib, _, err := c.library()
+	if err != nil {
+		return tools.Output{}, err
+	}
+	id, _ := integer(args, "doc_id")
+	return tools.Output{}, libraryError(lib.RestoreDocument(id, str(args, "removed_at")))
+}
+
 func (c *Catalog) startDocumentVersion(_ *tools.Context, args map[string]any) (tools.Output, error) {
 	lib, ln, err := c.library()
 	if err != nil {

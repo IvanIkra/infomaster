@@ -725,6 +725,15 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D92. Deleting a document of the knowledge base, 02.12.2026.** A published document could only get a new
+  version, never go: a cheat sheet written for the wrong course (the dictionary had merged two courses, D91) stayed
+  for good, and Claude in another chat said so. The connector's `delete_document {doc_id}` (and a cross by each
+  document of a course's knowledge base in the web app, with a confirmation and the toast's undo) marks the document
+  removed (`knowledge.removed_at`, added to a database of before): it leaves `list_documents`, `get_document`,
+  `get_cheatsheet`, the classes' documents, the course's knowledge base, and its signed links answer 404; a draft of it
+  goes. The undo (`_restore_document`) brings it back for 30 days, unless a document of the same course, kind and
+  class was made since; then the library's upkeep drops its versions and files. The guide is not deleted: a new
+  version of it is published instead, since every cheat sheet comes with it.
 - **D91. Archived courses, 02.12.2026.** A course that is over (or a name of one the dictionary had merged into a
   live one) stayed in every list as long as RUZ or a chat named it. A course can now be put in the archive by its
   lens key (the abbreviation, kv `archived_courses`) through the connector's `archive_course`, with its undo: the

@@ -49,30 +49,38 @@ func Open(path string) (*Store, error) {
 
 func (s *Store) upgrade() error {
 	for _, u := range upgrades {
-		table, column, definition := u[0], u[1], u[2]
-		rows, err := s.DB.Query("select name from pragma_table_info(?)", table)
-		if err != nil {
+		if err := s.AddColumn(u[0], u[1], u[2]); err != nil {
 			return err
-		}
-		found := false
-		for rows.Next() {
-			var name string
-			if err := rows.Scan(&name); err != nil {
-				rows.Close()
-				return err
-			}
-			if name == column {
-				found = true
-			}
-		}
-		rows.Close()
-		if !found {
-			if _, err := s.DB.Exec(fmt.Sprintf("alter table %s add column %s %s", table, column, definition)); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
+}
+
+// AddColumn adds a column to a table of a database made before it, if it has not got it yet.
+func (s *Store) AddColumn(table, column, definition string) error {
+	rows, err := s.DB.Query("select name from pragma_table_info(?)", table)
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == column {
+			found = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if !found {
+		_, err = s.DB.Exec(fmt.Sprintf("alter table %s add column %s %s", table, column, definition))
+	}
+	return err
 }
 
 // GetJSON reads a kv value into out; it reports false when the key is missing.
