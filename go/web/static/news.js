@@ -1,16 +1,13 @@
 // News (stage 16.7): the live news in rank order, as Tablo has them, and an item's card with
 // the message it came from and «Hide» (journaled, with its undo).
 import { ICONS, api, changed, go, html, icon, toast } from "./common.js";
-import { day, t } from "./i18n.js";
+import { day, moscowToday, t } from "./i18n.js";
 import { Bar, MachineDot, Quote, useAct, useLoad } from "./screens.js";
 
 const hm = (iso) => iso.slice(11, 16);
 const posted = (iso, todayIso) => (iso.slice(0, 10) === todayIso ? hm(iso)
   : `${day(iso, { day: "numeric", month: "short" })}, ${hm(iso)}`);
-const todayIso = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
+const todayIso = moscowToday;
 const fromName = (f) => f.kind === "mail" ? (f.name ? `${t("letter")} «${f.name}»` : t("letter")) : (f.name || "?");
 
 function NewsRow({ item }) {

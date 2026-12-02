@@ -2,7 +2,7 @@
 // over from the Mini App. A change of a setting is journaled on the server; the note at the top offers its undo.
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, CHANGED, ICONS, api, backTo, changed, go, html, icon, toast } from "./common.js";
-import { getLang, setLang } from "./i18n.js";
+import { getLang, moscowToday, setLang } from "./i18n.js";
 
 const TEXTS = {
   machine: ["Machine", "Машина"],
@@ -257,9 +257,8 @@ export const m = (key, values) => {
 // '12:45' today, '20 Nov, 12:45' before, of a Moscow local time without a zone
 export function fresh(iso) {
   if (!iso) return "";
-  const now = new Date(), date = iso.slice(0, 10);
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  if (date === todayIso) return iso.slice(11, 16);
+  const date = iso.slice(0, 10);
+  if (date === moscowToday()) return iso.slice(11, 16);
   const shown = new Date(date + "T12:00:00").toLocaleDateString(getLang() === "ru" ? "ru-RU" : "en-GB",
                                                                { day: "numeric", month: "short" });
   return `${shown}, ${iso.slice(11, 16)}`;

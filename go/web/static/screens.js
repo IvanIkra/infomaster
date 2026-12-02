@@ -2,7 +2,7 @@
 // item's card with its actions, and the «Check» queue one question at a time.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, CHANGED, ICONS, act, api, changed, go, html, icon, mark, toast } from "./common.js";
-import { day, kind, t, today } from "./i18n.js";
+import { day, kind, moscowToday, t, today } from "./i18n.js";
 import { EntryFix } from "./fixes.js";
 
 const hm = (iso) => iso.slice(11, 16);
@@ -188,7 +188,7 @@ export function Feed({ course, push, onOut }) {
   const { data, error } = useLoad("/feed" + (course ? "?course=" + encodeURIComponent(course) : ""), onOut);
   const info = useLoad(course ? "/course?key=" + encodeURIComponent(course) : null, onOut).data;
   const pick = (key) => go(key ? "/course" : "/", { key });
-  const { weekday, day: date } = today();
+  const { weekday, day: date } = today(data && data.today);
   const header = course
     ? html`<div><div class="kicker">${t("course")}</div><h1>${(info && info.title) || course}</h1></div>`
     : html`<div><div class="kicker">${weekday}${data ? ` · ${hm(data.now)}` : ""}</div>
@@ -285,6 +285,26 @@ export const getDecimal = () => (document.documentElement.lang === "ru" ? "," : 
 
 const PPM = 0.62;  // pixels a minute in the week's grid
 
+// lanes places a day's classes that overlap side by side: uid → {lane, of}, `of` the lanes of its group of classes
+// that overlap one another.
+export function lanes(classes) {
+  const placed = {};
+  const sorted = [...classes].sort((a, b) => minutes(a.start) - minutes(b.start) || minutes(b.end) - minutes(a.end));
+  let group = [], ends = [], groupEnd = -1;
+  const close = () => { for (const c of group) placed[c.uid].of = ends.length; group = []; ends = []; };
+  for (const c of sorted) {
+    const from = minutes(c.start), to = Math.max(minutes(c.end), from + 1);
+    if (from >= groupEnd) close();
+    let lane = ends.findIndex((end) => end <= from);
+    if (lane < 0) { lane = ends.length; ends.push(to); } else ends[lane] = to;
+    placed[c.uid] = { lane, of: 1 };
+    group.push(c);
+    groupEnd = Math.max(groupEnd, to);
+  }
+  close();
+  return placed;
+}
+
 export function Week({ start, course, onOut }) {
   const query = new URLSearchParams(Object.entries({ start, course }).filter(([, v]) => v)).toString();
   const { data, error } = useLoad("/week" + (query ? "?" + query : ""), onOut);
@@ -336,18 +356,24 @@ export function Week({ start, course, onOut }) {
         ${starts.map((s) => html`<span key=${s} class="wk-time" style=${{ top: (clock(s) - top) * PPM + "px" }}>${s}</span>
           <div class="wk-line" style=${{ top: (clock(s) - top) * PPM + "px" }}></div>`)}
         <span></span>
-        ${data.days.map((d) => html`<div key=${d.date} class=${"wk-col" + (d.date === data.today ? " today" : "")}>
-          ${d.items.filter((i) => i.kind === "class" && !i.all_day).map((c) => html`<button key=${c.uid}
+        ${data.days.map((d) => {
+          const ofDay = d.items.filter((i) => i.kind === "class" && !i.all_day);
+          const placed = lanes(ofDay);
+          return html`<div key=${d.date} class=${"wk-col" + (d.date === data.today ? " today" : "")}>
+          ${ofDay.map((c) => html`<button key=${c.uid}
             class=${"wk-class" + (c.past ? " past" : "") + (c.due.length ? " hand" : "") + (c.cancelled ? " cancelled" : "")
               + (c.building ? " far" : "")}
             style=${{ top: (minutes(c.start) - top) * PPM + 1 + "px",
-                      height: Math.max(22, (minutes(c.end) - minutes(c.start)) * PPM - 2) + "px" }}
+                      height: Math.max(22, (minutes(c.end) - minutes(c.start)) * PPM - 2) + "px",
+                      ...(placed[c.uid].of > 1 && { left: `calc(${placed[c.uid].lane * 100 / placed[c.uid].of}% + 1px)`,
+                        right: "auto", width: `calc(${100 / placed[c.uid].of}% - 2px)` }) }}
             title=${c.title} onClick=${() => openItem(c)}>
             <b>${c.course || c.title}</b><span>${kind(c.type)}</span>${c.building && html`<i>${c.building}</i>`}
             </button>`)}
           ${d.date === data.today && minutes(data.now) >= top && minutes(data.now) <= top + height / PPM &&
             html`<div class="wk-now" style=${{ top: (minutes(data.now) - top) * PPM + "px" }}></div>`}
-        </div>`)}
+        </div>`;
+        })}
       </div>
     </div>
     ${openedDay && html`<div class="scrim" onClick=${() => setOpened(null)}></div>
@@ -535,10 +561,7 @@ function ClassCard({ c, onClose }) {
     <${EntryFix} c=${c} onClose=${onClose} />`;
 }
 
-export const todayIso = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
+export const todayIso = moscowToday;
 
 // --- the «Check» queue ---------------------------------------------------------------------------------------
 

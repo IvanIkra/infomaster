@@ -340,8 +340,16 @@ export function when(seconds) {
                              { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-export function today() {
-  const date = new Date();
-  return { weekday: date.toLocaleDateString(locale(), { weekday: "long" }),
-           day: date.toLocaleDateString(locale(), { day: "numeric", month: "long" }) };
+// Dates are Moscow's (§2), whatever zone the phone is in.
+export const ZONE = "Europe/Moscow";
+
+// Today's date in Moscow, YYYY-MM-DD.
+export const moscowToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric",
+  month: "2-digit", day: "2-digit" }).format(new Date());
+
+// The weekday and the date of `iso` (YYYY-MM-DD, the server's today when it is known), else of today in Moscow.
+export function today(iso) {
+  const date = iso ? new Date(iso + "T12:00:00+03:00") : new Date();
+  return { weekday: date.toLocaleDateString(locale(), { weekday: "long", timeZone: ZONE }),
+           day: date.toLocaleDateString(locale(), { day: "numeric", month: "long", timeZone: ZONE }) };
 }

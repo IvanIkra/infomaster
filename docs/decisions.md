@@ -725,6 +725,13 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D96. The week's overlapping classes, and Moscow's today in the client, 02.12.2026.** Amends D78, which left
+  both as they were. Classes of a day that overlap (a midterm over a seminar, a moved class over the old one) lay on
+  top of each other in the week's grid and only the last could be tapped; now a group of overlapping classes shares
+  the column's width side by side, each in the first lane free at its start. The client counted «today» by the
+  phone's own zone (a card's «in 2 d», the news' times, «Machine»'s freshness), so a phone set to another zone was a
+  day off around midnight; now today is Moscow's (`Europe/Moscow`), as every date of the service is, and the feed's
+  header shows the server's today with its time.
 - **D95. Links that answer slowly, 02.12.2026.** Finding №25 of D79's review: a link's download had 120 s in all,
   three links of a message were tried one after another and a batch's messages too, so a chat full of links to a
   server that sends a byte now and then held a run for minutes, and again at the next runs. Now a server must send
