@@ -2,9 +2,10 @@
 // and the sorting of its inbox. A sheet and an item have a card over the screen, as news have. Every change is the
 // connector's tool behind the API: the toast offers the undo, but for a sheet joined or deleted, which has none.
 import { useEffect, useState } from "preact/hooks";
-import { ApiError, CHANGED, ICONS, api, backTo, changed, go, html, icon, mark, toast } from "./common.js";
+import { ApiError, CHANGED, ICONS, act as deadlineAct, api, backTo, changed, go, html, icon, mark, toast }
+  from "./common.js";
 import { day, getLang, t } from "./i18n.js";
-import { getDecimal, useAct, useLoad } from "./screens.js";
+import { dueWhen, getDecimal, hostOf, todayIso, useAct, useLoad } from "./screens.js";
 import { GradeRow } from "./fixes.js";
 import { fresh, m, readSoon } from "./machine.js";
 
@@ -112,6 +113,15 @@ const TEXTS = {
   bestIs: ["the rest at the maximum: up to {v}", "если остальное на максимум — до {v}"],
   bringsTitle: ["What each work brings", "Что даёт каждая работа"],
   sumIs: ["together {v}, the sheet rounds it to {r}", "вместе {v}, таблица округляет до {r}"],
+  toHandIn: ["To hand in", "К сдаче"],
+  theRest: ["The rest", "Остальные"],
+  handedIn: ["handed in", "сдано"],
+  markHandedIn: ["Handed in", "Сдано"],
+  handBy: ["hand in by {d}", "сдать до {d}"],
+  openPdf: ["Open the sheet", "Открыть условие"],
+  noPdf: ["The PDF is no longer kept.", "PDF уже не хранится."],
+  findSheet: ["Find a sheet: course, number, words", "Найти листочек: курс, номер, слова"],
+  nothingFound: ["Nothing found.", "Ничего не нашлось."],
   noShares: ["The formula is not a plain sum of the works: the calculator shows how each one moves it.",
     "Формула — не простая сумма работ: как каждая меняет итог, покажет калькулятор."],
 };
@@ -136,6 +146,17 @@ const sheetTitle = (text) => (numbered(text) ? "№" + text.replace(/^[\s№#]+/
 const sheetName = (e) => [e.course_title, e.number && sheetTitle(e.number)].filter(Boolean).join(" · ") || e.name;
 const dueText = (e) => (e.due ? `${s("due")} ${e.due_assumed ? "≈ " : ""}${day(e.due, { day: "numeric", month: "short" })}`
   : s("noDue"));
+// What the sheet's deadline says (D90): «hand in by 25 Nov · in 3 d» (red once overdue), «handed in», or its own date.
+const workText = (e) => {
+  const w = e.work || {};
+  if (w.state === "open" && w.due) {
+    return html`<span style=${w.overdue ? "color:var(--bad)" : ""}>${s("handBy",
+      { d: day(w.due, { day: "numeric", month: "short" }) })} · ${dueWhen(w.due, todayIso())}</span>`;
+  }
+  return w.state === "done" ? s("handedIn") : dueText(e);
+};
+const isOpen = (e) => e.work && e.work.state === "open";
+const byDue = (a, b) => (a.work.due || "9999").localeCompare(b.work.due || "9999");
 
 // A change's toast with its undo, after the screens read again.
 const done = (answer, text) => {
@@ -167,6 +188,7 @@ export function ShelfHome({ onOut }) {
   const { data, error } = useLoad("/shelf", onOut);
   return html`<${Screen} title=${s("shelves")} back="#/" error=${error}>
     ${data && html`
+      ${data.due && data.due.length > 0 && html`<h2>${s("toHandIn")}</h2><${SheetRows} sheets=${data.due} />`}
       <div class="box list">
         ${data.library && html`<${Row} href="#/inbox" title=${s("inboxRow")}
           sub=${data.inbox ? s("inboxN", { n: data.inbox }) : s("inboxEmpty")}
@@ -236,15 +258,32 @@ function AddSheet({ courses, course, onDone }) {
 export function SheetList({ course, onOut }) {
   const { data, error } = useLoad("/shelf/sheets" + (course ? "?course=" + encodeURIComponent(course) : ""), onOut);
   const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = data ? data.sheets.filter((e) => {
+    const text = [e.course_title, e.course, e.number, e.number && sheetTitle(e.number), e.name, e.summary, e.caption]
+      .filter(Boolean).join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  }) : [];
+  const open = found.filter(isOpen).sort(byDue);
+  const rest = found.filter((e) => !isOpen(e));
   return html`<${Screen} title=${(data && data.title) || s("sheetsTitle")} sub=${course ? s("sheetsTitle") : null}
       back=${course ? "#/course?key=" + encodeURIComponent(course) : "#/shelf"} error=${error}>
     ${data && html`
       ${adding ? html`<${AddSheet} courses=${data.courses} course=${course} onDone=${() => setAdding(false)} />`
         : html`<button class="sec" onClick=${() => setAdding(true)}>${icon(ICONS.plus, 18)}${s("addSheet")}</button>`}
+      ${data.sheets.length > 3 && html`<input class="field" type="search" placeholder=${s("findSheet")}
+        aria-label=${s("findSheet")} value=${query} onInput=${(e) => setQuery(e.target.value)} />`}
       ${!data.sheets.length ? html`<div class="box"><div class="note">${s("noSheets")}</div></div>`
-        : course ? html`<${SheetRows} sheets=${data.sheets} oneCourse=${true} />`
-        : byCourse(data.sheets, data.courses).map(([key, title, rows]) => html`<section key=${key || "-"}
-            class="stack" style="gap:6px"><h2>${title}</h2><${SheetRows} sheets=${rows} /></section>`)}`}
+        : !found.length ? html`<div class="box"><div class="note">${s("nothingFound")}</div></div>`
+        : html`
+          ${open.length > 0 && html`<section class="stack" style="gap:6px"><h2>${s("toHandIn")}</h2>
+            <${SheetRows} sheets=${open} oneCourse=${!!course} /></section>`}
+          ${course ? rest.length > 0 && html`<section class="stack" style="gap:6px">
+              ${open.length > 0 && html`<h2>${s("theRest")}</h2>`}<${SheetRows} sheets=${rest} oneCourse=${true} />
+            </section>`
+            : byCourse(rest, data.courses).map(([key, title, rows]) => html`<section key=${key || "-"}
+              class="stack" style="gap:6px"><h2>${title}</h2><${SheetRows} sheets=${rows} oneCourse=${!!key} /></section>`)}`}`}
   <//>`;
 }
 
@@ -262,13 +301,17 @@ function byCourse(sheets, courses) {
 }
 
 // `oneCourse`: the list is one course's, so a row shows only the sheet's number or title, not the course again.
-const SheetRows = ({ sheets, oneCourse }) => html`<div class="box list">${sheets.map((e) => html`<${Row} key=${e.first}
-  onClick=${() => go("/s", { id: e.id })} lead=${mark("sheet")}
-  title=${oneCourse ? (e.number && sheetTitle(e.number)) || e.name : sheetName(e)}
-  sub=${[dueText(e), e.versions > 1 && s("versionsN", { n: e.versions }), e.own ? s("yours") : e.chat]
-    .filter(Boolean).join(" · ")}
-  aside=${e.status !== "posted" && html`<span class="chip plain">${e.status === "failed" ? s("notRead")
-    : s("waiting")}</span>`} />`)}</div>`;
+// A row opens the sheet's card; its PDF opens straight from the list (D90).
+const SheetRows = ({ sheets, oneCourse }) => html`<div class="box list">${sheets.map((e) => html`<div
+  class="row sheetrow" key=${e.first}>
+  <${Row} onClick=${() => go("/s", { id: e.id })} lead=${mark("sheet")}
+    title=${oneCourse ? (e.number && sheetTitle(e.number)) || e.name : sheetName(e)}
+    sub=${html`${workText(e)}${[e.versions > 1 && s("versionsN", { n: e.versions }), e.own ? s("yours") : e.chat]
+      .filter(Boolean).map((part) => " · " + part).join("")}`}
+    aside=${e.status !== "posted" ? html`<span class="chip plain">${e.status === "failed" ? s("notRead")
+      : s("waiting")}</span>` : e.work && e.work.state === "done" && html`<span class="mut">${icon(ICONS.check, 18)}</span>`} />
+  ${e.pdf && html`<a class="sec sm" href=${e.pdf} target="_blank" rel="noopener"
+    aria-label=${s("openPdf") + ": " + sheetName(e)}>PDF</a>`}</div>`)}</div>`;
 
 // --- a course's knowledge base and grades: the lens's tiles open these ------------------------------------------
 
@@ -550,20 +593,29 @@ export function SheetCard({ id, onClose, onOut }) {
       <div class="grab" aria-hidden="true"></div>
       <div class="err" role="alert">${error || act.error}</div>
       ${data && html`
-        <div><div class="kicker">${[dueText(data), data.own ? s("yours") : data.chat].filter(Boolean).join(" · ")}</div>
+        <div><div class="kicker">${workText(data)}${data.own ? " · " + s("yours") : data.chat ? " · " + data.chat : ""}</div>
           <h1 style="font-size:24px;overflow-wrap:anywhere">${sheetName(data)}</h1></div>
         ${data.status === "failed" && html`<div class="err">${s("notRead")}${data.error ? ": " + data.error : ""}</div>`}
+        ${data.pdf ? html`<a class="btn" href=${data.pdf} target="_blank" rel="noopener">${icon(ICONS.sheet)}${s("openPdf")}</a>`
+          : data.status === "posted" && html`<div class="note">${s("noPdf")}</div>`}
+        ${isOpen(data) && (data.work.submit || data.work.uid) && html`<div class="acts">
+          ${data.work.submit && html`<a class="sec submit" href=${data.work.submit} target="_blank"
+            rel="noopener noreferrer">${icon(ICONS.link, 18)}${t("submitWork")}<small class="host">${hostOf(
+              data.work.submit)}</small></a>`}
+          ${data.work.uid && html`<button class="sec" disabled=${act.busy} onClick=${() => act.run(
+            () => deadlineAct("done", { uid: data.work.uid }, t("markedDone")))}>${icon(ICONS.check, 18)}${s(
+              "markHandedIn")}</button>`}</div>`}
         ${data.summary && html`<div class="stack" style="gap:4px"><span class="lab">${s("summary")}</span>
           <div>${data.summary}</div></div>`}
         ${data.caption && html`<div class="stack" style="gap:4px"><span class="lab">${s("caption")}</span>
           <div style="white-space:pre-line">${data.caption}</div></div>`}
-        <div class="stack" style="gap:0"><span class="lab">${s("versions")}</span>
+        ${data.versions_list.length > 1 && html`<div class="stack" style="gap:0"><span class="lab">${s("versions")}</span>
           ${data.versions_list.map((v) => html`<div class="doc" key=${v.id}>
             <span style="min-width:0;overflow-wrap:anywhere"><b>${v.name}</b><div class="mut small">${[v.version > 1 && "v" + v.version,
               dayOf(v.created_at)].filter(Boolean).join(" · ")}</div>
               ${v.changes && html`<div class="small">${v.changes}</div>`}</span>
             ${v.file_url ? html`<a class="sec" href=${v.file_url} target="_blank" rel="noopener">PDF</a>`
-              : html`<span class="chip plain">${s("fileGone")}</span>`}</div>`)}</div>
+              : html`<span class="chip plain">${s("fileGone")}</span>`}</div>`)}</div>`}
         ${mode === null && html`<div class="acts">
           <button class="sec" onClick=${() => setMode("edit")}>${icon(ICONS.edit, 18)}${s("editSheet")}</button>
           ${data.status === "posted" && data.versions === 1 && html`<button class="sec"

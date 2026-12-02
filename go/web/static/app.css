@@ -427,3 +427,10 @@ button.doc.plain { border: 0; border-bottom: 1px dashed var(--line); background:
 /* a lens tile with nothing to open */
 div.stat { cursor: default; }
 .picks .lens { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the sheets to hand in (D90): a row opens the card, its PDF opens straight from the list */
+.row.sheetrow { padding: 0; gap: 8px; }
+.row.sheetrow > button.row.plain { flex: 1; min-width: 0; border-bottom: 0; }
+.row.sheetrow > a.sec { flex: 0 0 auto; text-decoration: none; color: inherit; }
+a.btn { text-decoration: none; }
+input[type="search"].field { -webkit-appearance: none; appearance: none; }

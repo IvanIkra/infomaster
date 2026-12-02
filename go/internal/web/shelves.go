@@ -25,6 +25,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,8 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/i18n"
 	"github.com/IvanIkra/infomaster/go/internal/library"
 	"github.com/IvanIkra/infomaster/go/internal/library/links"
+	"github.com/IvanIkra/infomaster/go/internal/processing/deadlines"
+	"github.com/IvanIkra/infomaster/go/internal/processing/todo"
 	"github.com/IvanIkra/infomaster/go/internal/pytext"
 )
 
@@ -239,7 +242,8 @@ func (c *call) fileURL(version *SheetVersion) (any, error) {
 	return "/web/api/shelf/sheets/" + strconv.FormatInt(version.ID, 10) + "/file", nil
 }
 
-// shelfHome is the shelves' entry: how many sheets, what waits in the inbox, and the courses with raw material.
+// shelfHome is the shelves' entry: how many sheets, those to hand in (D90) by date, what waits in the inbox, and the
+// courses with raw material.
 func shelfHome(c *call) error {
 	data, err := c.data()
 	if err != nil {
@@ -272,15 +276,37 @@ func shelfHome(c *call) error {
 		}
 	}
 	var sheets any
-	if topic := c.app.Parts.Sheets; topic != nil {
-		listed, err := topic.Listing()
+	due := []httpx.Object{}
+	if c.app.Parts.Sheets != nil {
+		listed, _, err := c.entries()
 		if err != nil {
 			return err
 		}
 		sheets = len(listed)
+		for _, entry := range listed {
+			if work, _ := entry.Get("work").(httpx.Object); work != nil && work.Get("state") == "open" {
+				due = append(due, entry)
+			}
+		}
+		sort.SliceStable(due, func(i, j int) bool { return workDue(due[i]) < workDue(due[j]) })
 	}
 	return c.jsonLang(httpx.Object{{Key: "library", Value: data.Library != nil}, {Key: "inbox", Value: inbox},
-		{Key: "sheets", Value: sheets}, {Key: "courses", Value: courses}})
+		{Key: "sheets", Value: sheets}, {Key: "due", Value: due}, {Key: "courses", Value: courses}})
+}
+
+// orNil is a text, or null when empty: a plain value, so that the entry's fields compare as strings.
+func orNil(text string) any {
+	if text == "" {
+		return nil
+	}
+	return text
+}
+
+// workDue is an open sheet's date for sorting: the deadline's, else the sheet's own.
+func workDue(entry httpx.Object) string {
+	work, _ := entry.Get("work").(httpx.Object)
+	text, _ := work.Get("due").(string)
+	return text
 }
 
 func (c *call) entries() ([]httpx.Object, []string, error) {
@@ -292,15 +318,146 @@ func (c *call) entries() ([]httpx.Object, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	works, err := c.works(rows)
+	if err != nil {
+		return nil, nil, err
+	}
 	listed, keys := []httpx.Object{}, []string{}
 	for _, row := range rows {
 		entry, key, err := c.entry(row)
 		if err != nil {
 			return nil, nil, err
 		}
+		w := works[row.First]
+		entry = append(entry, httpx.Field{Key: "work", Value: httpx.Object{{Key: "state", Value: w.State},
+			{Key: "uid", Value: orNil(w.UID)}, {Key: "due", Value: orNil(w.Due)}, {Key: "overdue", Value: w.Overdue},
+			{Key: "submit", Value: w.Submit}}}, httpx.Field{Key: "pdf", Value: w.PDF})
 		listed, keys = append(listed, entry), append(keys, key)
 	}
 	return listed, keys, nil
+}
+
+// sheetWork is what a sheet's deadline says now (D90): «open» (in the list, overdue or not, with its uid when the
+// deadline is known), «done» (hidden: done, not mine, a duplicate), «past» (its date went by) or «none» (no date
+// at all: a demo or practice sheet); and where the newest version's PDF opens.
+type sheetWork struct {
+	State   string
+	UID     string
+	Due     string
+	Overdue bool
+	Submit  *string
+	PDF     any
+}
+
+// works are the sheets' deadlines by their first version's id. A deadline is the sheet's when it was read in its
+// pages, assumed for it or told by the text of one of its messages; the one shown in the list with the nearest date
+// wins; one of another course is left out. A sheet with no such deadline is open while its own date is today or
+// later.
+func (c *call) works(rows []SheetListed) (map[int64]sheetWork, error) {
+	out := map[int64]sheetWork{}
+	data, err := c.data()
+	if err != nil {
+		return nil, err
+	}
+	topic, err := c.topic()
+	if err != nil {
+		return nil, err
+	}
+	today := dateOf(data.Now())
+	shown, hidden := map[string]todo.Deadline{}, map[string]bool{}
+	if data.Merged != nil {
+		all, err := data.Merged.All()
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range all {
+			if d.Ref != "" {
+				shown[d.Ref] = d
+			}
+		}
+		unhidden, err := data.Merged.Unhidden()
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range unhidden {
+			if _, ok := shown[d.Ref]; !ok && d.Ref != "" {
+				hidden[d.Ref] = true
+			}
+		}
+	}
+	for _, row := range rows {
+		first, err := topic.Get(row.First)
+		if err != nil {
+			return nil, err
+		}
+		if first == nil {
+			continue
+		}
+		chain := []*SheetVersion{first}
+		if first.Status == "posted" {
+			if chain, err = topic.Versions(first); err != nil {
+				return nil, err
+			}
+		}
+		w := sheetWork{State: "past"}
+		if len(chain) > 0 {
+			if w.PDF, err = c.fileURL(chain[len(chain)-1]); err != nil {
+				return nil, err
+			}
+		}
+		var ids []int64
+		var messages [][2]int64
+		for _, v := range chain {
+			ids, messages = append(ids, v.ID), append(messages, [2]int64{v.ChatID, v.MsgID})
+		}
+		var found []*deadlines.Deadline
+		if data.Merged != nil {
+			if found, err = data.Merged.Deadlines.OfWork(ids, messages); err != nil {
+				return nil, err
+			}
+		}
+		sheetKey := ""
+		if row.Course != nil {
+			if sheetKey, err = data.Key(*row.Course); err != nil {
+				return nil, err
+			}
+		}
+		var open *todo.Deadline
+		done := false
+		for _, f := range found {
+			latest, err := data.Merged.Deadlines.Latest(f.ID)
+			if err != nil {
+				return nil, err
+			}
+			if latest == nil || latest.GoneAt != nil {
+				continue
+			}
+			ref := "dl:" + strconv.FormatInt(latest.ID, 10)
+			if d, ok := shown[ref]; ok {
+				if sheetKey != "" && d.Course != nil && *d.Course != "" && *d.Course != sheetKey {
+					continue // a message of several courses' works: another course's is not this sheet's
+				}
+				if open == nil || d.Due.Before(open.Due) {
+					open = &d
+				}
+			} else if hidden[ref] {
+				done = true
+			}
+		}
+		switch {
+		case open != nil:
+			w.State, w.UID, w.Due, w.Submit = "open", todo.UID(*open), todo.DueText(open.Due), open.Submit
+			w.Overdue = w.Due < today
+		case done:
+			w.State = "done"
+		case row.Due != nil && *row.Due >= today:
+			w.State, w.Due = "open", *row.Due
+		case row.Due == nil:
+			w.State = "none"
+		}
+		out[row.First] = w
+	}
+	return out, nil
 }
 
 // sheetList is ?course=<key>: the sheets of a course, or all of them; the newest first. Those of no known course

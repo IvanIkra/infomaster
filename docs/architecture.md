@@ -878,9 +878,11 @@ needs the owner (`problems` in the feed):
 **Shelves** (step 16.8, D67, `web/shelves.py`): the problem sheets, the library's raw material and its inbox, behind
 the books button in the feed's header (a mark counts the inbox) and the course lens's «Sheets» and «Raw» shelves:
 
-- `GET /web/api/shelf`: what the entry shows: the sheets' count, the inbox's count and the courses with material;
+- `GET /web/api/shelf`: what the entry shows: the sheets' count, the sheets to hand in by date (`due`, D90), the
+  inbox's count and the courses with material;
 - `GET /web/api/shelf/sheets[?course=<key>]`: the sheets of a course (a lens's key) or all of them, each with its
-  versions' count, due date (marked when it is a guess), source and state (not read yet, failed);
+  versions' count, due date (marked when it is a guess), source and state (not read yet, failed), `pdf` (the newest
+  version's) and `work` (D90): `state` open, done, past or none, the deadline's `uid`, `due`, `overdue` and `submit`;
   `GET /shelf/sheets/{id}`: a sheet with every version, its summary, what each version changed and its PDF, and the
   sheets it may become a newer version of. A version's PDF opens by the library's copy (made when the sheet was read,
   kept for good, a signed link), else by the file the sheets keep for 14 days (a signed link, D69), else it is shown as
@@ -977,6 +979,12 @@ saved. The lens bar has no cross: «All» goes back from a course.
 `parts` (each input with `brings`, its share before rounding, when the formula is a sum of shares; `shares` says
 so) and `best` (every input not graded yet at its maximum); `grades.now` is the first gradebook's. `#/grades` opens
 with it and the lens's tile shows it, the average beside it.
+
+**The sheets to hand in** (D90). The shelves open with «To hand in»: the sheets whose deadline is in the list, by
+date, each with its PDF a tap away. The sheets' screen has a search (course, number, the summary's words), the
+sheets to hand in first and the rest by course; a sheet's card opens its newest PDF at the top and has «Hand in»
+(the deadline's link) and «Handed in» (the deadline done, with its undo); the versions show only when there are
+several. A deadline's card has the sheet's PDF and a way to its card.
 
 **Buildings and hand-in links** (D87, D88). A class item has `building` («Трёхсвят»; "" for Pokrovka): a chip in the
 feed, the card and «now», a line in the week's grid. A deadline item has `submit`: the card's «Hand in» with the
@@ -1165,6 +1173,8 @@ own; Claude is an optional door, not the brain (D53).
       mail, and its card opens it.
     - 19.3 the grade now (done, D89): the course's grade by the gradebook's formula on the grades' screen and the
       lens's tile, with what each work brings and how high it can still go.
+    - 19.4 the sheets to hand in (done, D90): the shelves show the sheets whose deadline is open with their PDFs,
+      the sheets' list has a search, and a sheet's card and its deadline's card lead to each other.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

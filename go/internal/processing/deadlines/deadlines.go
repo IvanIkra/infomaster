@@ -255,6 +255,25 @@ func (d *Deadlines) MadeOf(source string, chatID, msgID int64) ([]*Deadline, err
 		"where value = ?)", source, chatID, msgID)
 }
 
+// OfWork are the deadlines a sheet gave (D90), withdrawn ones left out, moved ones in (Latest leads on): those read
+// in its pages or assumed for it (`sheetIDs`), and those of the text of its messages (`messages`: chat id, msg id).
+func (d *Deadlines) OfWork(sheetIDs []int64, messages [][2]int64) ([]*Deadline, error) {
+	var where []string
+	var args []any
+	for _, id := range sheetIDs {
+		where, args = append(where, "sheet_id = ?"), append(args, id)
+	}
+	for _, m := range messages {
+		where = append(where, "(chat_id = ? and exists (select 1 from json_each(deadlines.msg_ids) where value = ?))")
+		args = append(args, m[0], m[1])
+	}
+	if len(where) == 0 {
+		return []*Deadline{}, nil
+	}
+	return d.list("select "+columns+" from deadlines where gone_at is null and ("+strings.Join(where, " or ")+
+		") order by id", args...)
+}
+
 // InForce are a chat's deadlines in force made since then.
 func (d *Deadlines) InForce(source string, chatID int64, since time.Time) ([]*Deadline, error) {
 	return d.list("select "+columns+" from deadlines where source = ? and chat_id = ? and moved_by is null "+

@@ -756,7 +756,22 @@ func deadlineCard(c *call) error {
 		fail(c.w, http.StatusNotFound, "no such deadline")
 		return nil
 	}
-	return c.json(card)
+	// the sheet this deadline is of (D90): its PDF a tap away while doing it
+	var sheet any
+	if c.app.Parts.Sheets != nil {
+		listed, _, err := c.entries()
+		if err != nil {
+			return err
+		}
+		for _, entry := range listed {
+			if work, _ := entry.Get("work").(httpx.Object); work != nil && work.Get("uid") == uid {
+				sheet = httpx.Object{{Key: "id", Value: entry.Get("id")}, {Key: "number", Value: entry.Get("number")},
+					{Key: "name", Value: entry.Get("name")}, {Key: "pdf", Value: entry.Get("pdf")}}
+				break
+			}
+		}
+	}
+	return c.json(append(card, httpx.Field{Key: "sheet", Value: sheet}))
 }
 
 func classCard(c *call) error {

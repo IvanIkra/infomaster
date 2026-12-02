@@ -21,6 +21,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/i18n"
 	"github.com/IvanIkra/infomaster/go/internal/library"
 	"github.com/IvanIkra/infomaster/go/internal/library/links"
+	"github.com/IvanIkra/infomaster/go/internal/processing/deadlines"
 )
 
 const calcName = "Математический анализ"
@@ -384,5 +385,55 @@ func TestABigPDFStreamsPastTheBodyLimitABigJSONDoesNot(t *testing.T) {
 	huge := map[string]any{"text": strings.Repeat(" ", httpx.BodyMax+1)}
 	if r := sh.call("POST", "/add/note", huge, req{token: sh.token}); r.Code != 413 || errorOf(r.Body.String()) == "" {
 		t.Fatal(r.Code, r.Body.Len())
+	}
+}
+
+// D90: a sheet knows its deadline: open with the deadline's uid and date while it is in the list, done once it is
+// hidden; a sheet with no deadline is open while its own date has not passed, past after it, «none» without one.
+func TestSheetsToHandIn(t *testing.T) {
+	sh := shelvesOf(t, true)
+	deadlineTools(t, sh.harness)
+	sh.twoSheets()
+	sh.topic.versions[3] = &SheetVersion{ID: 3, ChatID: testChat, MsgID: 3, Name: "list5.pdf", Sha256: "ccc", Version: 1,
+		Status: "posted", CreatedAt: "2026-10-20T12:00:00"}
+	sh.topic.listed[1].Due = ptr("2026-10-01")
+	sh.topic.listed = append([]SheetListed{{ID: 3, First: 3, Versions: 1, Status: "posted", Course: ptr(calcName),
+		Number: "5", Name: "list5.pdf", Due: ptr("2026-10-30")}}, sh.topic.listed...)
+	must(sh.sch.Deadlines.Add(deadlines.New{Source: "tg", ChatID: ptr(testChat), MsgIDs: []int64{2}, Course: calcName,
+		Label: "Calc sheet 4", Due: "2026-10-25"}, sh.clock.now()))
+	must(sh.sch.Deadlines.Add(deadlines.New{Source: "tg", ChatID: ptr(testChat), MsgIDs: []int64{2}, Course: "Algebra",
+		Label: "Alg sheet 2", Due: "2026-10-21"}, sh.clock.now())) // the same message, another course
+	work := func(id int64) map[string]any {
+		return obj(sh.shelf("GET", "/sheets/"+strconv.FormatInt(id, 10), nil, 200)["work"])
+	}
+	four := work(2)
+	uid, _ := four["uid"].(string)
+	if four["state"] != "open" || uid == "" || four["due"] != "2026-10-25" || four["overdue"] != false {
+		t.Fatal(four)
+	}
+	if five := work(3); five["state"] != "open" || five["uid"] != nil || five["due"] != "2026-10-30" {
+		t.Fatal(five)
+	}
+	if three := work(1); three["state"] != "past" {
+		t.Fatal(three)
+	}
+	sh.topic.listed[2].Due = nil
+	if three := work(1); three["state"] != "none" {
+		t.Fatal(three)
+	}
+	due := list(sh.shelf("GET", "", nil, 200)["due"])
+	if len(due) != 2 || obj(due[0])["id"] != int64(2) || obj(due[1])["id"] != int64(3) ||
+		obj(due[0])["pdf"] != nil { // sheet 4's file is gone
+		t.Fatal(due)
+	}
+	if sheet := obj(sh.read("/deadline?uid=" + uid)["sheet"]); sheet["id"] != int64(2) || sheet["number"] != "4" {
+		t.Fatal(sheet)
+	}
+	sh.ask("POST", "/deadlines/done", map[string]any{"uid": uid}, 200)
+	if four := work(2); four["state"] != "done" || four["uid"] != nil {
+		t.Fatal(four)
+	}
+	if len(list(sh.shelf("GET", "", nil, 200)["due"])) != 1 {
+		t.Fatal("done is not to hand in")
 	}
 }

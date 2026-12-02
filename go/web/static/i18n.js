@@ -65,6 +65,8 @@ const TEXTS = {
   until: ["until", "до"],
   handIn: ["hand in", "сдать"],
   submitWork: ["Hand in", "Сдать"],
+  sheetPdf: ["The sheet (PDF)", "Условие (PDF)"],
+  theSheet: ["The sheet", "Листочек"],
   atClass: ["at the class", "к паре"],
   due: ["due", "срок"],
   assumed: ["date guessed", "дата угадана"],

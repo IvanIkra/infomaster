@@ -725,3 +725,12 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D90. The sheets to hand in, 02.12.2026.** The shelves listed the sheets by course with no word on which are
+  still to do, and a sheet's PDF was two taps away under «Versions». A sheet now knows its deadline: those read in
+  its pages or assumed for it (`sheet_id`) and those told by the text of one of its versions' messages, moved ones
+  followed to the latest, one of another course left out (a message may give several courses' works). The one shown
+  in the list with the nearest date makes the sheet «open» with the deadline's uid, date and hand-in link; a hidden
+  one (done, not mine, a duplicate) makes it «done»; a sheet with no deadline is open while its own date is today or
+  later, else «past», or «none» with no date (demo and practice sheets). The shelves open with the sheets to hand
+  in, every row has its PDF, the sheets' screen has a search, and «Handed in» on a sheet's card is the deadline's
+  «Done», with its undo. Nothing new is stored: the state is read from the deadlines each time.

@@ -73,3 +73,38 @@ func TestMovesAndDrops(t *testing.T) {
 		t.Fatal(row)
 	}
 }
+
+// D90: a sheet's deadlines are those read in its pages (sheet_id) and those of its messages' text; a dropped one is
+// not.
+func TestOfWork(t *testing.T) {
+	s, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	at := time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC)
+	chat, other, sheet := int64(-1001), int64(-1002), int64(7)
+	all := Open(s)
+	add := func(n New) int64 {
+		n.Source, n.Course, n.Due = "tg", "Calculus", "2026-10-25"
+		id, err := all.Add(n, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	inPages := add(New{ChatID: &chat, MsgIDs: []int64{9}, Label: "Calc sheet 3", SheetID: &sheet})
+	inText := add(New{ChatID: &chat, MsgIDs: []int64{3, 4}, Label: "Calc sheet 4"})
+	add(New{ChatID: &other, MsgIDs: []int64{4}, Label: "Another chat's"})
+	dropped := add(New{ChatID: &chat, MsgIDs: []int64{4}, Label: "Calc sheet 4 again"})
+	if _, err := all.Drop([]int64{dropped}, at); err != nil {
+		t.Fatal(err)
+	}
+	found, err := all.OfWork([]int64{sheet}, [][2]int64{{chat, 4}})
+	if err != nil || len(found) != 2 || found[0].ID != inPages || found[1].ID != inText {
+		t.Fatal(found, err)
+	}
+	if none, _ := all.OfWork(nil, nil); len(none) != 0 {
+		t.Fatal(none)
+	}
+}

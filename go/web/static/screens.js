@@ -45,7 +45,7 @@ const standalone = () => window.matchMedia("(display-mode: standalone)").matches
 
 const openItem = (item) => go(item.kind === "deadline" ? "/d" : "/c", { uid: item.uid });
 
-function dueWhen(due, todayIso) {
+export function dueWhen(due, todayIso) {
   const n = daysBetween(todayIso, due);
   return n === 0 ? t("todayDue") : n > 0 ? t("inDays", { n }) : t("daysAgo", { n: -n });
 }
@@ -444,7 +444,7 @@ function EditForm({ d, busy, onSave, onCancel }) {
 const shortDay = (iso) => capital(day(iso, { weekday: "short", day: "numeric", month: "short" }));
 
 // The host of a hand-in link, so the button tells where it leads (D88).
-function hostOf(link) {
+export function hostOf(link) {
   try { return new URL(link).host.replace(/^www\./, ""); } catch { return ""; }
 }
 
@@ -465,6 +465,11 @@ function DeadlineCard({ d, onClose }) {
     </div>
     ${d.submit && html`<a class="sec wide submit" href=${d.submit} target="_blank" rel="noopener noreferrer">
       ${icon(ICONS.link, 18)}${t("submitWork")}<small class="host">${hostOf(d.submit)}</small></a>`}
+    ${d.sheet && html`<div class="acts">
+      ${d.sheet.pdf && html`<a class="sec" href=${d.sheet.pdf} target="_blank" rel="noopener">
+        ${icon(ICONS.sheet, 18)}${t("sheetPdf")}</a>`}
+      <button class="sec" onClick=${() => go("/s", { id: d.sheet.id })}>${t("theSheet")}${icon(ICONS.next, 16)}</button>
+    </div>`}
     <${Quote} quote=${d.quote} link=${d.link} from=${d.from} />
     ${d.history.length > 0 && html`<div class="stack" style="gap:8px">
       <span class="lab">${t("history")}</span>
@@ -504,7 +509,7 @@ function ClassCard({ c, onClose }) {
     <${EntryFix} c=${c} onClose=${onClose} />`;
 }
 
-const todayIso = () => {
+export const todayIso = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
