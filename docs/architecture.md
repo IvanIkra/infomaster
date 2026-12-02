@@ -778,8 +778,8 @@ way, and the key is what they share, so a course's lens is one filter over all o
 - `GET /web/api/class?uid=`: a class's or an event's card: its course, the deadlines handed in at it, the message
   that changed it, how much material the library has for it;
 - `GET /web/api/course?key=`: a course's lens: the next class, the grades of its gradebooks (a plain average of the
-  works on the 0–10 scale, not a formal grade), its knowledge base documents with links, the counts of its sheets and
-  raw material.
+  works on the 0–10 scale, and the course's grade now by the first gradebook with formulas, D89), its knowledge base
+  documents with links, the counts of its sheets and raw material.
 
 **Changes** (step 16.3, D62). The owner's changes are the connector's write tools (§8.5), called through
 `Connector.act`: the same checks as Claude's calls, and every change goes into the connector's journal (`via` web)

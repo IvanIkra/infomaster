@@ -1650,11 +1650,15 @@ func (b *Batches) save(chat *Box, s settings.Chat, chunk []*message, items []Ite
 					settledDeadlines[same.ID] = true
 					continue
 				}
-				// only where to hand in a listed deadline, its date the same (D88): the link goes on it
-				if listed := listedDeadlines[knownDeadlines[d.Moves]]; listed != nil && d.Submit != "" &&
-					listed.Due == d.Due {
-					if err := t.dl.SetSubmit(listed.ID, d.Submit); err != nil {
-						return err
+				// a listed deadline given again with its own date (D88): only where to hand it in, no move. The link
+				// goes on it when it was kept; a link turned away still moves nothing. An assumed date given with no
+				// link is the date told for real, as before (§6.3).
+				if listed := listedDeadlines[knownDeadlines[d.Moves]]; listed != nil && listed.Due == d.Due &&
+					(d.Submit != "" || !listed.Assumed) {
+					if d.Submit != "" {
+						if err := t.dl.SetSubmit(listed.ID, d.Submit); err != nil {
+							return err
+						}
 					}
 					if listed.Assumed {
 						if err := t.dl.Confirm(listed.ID); err != nil {

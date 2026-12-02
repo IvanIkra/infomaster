@@ -877,6 +877,15 @@ func TestHandInLinks(t *testing.T) {
 	expect(t, len(again) == 2 && len(changes.Deadlines) == 0 && len(changes.Moved) == 0, "changes %+v", changes)
 	expect(t, again[1].Submit != nil && *again[1].Submit == contest, "attached: %+v", again[1])
 
+	// a link the message does not carry is turned away, and the deadline given again with its date moves nothing
+	f.add(5, "ДЗ 6 сдаём там же, ссылка в закрепе")
+	f.llm.push(answer(item(l(5), withDeadlines(submitted(deadline("Calc pinned", "2026-10-29",
+		fmt.Sprintf("d%d", up[1].ID)), "https://made.up/pinned")))))
+	changes = f.parseChat(chat)
+	same := f.upcoming()
+	expect(t, len(same) == 2 && len(changes.Deadlines) == 0 && len(changes.Moved) == 0 && same[1].ID == up[1].ID &&
+		same[1].Label == "Calc HW 6" && *same[1].Submit == contest, "changes %+v, upcoming %+v", changes, same)
+
 	// a new date keeps the old place to hand in
 	f.add(4, "ДЗ 5 переносится на 24.10")
 	f.llm.push(answer(item(l(4), withDeadlines(deadline("", "2026-10-24", fmt.Sprintf("d%d", up[0].ID))))))
@@ -899,4 +908,16 @@ func TestSubmitLink(t *testing.T) {
 			t.Errorf("%q: %q", raw, got)
 		}
 	}
+}
+
+func TestAnOfficialLetterGivesItsHandInLink(t *testing.T) {
+	f := setup(t)
+	link := "https://lms.example.org/assign/7"
+	must(f.Inbox.AddLetter(4, inbox.Fields{SenderName: ptr("Петров Иван <petrov@hse.ru>"),
+		At: f.Now().Add(-time.Hour), Text: "Сдать до пятницы 23:59 здесь: " + link, Subject: "ДЗ 3 по алгебре"}))
+	f.llm.push(answer(item(l(4), withDeadlines(submitted(deadline("Alg HW 3", "2026-10-23", ""), link)))))
+	f.Mail = true
+	f.parseChat(inbox.Mailbox)
+	up := f.upcoming()
+	expect(t, len(up) == 1 && up[0].Submit != nil && *up[0].Submit == link, "upcoming %+v", up)
 }

@@ -291,6 +291,8 @@ At every start, for each `(table, column, definition)`, if `pragma table_info(ta
 | own_deadlines | course | `text` |
 | hidden_deadlines | kept | `text` |
 | sheets | caption | `text` |
+| classes | building | `text not null default ''` (Go only, after the switch: D87) |
+| deadlines | submit | `text` (Go only, after the switch: D88) |
 
 `files.url` and `files.tries` exist only as migrations: they are not in the CREATE statement. A fresh Go database
 must have them too.
