@@ -80,6 +80,7 @@ func Register(conn *connector.Connector, a *actions.Actions) *Catalog {
 		"update_reminders": settings && reminders, "edit_sheet": settings && sheets,
 		"delete_sheet": settings && sheets, "join_sheet": settings && sheets,
 		"update_pdf_limits": settings && sheets,
+		"search_people":     a.Directory != nil, "get_hse_timetable": a.Directory != nil, "find_free_rooms": a.Directory != nil,
 	}
 	for _, name := range []string{"list_grades", "get_gradebook", "update_grade_settings", "add_gradebook",
 		"remove_gradebook", "update_gradebook", "read_gradebook_now", "set_tab_layout", "reset_tab_layout",

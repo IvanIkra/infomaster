@@ -1003,6 +1003,29 @@ several. A deadline's card has the sheet's PDF and a way to its card.
 feed, the card and «now», a line in the week's grid. A deadline item has `submit`: the card's «Hand in» with the
 link's host, a link icon in the feed's row.
 
+**People, groups, rooms and free rooms** (stage 20.1, D93, D94, `web/find.go`, client `find.js`). HSE App X's
+directory, read when a screen asks through `internal/directory` and never stored; «+» has two tiles for it when
+HSE App X runs:
+
+- `GET /web/api/find?q=` (two characters at least): people (30 at most; a person's id is the email), groups and
+  rooms (a RUZ id, `ruz…`), asked at once. `#/find` searches as the owner types and keeps the last eight searches on
+  the device;
+- `GET /web/api/find/person?email=`: a person's card (name, role, HSE's description, the email to copy or write to,
+  whether there is a timetable);
+- `GET /web/api/find/timetable?kind=person|group|room&id=[&start=YYYY-MM-DD][&days=N]`: the week from its Monday, or
+  N days (up to 14) from `start`, every day listed; `#/find/tt` turns the weeks (or days) and names the lecturers as
+  links to their cards. A room's timetable says whether it is free now and until when;
+- `GET /web/api/rooms`: the buildings of the owner's campus by area (Покровка, Мясницкая…: partners' offices left
+  out), the pairs of the grid (80 minutes from each start), and where to start: the building of the class going on or
+  next today (D87's mark, Pokrovka without one), else home, or on the device the one chosen last;
+- `GET /web/api/rooms/free?building=&from=&to=[&seats=N][&facilities=A,B]`: the rooms free for the whole window
+  (Moscow local `YYYY-MM-DDTHH:MM`, 16 hours at most) with their type, seats, floor and the picture of their place on
+  the floor (a link to `navigation.hse.ru`, which the CSP keeps out of the page). `#/rooms` offers «Until my class at
+  …», «Next hour» and the day's pairs not over yet, another day, the size and a projector, computers, a whiteboard or
+  sockets; a room opens its timetable for that day.
+
+Without a login of HSE App X these answer 409 with a way to «Machine → HSE App X»; an error of HSE App X is a 502.
+
 ## 9. Storage (SQLite)
 
 Times are local Moscow time without a zone, except `llm_runs.at` (UTC), as in Tablo (§9).
@@ -1192,6 +1215,13 @@ own; Claude is an optional door, not the brain (D53).
       and the own calendars, and stays in its lens.
     - 19.6 deleting a document of the knowledge base (done, D92): `delete_document` and a cross in the course's
       knowledge base, undone for 30 days.
+- Stage 20: HSE App X beyond the deadlines (02.12.2026). What the app's API has was taken from public reverses
+  of the app and checked on the owner's account read-only.
+    - 20.1 people, groups, rooms and free rooms (done, D93, D94): a search of HSE App X's directory with the
+      timetable of anyone found, and the rooms free for a window, in the web app («+») and the connector
+      (`search_people`, `get_hse_timetable`, `find_free_rooms`).
+    - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
+      timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

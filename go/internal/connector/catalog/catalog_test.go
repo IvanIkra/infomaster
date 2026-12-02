@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/IvanIkra/infomaster/go/internal/directory"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -226,6 +227,7 @@ func TestListingIsPythons(t *testing.T) {
 	f.services.Grades = grades.New(f.store, f.settings, nil)
 	f.services.Reminders = reminders.New(f.store, f.merged, f.settings)
 	f.services.Links = must(links.New(f.store, must(library.New(f.store, t.TempDir())), publicURL))
+	f.services.Directory = directory.New(directory.NewFake(), f.schedule, f.clock.now)
 	f.register()
 	listed := f.conn.Registry.Listing()
 	equal(t, must(pyjson.Dumps(httpx.PyValue(listed))), string(must(os.ReadFile("testdata/tools.json"))))

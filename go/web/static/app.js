@@ -10,6 +10,7 @@ import { Notifications } from "./notifications.js";
 import { AddSheet } from "./add.js";
 import { NewsCard, NewsList } from "./news.js";
 import { Hidden } from "./fixes.js";
+import { Find, Person, Rooms, Timetable } from "./find.js";
 import { DocsList, GradesList, Inbox, ItemCard, RawList, SheetCard, SheetList, ShelfHome } from "./shelves.js";
 import { Chat, Chats, ConnectorScreen, Courses, Gradebook, Gradebooks, HseApp, Journal, Llm, Machine, Wiki,
          NotificationPrefs, Processing, Tab } from "./machine.js";
@@ -247,6 +248,20 @@ function machineScreen(at, out, load) {
   }
 }
 
+// --- HSE App X's directory (D93, D94) ---------------------------------------------------------------------
+
+function findScreen(at, out) {
+  const p = at.params;
+  switch (at.path) {
+    case "/find": return html`<${Find} q=${p.get("q")} onOut=${out} />`;
+    case "/find/person": return html`<${Person} key=${p.get("email")} email=${p.get("email")} onOut=${out} />`;
+    case "/find/tt": return html`<${Timetable} key=${p.toString()} kind=${p.get("kind")} id=${p.get("id")}
+      title=${p.get("title")} start=${p.get("start")} days=${p.get("days")} onOut=${out} />`;
+    case "/rooms": return html`<${Rooms} onOut=${out} />`;
+    default: return null;
+  }
+}
+
 // --- the frame ---------------------------------------------------------------------------------------------
 
 let base = { path: "/", params: new URLSearchParams() };  // the screen under a card
@@ -280,6 +295,8 @@ function App() {
   const out = () => { setMe(null); location.hash = ""; };
   const machine = machineScreen(at, out, load);
   if (machine) return html`${machine}<${Toast} />`;
+  const found = findScreen(at, out);
+  if (found) return html`${found}<${Toast} />`;
 
   const card = at.path === "/d" || at.path === "/c";
   const newsCard = at.path === "/n";

@@ -785,6 +785,16 @@ POST `/remove` `{id}`, GET `/hidden` (gives `Data.hidden()`: `{"deadlines", "eve
 POST `/hidden/deadline` `{uid}`, POST `/grade` `{id, value, label?}`, POST `/grade/reset` `{id}`. The writes answer
 with the change answer.
 
+HSE App X's directory (Go only, D93, D94, `web/find.go`): GET `/find?q=` gives `{query, people, groups, rooms}`
+(each `{kind, id, title, subtitle, role?, course?, type?}`); GET `/find/person?email=` gives
+`{email, name, role, subtitle, timetable}`; GET `/find/timetable?kind=&id=[&start=][&days=]` gives
+`{kind, id, start, today, now, days: [{date, lessons: [{start, end, title, type, room, room_id, building,
+lecturers: [{name, email}], groups}]}]}`; GET `/rooms` gives `{buildings: [{id, name, address, cluster}], building,
+class: {title, start, end, room, building} | null, slots: [{start, end}], today, now, facilities}`; GET
+`/rooms/free?building=&from=&to=[&seats=][&facilities=]` gives `{building, from, to, rooms: [{id, name, type, seats,
+floor, map}]}`. No login of HSE App X: 409; HSE App X failing: 502; no directory: 503. `GET /add` also says
+`directory`.
+
 ### 4.4 iCal feeds (`outputs/ical_feed.py`)
 
 `GET /calendar/{secret}/{feed}.ics`. The secret is compared in constant time. A wrong secret or an unserved feed gives
@@ -905,6 +915,7 @@ not journaled (nj).
 | list_deadlines | read | |
 | list_hidden_deadlines | read | |
 | get_timetable | read | |
+| search_people, get_hse_timetable, find_free_rooms | read | the directory; Go only (D93, D94) |
 | list_news | read | |
 | search_messages | read | |
 | get_message | read | |

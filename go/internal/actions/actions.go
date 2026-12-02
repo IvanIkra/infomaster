@@ -28,6 +28,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/collectors/inbox"
 	"github.com/IvanIkra/infomaster/go/internal/collectors/telegram"
 	"github.com/IvanIkra/infomaster/go/internal/config"
+	"github.com/IvanIkra/infomaster/go/internal/directory"
 	"github.com/IvanIkra/infomaster/go/internal/httpx"
 	"github.com/IvanIkra/infomaster/go/internal/i18n"
 	"github.com/IvanIkra/infomaster/go/internal/library"
@@ -87,6 +88,7 @@ type Services struct {
 	Subjects     *subjects.Subjects
 	Schedule     *schedule.Schedule
 	HseApp       *hseapp.HseApp
+	Directory    *directory.Directory // HSE App X's search, timetables and free rooms (D93, D94); nil: none
 	Deadlines    *merge.DeadlineList
 	Settings     *settings.Settings
 	Sheets       *sheetspub.Publisher

@@ -759,3 +759,58 @@ func TestDescribe(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// --- Call (D93) -------------------------------------------------------------------------------------------------
+
+func TestCallUsesTheTokensAndRefreshesOnceOnA401(t *testing.T) {
+	f, fake := newFixture(t), newFake(t)
+	src := f.source(fake)
+	var seen []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fake.mu.Lock()
+		access := fake.access
+		fake.mu.Unlock()
+		seen = append(seen, r.Method+" "+r.URL.RequestURI()+" "+r.Header.Get("Content-Type"))
+		if r.Header.Get("Authorization") != "Bearer "+access || r.Header.Get("Accept-Language") != "ru" {
+			w.WriteHeader(401)
+			return
+		}
+		if r.URL.Path == "/broken" {
+			w.WriteHeader(503)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		answer(w, 200, map[string]any{"got": string(body), "n": 3})
+	}))
+	t.Cleanup(api.Close)
+	src.API = api.URL
+
+	if _, err := src.Call(context.Background(), "GET", "/v3/dump/me", nil); !errors.Is(err, ErrNoLogin) {
+		t.Fatal(err)
+	}
+	seed(t, src, "refresh-secret-1", "revoked-access", 3*3600) // valid by its time, but not the server's
+	value, err := src.Call(context.Background(), "POST", "/rooms/free", map[string]any{"a": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := value.(map[string]any)
+	if got["got"] != `{"a":1}` || got["n"] != json.Number("3") || len(fake.grants) != 1 {
+		t.Fatal(got, fake.grants)
+	}
+	if len(seen) != 2 || seen[1] != "POST /rooms/free application/json" {
+		t.Fatal(seen)
+	}
+	if stored := storedAuth(t, src.store); stored["refresh_token"] != "refresh-secret-2" {
+		t.Fatal("the rotated refresh token was not kept")
+	}
+	if _, err := src.Call(context.Background(), "GET", "/broken", nil); Describe(err) != "HTTP 503 Service Unavailable" {
+		t.Fatal(err)
+	}
+	fake.mu.Lock()
+	fake.refresh = "someone-else-spent-it"
+	fake.access = "another-access"
+	fake.mu.Unlock()
+	if _, err := src.Call(context.Background(), "GET", "/v3/dump/me", nil); !errors.Is(err, ErrNoLogin) {
+		t.Fatal(err)
+	}
+}

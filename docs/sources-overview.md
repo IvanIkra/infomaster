@@ -418,6 +418,18 @@ The lists are sorted by (date, title) and become `Deadline(label, due, "study", 
   `tablo_changed {kind: "status"}` event in HA.
 - A network or API error with data older than 3 h → *HSE App unavailable*.
 
+**Beyond the deadlines** (infomaster, D93, D94). The same tokens read, when asked and without storing anything:
+`GET /v3/dump/search?q=[&type=GROUP|AUDITORIUM]` (people by default: `full_name`, `email`, `type` STUDENT or STAFF,
+`description`; groups: `id` `ruz…`, `label`, `program_name`, `course`; rooms: `id` `ruz…`, `room`, `description` the
+address, `auditorium_type`), `GET /v3/dump/email/{email}` (a person's card, `is_timetable_available`),
+`GET /v3/ruz/lessons?start=&end=` (dates, both included) with `email`, `group` or `auditorium` (ISO UTC `date_start`,
+`date_end`, `discipline`, `kindOfWork`, `auditorium`, `auditorium_id`, `building`, `stream`, `lecturer_profiles`),
+`GET /v3/dump/me` (`education[].campus`), `POST /v3/dump/buildings/groups {"is_free": false}` (201: the buildings by
+campus, `cluster` the area or null), `GET /rooms/grid` (the pairs' starts by campus) and `POST /rooms/free`
+(`{building_id, date_from, date_to, capacity_gte, facilities}`, ISO UTC; the rooms free for the whole window, the
+seats in the facility `FACILITY_SEAT`'s `string_value`, `navigation.floor` and `preview_url`). Checked on the owner's
+account on 02.12.2026.
+
 ### 5.2 iCal
 
 `<abbr> Midterm` deadlines from midterm events, see §4.4.

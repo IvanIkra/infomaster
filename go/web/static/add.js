@@ -5,6 +5,7 @@ import { ApiError, ICONS, api, changed, html, icon, mark, toast } from "./common
 import { day, kind, t } from "./i18n.js";
 import { useAct, useLoad } from "./screens.js";
 import { m, readSoon } from "./machine.js";
+import { FIND_ICONS } from "./find.js";
 
 const SHARE_CACHE = "infomaster-share";
 const hm = (iso) => iso.slice(11, 16);
@@ -308,6 +309,9 @@ export function AddSheet({ shared, course, onClose, onOut }) {
             ${["deadline", "event", ...(data.grades ? ["grade"] : []), ...(data.gradebooks ? ["book"] : [])]
               .map((what) => html`<button key=${what} class="tile" disabled=${busy} onClick=${() => open(what)}>
                 ${icon(FORM_ICONS[what], 24)}${t(FORM_WORDS[what])}</button>`)}
+            ${data.directory && html`
+              <button class="tile" onClick=${() => location.replace("#/find")}>${icon(FIND_ICONS.find, 24)}${t("findTile")}</button>
+              <button class="tile" onClick=${() => location.replace("#/rooms")}>${icon(FIND_ICONS.rooms, 24)}${t("roomsTile")}</button>`}
           </div>
           ${progress && html`<div class="note">${progress}</div>`}
           <form class="stack" style="gap:8px" onSubmit=${data.line ? read : (e) => { e.preventDefault(); saveNote(line.trim()); }}>

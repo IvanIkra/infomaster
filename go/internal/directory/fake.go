@@ -1,0 +1,144 @@
+package directory
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+)
+
+// Fake is HSE App X's API for tests: canned answers by "METHOD path" (the path without its query, or with it when a
+// key has one), shaped as the real API answers, with made-up people. Calls records every request.
+type Fake struct {
+	Answers map[string]any // "GET /v3/dump/search": a decoded JSON value, or an error to fail with
+	mu      sync.Mutex
+	Calls   []FakeCall
+}
+
+// FakeCall is one request the fake got.
+type FakeCall struct {
+	Method, Path string
+	Body         map[string]any
+}
+
+// Call answers from Answers: first by the whole path, then without its query.
+func (f *Fake) Call(_ context.Context, method, path string, body any) (any, error) {
+	var decoded map[string]any
+	if body != nil {
+		data, _ := json.Marshal(body)
+		json.Unmarshal(data, &decoded)
+	}
+	f.mu.Lock()
+	f.Calls = append(f.Calls, FakeCall{method, path, decoded})
+	f.mu.Unlock()
+	answer, ok := f.Answers[method+" "+path]
+	if !ok {
+		bare, _, _ := strings.Cut(path, "?")
+		if answer, ok = f.Answers[method+" "+bare]; !ok {
+			return nil, fmt.Errorf("fake HSE App X: no answer for %s %s", method, path)
+		}
+	}
+	if err, failing := answer.(error); failing {
+		return nil, err
+	}
+	// Through JSON, as the client decodes it: numbers as json.Number.
+	data, err := json.Marshal(answer)
+	if err != nil {
+		return nil, err
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	var value any
+	return value, d.Decode(&value)
+}
+
+// Requests are the calls whose path starts with prefix.
+func (f *Fake) Requests(prefix string) []FakeCall {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := []FakeCall{}
+	for _, c := range f.Calls {
+		if strings.HasPrefix(c.Method+" "+c.Path, prefix) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// NewFake answers as HSE App X did when D93 and D94 were made, with made-up people and groups.
+func NewFake() *Fake {
+	pokrovka := map[string]any{"id": "pokrovka", "name": "Покровка"}
+	return &Fake{Answers: map[string]any{
+		"GET /v3/dump/search": []any{
+			map[string]any{"id": "lk100", "full_name": "Петрова Анна Сергеевна", "email": "apetrova@example.edu",
+				"has_phone": false, "type": "STAFF", "description": "Доцент"},
+			map[string]any{"id": "lk101", "full_name": "Петров Иван", "email": "ipetrov@example.edu",
+				"type": "STUDENT", "description": "Бакалавриат ТСТ101"},
+			map[string]any{"id": "lk102", "full_name": "Без почты", "type": "STUDENT"},
+		},
+		"GET /v3/dump/search?q=%D0%9F%D0%B5%D1%82&type=GROUP": []any{
+			map[string]any{"type": "GROUP", "id": "ruz900", "label": "ТСТ101", "description": "Б 01.03.02",
+				"course": 2, "program_name": "Тестовая программа", "kind": "edu"},
+		},
+		"GET /v3/dump/search?q=%D0%9F%D0%B5%D1%82&type=AUDITORIUM": []any{
+			map[string]any{"type": "AUDITORIUM", "id": "ruz1046", "room": "R507", "description": "Покровский б-р, д.11",
+				"auditorium_type": "Специализированная"},
+		},
+		"GET /v3/dump/email/apetrova@example.edu": map[string]any{"id": "lk100",
+			"full_name": "Петрова Анна Сергеевна", "email": "apetrova@example.edu", "description": "Доцент",
+			"type": "STAFF", "is_timetable_available": true, "birth_date": "1980-01-01"},
+		"GET /v3/ruz/lessons": []any{
+			lesson("2026-10-20T10:00:00Z", "2026-10-20T11:20:00Z", "Алгебра (рус)", "Проведение семинаров (студенты)",
+				"R507", 1046, "Покровский б-р, д.11"),
+			lesson("2026-10-20T06:30:00Z", "2026-10-20T07:50:00Z", "Алгебра (рус)", "Лекция", "R507", 1046,
+				"Покровский б-р, д.11"),
+			lesson("2026-10-21T06:30:00Z", "2026-10-21T07:50:00Z", "Экономика", "Лекция", "109", 2001,
+				"Б. Трехсвятительский пер., д. 3"),
+			map[string]any{"date_start": "broken", "date_end": "2026-10-21T07:50:00Z", "discipline": "Bad"},
+		},
+		"GET /v3/dump/me": map[string]any{"id": "lk1", "education": []any{map[string]any{"campus": "CAMPUS_MOS"}}},
+		"POST /v3/dump/buildings/groups": []any{
+			map[string]any{"campus": "CAMPUS_PERM", "buildings": []any{map[string]any{"id": "29", "name": "П Б.Гагарина 37",
+				"address": "Пермь", "cluster": nil}}},
+			map[string]any{"campus": "CAMPUS_MOS", "buildings": []any{
+				map[string]any{"id": "2241", "name": "Учебный центр партнёра", "address": "Москва", "cluster": nil},
+				map[string]any{"id": "58", "name": "Покровский б-р, д.11", "address": "Москва, Покровский б-р, д.11",
+					"cluster": pokrovka},
+				map[string]any{"id": "12", "name": "Б. Трехсвятительский пер., д. 3",
+					"address": "Москва, Б. Трехсвятительский пер., д. 3", "cluster": pokrovka},
+				map[string]any{"id": "15", "name": "Мясницкая ул., д. 11", "address": "Москва, Мясницкая ул., д. 11",
+					"cluster": map[string]any{"id": "myasnitskaya", "name": "Мясницкая"}},
+			}},
+		},
+		"GET /rooms/grid": map[string]any{
+			"CAMPUS_MOS": map[string]any{"timezone_offset": 3, "grid": []any{"09:30", "11:10", "13:00", "14:40"}},
+			"CAMPUS_SPB": map[string]any{"timezone_offset": 3, "grid": []any{"08:00"}},
+		},
+		"POST /rooms/free": map[string]any{"rooms": []any{
+			room("ruz1010", "R1010", 120, 10, "https://navigation.hse.ru/preview/room/1.png"),
+			room("ruz986", "D102", 22, 1, "https://navigation.hse.ru/preview/room/59.png"),
+			room("ruz990", "D1010", 30, 10, "https://evil.example/x.png"),
+			room("ruz987", "R205", 0, 2, ""),
+		}, "filters": map[string]any{"capacity": map[string]any{"max": 240}}},
+	}}
+}
+
+func lesson(start, end, discipline, kind, room string, roomID int, building string) map[string]any {
+	return map[string]any{"id": "1", "date_start": start, "date_end": end, "discipline": discipline, "type": kind,
+		"kindOfWork": kind, "auditorium": room, "auditorium_id": roomID, "building": building,
+		"stream": "26_27_ТСТ_1#Г#" + discipline, "lecturer_profiles": []any{
+			map[string]any{"full_name": "Петрова Анна Сергеевна", "email": "apetrova@example.edu", "type": "STAFF"},
+		}}
+}
+
+func room(id, name string, seats, floor int, preview string) map[string]any {
+	facilities := []any{map[string]any{"type": "FACILITY_PROJECTOR", "boolean_value": true}}
+	if seats > 0 {
+		facilities = append(facilities, map[string]any{"type": "FACILITY_SEAT", "string_value": fmt.Sprint(seats),
+			"caption": "Количество посадочных мест"})
+	}
+	return map[string]any{"type": "AUDITORIUM", "id": id, "room": name, "auditorium_type": "Семинарская",
+		"navigation": map[string]any{"room": 59, "floor": floor, "preview_url": preview}, "facilities": facilities}
+}

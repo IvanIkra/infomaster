@@ -532,6 +532,7 @@ type HseApp struct {
 	Auth        *Auth
 	Client      *http.Client
 	Deadlines   string // the deadlines URL, replaced in tests
+	API         string // the API's base for Call; "" is APIBase (replaced in tests)
 
 	// OnPoll gets both lists of a good poll: active, done.
 	OnPoll func(ctx context.Context, active, done []Raw) error

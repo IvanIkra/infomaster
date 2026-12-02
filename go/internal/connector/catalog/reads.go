@@ -64,7 +64,8 @@ func (c *Catalog) runs() map[string]tools.Run {
 		"build_document_version": c.buildDocumentVersion, "add_material": c.addMaterial, "sort_material": c.sortMaterial,
 		"update_material": c.updateMaterial, "remove_material": c.removeMaterial,
 		"start_document_version": c.startDocumentVersion, "publish_document_version": c.publishDocumentVersion,
-		"delete_document": c.deleteDocument,
+		"delete_document": c.deleteDocument, "search_people": c.searchPeople, "get_hse_timetable": c.getHseTimetable,
+		"find_free_rooms": c.findFreeRooms,
 	}
 }
 

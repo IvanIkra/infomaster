@@ -100,6 +100,7 @@ type Parts struct {
 	HseApp       bool             // HSE App X runs
 	Sheets       SheetTopic       // the sheets' publisher; nil: the sheets are off
 	Actions      Actions
+	Directory    Directory // HSE App X's search, timetables and free rooms (D93, D94); nil: none
 }
 
 // unavailable is aiohttp's 503 of a part not running.

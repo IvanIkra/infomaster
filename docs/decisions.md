@@ -725,6 +725,26 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D94. Free rooms, 02.12.2026.** Finding a room between classes meant HSE App X on the phone. infomaster now asks
+  HSE App X for the rooms of a building free for the whole of a window (`POST /rooms/free`: a room busy for part of it
+  is left out), with their seats, type, floor and a picture of where they are. The window starts from the owner's
+  day: «Until my class at …» from now to the next class, «Next hour», and the pairs of the campus's grid
+  (`GET /rooms/grid`, 80 minutes each) not over yet; another day lists its pairs. The building is the one of the
+  class going on or next today, found by D87's mark in the buildings' names (Pokrovka without one), else the one the
+  device chose last. Only the buildings of an area are listed: the campus's list has partners' offices and
+  institutes too. A room's timetable says until when it stays free. The connector's `find_free_rooms` does the same.
+- **D93. Searching people, groups and rooms of HSE App X, 02.12.2026.** HSE App X knows every student, member of
+  staff, group and room with their timetables, and infomaster read only its deadlines. The app's other endpoints
+  were taken from public reverses of it (an endpoint map from its APK and a list checked live); none of their code
+  is used, and a password login one of them offers is not (it would keep the HSE password). Each endpoint was checked
+  on the owner's account with the server's access token, read-only. The search (`/v3/dump/search`, three kinds at
+  once), a person's card (`/v3/dump/email/{email}`) and the timetable of a person, a group or a room
+  (`/v3/ruz/lessons?email|group|auditorium=`) are read when a screen or a tool asks (`internal/directory`), never
+  stored; the buildings, the grid and the owner's campus (`/v3/dump/me`) are kept in memory for a day. Every request
+  goes through `HseApp.Call` with the deadlines' tokens: the same lock around a refresh, so the rotating refresh
+  token is never spent twice, and one more try after a 401. A missing login is a 409 that leads to «Machine → HSE
+  App X». The connector has `search_people` and `get_hse_timetable` (the owner's own timetable stays
+  `get_timetable`).
 - **D92. Deleting a document of the knowledge base, 02.12.2026.** A published document could only get a new
   version, never go: a cheat sheet written for the wrong course (the dictionary had merged two courses, D91) stayed
   for good, and Claude in another chat said so. The connector's `delete_document {doc_id}` (and a cross by each

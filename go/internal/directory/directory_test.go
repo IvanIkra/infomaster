@@ -1,0 +1,216 @@
+package directory
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/IvanIkra/infomaster/go/internal/clock"
+	"github.com/IvanIkra/infomaster/go/internal/collectors/hseapp"
+)
+
+var ctx = context.Background()
+
+func newDirectory() (*Directory, *Fake) {
+	fake := NewFake()
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, clock.TZ)
+	return New(fake, nil, func() time.Time { return now }), fake
+}
+
+func TestSearchAsksForAllThreeAndKeepsWhatItCanOpen(t *testing.T) {
+	d, fake := newDirectory()
+	found, err := d.Search(ctx, "  Пет ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.Requests("GET /v3/dump/search")) != 3 {
+		t.Fatal(fake.Calls)
+	}
+	want := []Hit{
+		{Kind: "person", ID: "apetrova@example.edu", Title: "Петрова Анна Сергеевна", Subtitle: "Доцент", Role: "staff"},
+		{Kind: "person", ID: "ipetrov@example.edu", Title: "Петров Иван", Subtitle: "Бакалавриат ТСТ101", Role: "student"},
+	}
+	if found.Query != "Пет" || !reflect.DeepEqual(found.People, want) {
+		t.Fatalf("%+v", found.People)
+	}
+	if len(found.Groups) != 1 || found.Groups[0] != (Hit{Kind: "group", ID: "ruz900", Title: "ТСТ101",
+		Subtitle: "Тестовая программа", Course: 2}) {
+		t.Fatalf("%+v", found.Groups)
+	}
+	if len(found.Rooms) != 1 || found.Rooms[0].ID != "ruz1046" || found.Rooms[0].Subtitle != "Покровский б-р, д.11" ||
+		found.Rooms[0].Type != "Специализированная" {
+		t.Fatalf("%+v", found.Rooms)
+	}
+}
+
+func TestShortQueryAsksNothing(t *testing.T) {
+	d, fake := newDirectory()
+	found, err := d.Search(ctx, " П ")
+	if err != nil || len(fake.Calls) != 0 || found.People == nil || len(found.People) != 0 {
+		t.Fatal(found, err, fake.Calls)
+	}
+}
+
+func TestNoLoginComesThrough(t *testing.T) {
+	d, fake := newDirectory()
+	fake.Answers["GET /v3/dump/search"] = hseapp.ErrNoLogin
+	if _, err := d.Search(ctx, "Петров"); !IsNoLogin(err) {
+		t.Fatal(err)
+	}
+}
+
+func TestPerson(t *testing.T) {
+	d, _ := newDirectory()
+	person, err := d.Person(ctx, "apetrova@example.edu")
+	if err != nil || person != (Person{Email: "apetrova@example.edu", Name: "Петрова Анна Сергеевна", Role: "staff",
+		Subtitle: "Доцент", Timetable: true}) {
+		t.Fatal(person, err)
+	}
+	var refused *Refused
+	if _, err := d.Person(ctx, "../dump/me"); !errors.As(err, &refused) {
+		t.Fatal(err)
+	}
+}
+
+func TestLessonsInMoscowTimeAndOrder(t *testing.T) {
+	d, fake := newDirectory()
+	start := time.Date(2026, 10, 20, 0, 0, 0, 0, clock.TZ)
+	lessons, err := d.Lessons(ctx, "group", "ruz900", start, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fake.Calls[0].Path; got != "/v3/ruz/lessons?end=2026-10-26&group=ruz900&start=2026-10-20" {
+		t.Fatal(got)
+	}
+	if len(lessons) != 3 {
+		t.Fatalf("%+v", lessons)
+	}
+	first := lessons[0]
+	want := Lesson{Start: "2026-10-20T09:30", End: "2026-10-20T10:50", Title: "Алгебра (рус)", Type: "Lecture",
+		Room: "R507", RoomID: "ruz1046", Building: "Покровский б-р, д.11",
+		Lecturers: []Lecturer{{Name: "Петрова Анна Сергеевна", Email: "apetrova@example.edu"}}, Groups: "26_27_ТСТ_1"}
+	if !reflect.DeepEqual(first, want) {
+		t.Fatalf("%+v", first)
+	}
+	if lessons[1].Type != "Seminar" || lessons[1].Start != "2026-10-20T13:00" || lessons[2].Start[:10] != "2026-10-21" {
+		t.Fatalf("%+v", lessons)
+	}
+	if _, err := d.Lessons(ctx, "person", "x@example.edu", start, 1); err != nil ||
+		!strings.Contains(fake.Calls[1].Path, "email=x%40example.edu") ||
+		!strings.Contains(fake.Calls[1].Path, "end=2026-10-20") {
+		t.Fatal(err, fake.Calls[1].Path)
+	}
+	var refused *Refused
+	for _, bad := range []struct {
+		kind, id string
+		days     int
+	}{{"teacher", "x", 7}, {"room", "", 7}, {"room", "ruz1", 0}, {"room", "ruz1", 15}} {
+		if _, err := d.Lessons(ctx, bad.kind, bad.id, start, bad.days); !errors.As(err, &refused) {
+			t.Fatal(bad, err)
+		}
+	}
+}
+
+func TestBuildingsOfTheCampusByAreaKeptForADay(t *testing.T) {
+	d, fake := newDirectory()
+	buildings, err := d.Buildings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{}
+	for _, b := range buildings {
+		ids = append(ids, b.ID)
+	}
+	// Moscow's, those with an area only (the partner's office goes), by area then name
+	if !reflect.DeepEqual(ids, []string{"15", "12", "58"}) || buildings[2].Cluster != "Покровка" {
+		t.Fatalf("%+v", buildings)
+	}
+	if _, err := d.Buildings(ctx); err != nil || len(fake.Requests("POST /v3/dump/buildings")) != 1 ||
+		len(fake.Requests("GET /v3/dump/me")) != 1 {
+		t.Fatal(err, fake.Calls)
+	}
+	slots, err := d.Slots(ctx)
+	if err != nil || !reflect.DeepEqual(slots[:2], []Slot{{"09:30", "10:50"}, {"11:10", "12:30"}}) {
+		t.Fatal(slots, err)
+	}
+	if len(fake.Requests("GET /v3/dump/me")) != 1 { // the campus is kept too
+		t.Fatal(fake.Calls)
+	}
+}
+
+func TestAFailureIsNotKept(t *testing.T) {
+	d, fake := newDirectory()
+	answer := fake.Answers["GET /rooms/grid"]
+	fake.Answers["GET /rooms/grid"] = &hseapp.HTTPError{Status: 503, Message: "Service Unavailable"}
+	if _, err := d.Slots(ctx); err == nil {
+		t.Fatal("no error")
+	}
+	fake.Answers["GET /rooms/grid"] = answer
+	if slots, err := d.Slots(ctx); err != nil || len(slots) != 4 {
+		t.Fatal(slots, err)
+	}
+}
+
+func TestFreeRooms(t *testing.T) {
+	d, fake := newDirectory()
+	from := time.Date(2026, 10, 20, 13, 0, 0, 0, clock.TZ)
+	rooms, err := d.FreeRooms(ctx, Wanted{Building: "58", From: from, To: from.Add(80 * time.Minute), Seats: 20,
+		Facilities: []string{"FACILITY_PROJECTOR"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := fake.Requests("POST /rooms/free")[0].Body
+	if !reflect.DeepEqual(body, map[string]any{"building_id": "58", "date_from": "2026-10-20T10:00:00Z",
+		"date_to": "2026-10-20T11:20:00Z", "capacity_gte": 20.0, "facilities": []any{"FACILITY_PROJECTOR"}}) {
+		t.Fatal(body)
+	}
+	names := []string{}
+	for _, r := range rooms {
+		names = append(names, r.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"D102", "D1010", "R205", "R1010"}) {
+		t.Fatal(names)
+	}
+	if rooms[0] != (Room{ID: "ruz986", Name: "D102", Type: "Семинарская", Seats: 22, Floor: 1,
+		Map: "https://navigation.hse.ru/preview/room/59.png"}) {
+		t.Fatalf("%+v", rooms[0])
+	}
+	if rooms[1].Map != "" || rooms[2].Seats != 0 { // a picture from elsewhere is not linked
+		t.Fatalf("%+v", rooms)
+	}
+	var refused *Refused
+	for _, bad := range []Wanted{{Building: "", From: from, To: from.Add(time.Hour)},
+		{Building: "58", From: from, To: from}, {Building: "58", From: from, To: from.Add(17 * time.Hour)},
+		{Building: "58", From: from, To: from.Add(time.Hour), Facilities: []string{"FACILITY_POOL"}}} {
+		if _, err := d.FreeRooms(ctx, bad); !errors.As(err, &refused) {
+			t.Fatal(bad, err)
+		}
+	}
+}
+
+func TestBuildingForAClassMark(t *testing.T) {
+	d, _ := newDirectory()
+	buildings, _ := d.Buildings(ctx)
+	for mark, want := range map[string]string{"": HomeBuilding, "Трёхсвят": "12", "Мясницкая": "15",
+		"Шаболовка": HomeBuilding} {
+		if got := BuildingFor(mark, buildings); got != want {
+			t.Fatal(mark, got)
+		}
+	}
+	if b := FindBuilding("мясницкая", buildings); b == nil || b.ID != "15" {
+		t.Fatal(b)
+	}
+	if b := FindBuilding("58", buildings); b == nil || b.Name != "Покровский б-р, д.11" {
+		t.Fatal(b)
+	}
+	if FindBuilding("Строгино", buildings) != nil || FindBuilding(" ", buildings) != nil {
+		t.Fatal("found")
+	}
+	around, err := d.Where(ctx) // no timetable: home
+	if err != nil || around.Building != HomeBuilding || around.Class != nil {
+		t.Fatal(around, err)
+	}
+}

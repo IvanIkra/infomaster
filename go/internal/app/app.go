@@ -36,6 +36,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/connector/catalog"
 	"github.com/IvanIkra/infomaster/go/internal/connector/changes"
 	"github.com/IvanIkra/infomaster/go/internal/connector/tools"
+	"github.com/IvanIkra/infomaster/go/internal/directory"
 	"github.com/IvanIkra/infomaster/go/internal/httpx"
 	"github.com/IvanIkra/infomaster/go/internal/i18n"
 	"github.com/IvanIkra/infomaster/go/internal/library"
@@ -123,6 +124,7 @@ type Service struct {
 	Calendar        *icalfeed.CalendarFeed
 	HseApp          *hseapp.HseApp
 	HseAppDeadlines *hsedl.Deadlines
+	Directory       *directory.Directory // HSE App X's search, timetables and free rooms (D93, D94)
 	Mail            *mail.Mail
 	Wiki            *wiki.Wiki
 	Merged          *merge.DeadlineList
@@ -209,6 +211,7 @@ func (s *Service) build(options Options) error {
 	s.Calendar.EditLink = func(uid string) string { return env.PublicURL + "/web/#/c?uid=" + pytext.Quote(uid, "") }
 	s.HseApp = hseapp.New(st, s.Settings, env.PublicURL+hseapp.CallbackPath, nil)
 	s.HseAppDeadlines = hsedl.New(st, s.Subjects, s.LLM)
+	s.Directory = directory.New(s.HseApp, s.Schedule, nil)
 	s.Mail = mail.New(env, st, s.Settings, s.Inbox, nil)
 	s.Mail.Files = s.Files // a letter's PDF attachment is kept when it comes (D59)
 	// Course wiki pages (D60): their new sheets and homework come as notices in the mailbox.
@@ -336,7 +339,8 @@ func (s *Service) ports() {
 	s.Actions, mux = actions.PublicApp(actions.Services{
 		Env: s.Env, Budget: s.Budget, Journal: s.Journal, Inbox: s.Inbox, ChatSettings: s.ChatSettings,
 		Sources: s.Sources, Subjects: s.Subjects, Schedule: s.Schedule, HseApp: s.HseApp, Deadlines: s.Merged,
-		Settings: s.Settings, Sheets: s.SheetPublisher, Grades: s.Grades, Twin: s.Twin, Calendar: s.Calendar,
+		Directory: s.Directory,
+		Settings:  s.Settings, Sheets: s.SheetPublisher, Grades: s.Grades, Twin: s.Twin, Calendar: s.Calendar,
 		Reminders: s.Reminders, Links: s.Links, // the links' routes come with it
 	})
 	catalog.Register(s.Connector, s.Actions) // the tools, before the port serves
@@ -345,7 +349,7 @@ func (s *Service) ports() {
 		Sources: s.Sources, Env: &s.Env, Budget: s.Budget, Settings: s.Settings, Inbox: s.Inbox,
 		ChatSettings: s.ChatSettings, Library: s.Library, Twin: true, Grades: true, Reminders: true, HseApp: true,
 		Sheets:  web.Publisher{P: s.SheetPublisher, CanUndo: s.Connector.Registry.HasOp},
-		Actions: s.Actions,
+		Actions: s.Actions, Directory: s.Directory,
 	}
 	s.Web.Attach(mux) // so does the web app (§8.6)
 	s.public = s.Web.Wrap(httpx.Router(mux))

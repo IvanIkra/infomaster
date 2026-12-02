@@ -347,6 +347,28 @@ func (s *Schedule) ClassEntries() ([]Entry, error) {
 	return out, nil
 }
 
+// ClassAround is the class going on at now, or else the next one of now's day, as the feeds show it (moved by a
+// correction, a cancelled one skipped); nil when the day has none left. The free rooms start from its building (D94).
+func (s *Schedule) ClassAround(now time.Time) (*Entry, error) {
+	entries, err := s.ClassEntries()
+	if err != nil {
+		return nil, err
+	}
+	now = now.In(clock.TZ)
+	day := now.Format(clock.DateLayout)
+	var found *Entry
+	for i := range entries {
+		e := &entries[i]
+		if e.Cancelled || e.AllDay || e.Start.In(clock.TZ).Format(clock.DateLayout) != day || !e.End.After(now) {
+			continue
+		}
+		if found == nil || e.Start.Before(found.Start) {
+			found = e
+		}
+	}
+	return found, nil
+}
+
 // RepeatsClass: a chat's event of a regular kind that starts while a class of the same course, title or room goes on
 // only repeats the class. Own events, corrections and all-day events never do.
 func (s *Schedule) RepeatsClass(event *events.Event, classes []Entry) (bool, error) {
