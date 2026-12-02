@@ -55,7 +55,9 @@ func addState(c *call) error {
 	connector := c.app.Connector
 	return c.json(append(place, httpx.Field{Key: "courses", Value: courses},
 		httpx.Field{Key: "line", Value: quick.Available()}, httpx.Field{Key: "library", Value: data.Library != nil},
-		httpx.Field{Key: "grades", Value: connector != nil && connector.Registry.Tool("add_grade") != nil}))
+		httpx.Field{Key: "grades", Value: connector != nil && connector.Registry.Tool("add_grade") != nil},
+		httpx.Field{Key: "gradebooks", Value: c.app.Parts.Grades && connector != nil &&
+			connector.Registry.Tool("add_gradebook") != nil}))
 }
 
 // addLine is {text}: what the model understood of one line; nothing is saved.

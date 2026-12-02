@@ -823,8 +823,10 @@ decides what:
   the app says to add it first). The service worker shows a message and, on a tap, brings the app to its screen.
 
 **«+»** (step 16.5, D64, `web/quick.py`). One button for everything added by hand. The sheet is one menu: the
-place, a grid of tiles (photo of the board, from the gallery, file, deadline, event, grade) and one text field below
-them for a note, a link or a line for the model; a tile of a form opens that form alone, with a way back:
+place, a grid of tiles (photo of the board, from the gallery, file, deadline, event, grade, gradebook) and one text
+field below them for a note, a link or a line for the model; a tile of a form opens that form alone, with a way
+back. The gradebook's form is the grades screen's «Add a gradebook» (`POST /web/api/machine/grades`: the link, and
+the course chosen as its label); `GET /web/api/add` says by `gradebooks` whether it is there:
 
 - material for the library (D58, source `web`): a photo of the board (the camera), photos and videos from the
   gallery, any files (a recording too: the file input cannot record sound, iOS opens the video camera for it), a

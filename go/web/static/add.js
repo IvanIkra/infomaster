@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, ICONS, api, changed, html, icon, mark, toast } from "./common.js";
 import { day, kind, t } from "./i18n.js";
 import { useAct, useLoad } from "./screens.js";
+import { m, readSoon } from "./machine.js";
 
 const SHARE_CACHE = "infomaster-share";
 const hm = (iso) => iso.slice(11, 16);
@@ -157,6 +158,22 @@ function GradeForm({ courses, course: preset, busy, onSave }) {
   </form>`;
 }
 
+// A gradebook (a Google Sheets or Dropbox link), the same as «Add a gradebook» of the grades' screen; its course is
+// its label, the lens's short name.
+function BookForm({ courses, course: preset, busy, onSave }) {
+  const [url, setUrl] = useState("");
+  const [course, setCourse] = useState(preset || null);
+  return html`<form class="stack" style="gap:10px" onSubmit=${(e) => {
+    e.preventDefault(); onSave({ url: url.trim(), ...(course ? { label: course } : {}) });
+  }}>
+    <input class="field" type="url" inputmode="url" placeholder=${m("bookUrl")} value=${url} autocomplete="off"
+           spellcheck="false" required onInput=${(e) => setUrl(e.target.value)} />
+    <${CourseSelect} courses=${courses} value=${course} onChange=${setCourse} />
+    <div class="note small">${t("bookHint")}</div>
+    <button class="btn" type="submit" disabled=${busy || !url.trim()}>${m("addBook")}</button>
+  </form>`;
+}
+
 function Understood({ p, busy, onSave, onNote, onEdit }) {
   const rows = [[t("what"), p.title], [t("courseLabel"), p.course_title || "—"]];
   if (p.kind === "deadline") {
@@ -186,7 +203,9 @@ const FORM_ICONS = {
   deadline: '<path d="M7 3h10M7 21h10M8 3v3l4 6 4-6V3M8 21v-3l4-6 4 6v3"/>',
   event: '<path d="M5 21V4h12l-2 4 2 4H5"/>',
   grade: '<path d="M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M9 14l2 2 4-4"/>',
+  book: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/>',
 };
+const FORM_WORDS = { deadline: "deadline", event: "eventWord", grade: "gradeWord", book: "bookWord" };
 
 export function AddSheet({ shared, course, onClose, onOut }) {
   const { data, error: loadError } = useLoad("/add", onOut);
@@ -249,6 +268,9 @@ export function AddSheet({ shared, course, onClose, onOut }) {
     run(async () => setProposal(await api("POST", "/add/line", { text: line })));
   };
   const byHand = (what, values) => run(async () => done(await api("POST", `/add/${what}`, values), t("saved")));
+  // The gradebook is read in a minute: the screens read again until its works come
+  const addBook = (values) => run(async () => done(await readSoon("/machine/grades",
+    () => api("POST", "/machine/grades", values)), t("bookAdded")));
   const saveProposal = () => {
     const p = proposal;
     if (p.kind === "deadline") byHand("deadline", { title: p.title, due: p.due, course: p.course, category: p.category });
@@ -264,7 +286,7 @@ export function AddSheet({ shared, course, onClose, onOut }) {
       <div class="grab" aria-hidden="true"></div>
       ${mode === null ? html`<h1>${t("add")}</h1>` : html`<div style="display:flex;align-items:center;gap:12px">
         <button class="rb" type="button" aria-label=${t("back")} onClick=${() => setMode(null)}>${icon(ICONS.back)}</button>
-        <h1>${t({ deadline: "newDeadline", event: "newEvent", grade: "newGrade" }[mode])}</h1></div>`}
+        <h1>${t({ deadline: "newDeadline", event: "newEvent", grade: "newGrade", book: "newBook" }[mode])}</h1></div>`}
       <div class="err" role="alert">${loadError}</div>
       ${shared === "lost" && html`<div class="hint">${t("shareLost")}</div>`}
       ${data && place !== null && html`
@@ -283,9 +305,9 @@ export function AddSheet({ shared, course, onClose, onOut }) {
               <input ref=${inputs.photo} type="file" accept="image/*" capture="environment" multiple hidden onChange=${chosen} />
               <input ref=${inputs.gallery} type="file" accept="image/*,video/*" multiple hidden onChange=${chosen} />
               <input ref=${inputs.file} type="file" multiple hidden onChange=${chosen} />`}
-            ${["deadline", "event", ...(data.grades ? ["grade"] : [])].map((what) => html`<button key=${what}
-              class="tile" disabled=${busy} onClick=${() => open(what)}>${icon(FORM_ICONS[what], 24)}${t(
-                { deadline: "deadline", event: "eventWord", grade: "gradeWord" }[what])}</button>`)}
+            ${["deadline", "event", ...(data.grades ? ["grade"] : []), ...(data.gradebooks ? ["book"] : [])]
+              .map((what) => html`<button key=${what} class="tile" disabled=${busy} onClick=${() => open(what)}>
+                ${icon(FORM_ICONS[what], 24)}${t(FORM_WORDS[what])}</button>`)}
           </div>
           ${progress && html`<div class="note">${progress}</div>`}
           <form class="stack" style="gap:8px" onSubmit=${data.line ? read : (e) => { e.preventDefault(); saveNote(line.trim()); }}>
@@ -310,7 +332,9 @@ export function AddSheet({ shared, course, onClose, onOut }) {
           ${mode === "event" && html`<${EventForm} key=${JSON.stringify(form)} start=${form} busy=${busy}
             onSave=${(v) => byHand("event", v)} />`}
           ${mode === "grade" && html`<${GradeForm} courses=${data.courses} course=${place && place.course} busy=${busy}
-            onSave=${(v) => byHand("grade", v)} />`}`}`}
+            onSave=${(v) => byHand("grade", v)} />`}
+          ${mode === "book" && html`<${BookForm} courses=${data.courses} course=${place && place.course} busy=${busy}
+            onSave=${addBook} />`}`}`}
       <div class="err" role="alert">${error}</div>
       <button class="sec wide" onClick=${leave}>${t("close")}</button>
     </div></section>`;

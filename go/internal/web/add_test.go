@@ -134,7 +134,8 @@ func TestPlace(t *testing.T) {
 	if obj(classes[0])["title"] != "Algebra" || obj(classes[1])["title"] != "Математический анализ" {
 		t.Fatal(classes) // the newest first
 	}
-	if state["line"] != true || state["library"] != true || state["grades"] != false {
+	if state["line"] != true || state["library"] != true || state["grades"] != false ||
+		state["gradebooks"] != false {
 		t.Fatal(state)
 	}
 	found := false
