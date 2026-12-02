@@ -147,16 +147,10 @@ func TestDirectoryFailures(t *testing.T) {
 		!strings.Contains(r.Body.String(), "HTTP 500") {
 		t.Fatal(r.Code, r.Body)
 	}
-	if add := decoded(t, h.call("GET", "/add", nil, req{token: token}).Body.String()); add["directory"] != true {
-		t.Fatal(add)
-	}
 
 	plain := newHarness(t, options{screens: true}).serve()
 	token = plain.logIn(iphone)
 	if r = plain.call("GET", "/rooms", nil, req{token: token}); r.Code != 503 {
 		t.Fatal(r.Code, r.Body)
-	}
-	if add := decoded(t, plain.call("GET", "/add", nil, req{token: token}).Body.String()); add["directory"] != false {
-		t.Fatal(add)
 	}
 }

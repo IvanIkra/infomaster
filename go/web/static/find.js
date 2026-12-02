@@ -7,7 +7,6 @@ import { day, kind, t } from "./i18n.js";
 const RECENT_KEY = "infomaster.find.recent";   // the last searches, on this device
 const BUILDING_KEY = "infomaster.rooms.building";  // the last building chosen for the free rooms
 const ROOM_ICON = '<path d="M5 21V4h10v17M15 6h4v15M3 21h18M12 12v1"/>';
-export const FIND_ICONS = { find: ICONS.search, rooms: ROOM_ICON };
 
 const hm = (iso) => iso.slice(11, 16);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -95,6 +94,7 @@ export function Find({ q, onOut }) {
     <input class="field" type="search" enterkeyhint="search" autofocus value=${typed} maxlength="100"
       placeholder=${t("findHint")} aria-label=${t("findHint")} onInput=${(e) => type(e.target.value)} />
     <${Failure} error=${error} />
+    ${!enough && html`<a class="sec wide" href="#/rooms">${icon(ROOM_ICON, 18)}${t("freeRooms")}</a>`}
     ${!enough && recent.length > 0 && html`<div class="stack" style="gap:6px">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="lab">${t("recentSearches")}</span>
         <button class="linkish mut small" onClick=${forget}>${t("clear")}</button></div>

@@ -57,8 +57,7 @@ func addState(c *call) error {
 		httpx.Field{Key: "line", Value: quick.Available()}, httpx.Field{Key: "library", Value: data.Library != nil},
 		httpx.Field{Key: "grades", Value: connector != nil && connector.Registry.Tool("add_grade") != nil},
 		httpx.Field{Key: "gradebooks", Value: c.app.Parts.Grades && connector != nil &&
-			connector.Registry.Tool("add_gradebook") != nil},
-		httpx.Field{Key: "directory", Value: c.app.Parts.Directory != nil}))
+			connector.Registry.Tool("add_gradebook") != nil}))
 }
 
 // addLine is {text}: what the model understood of one line; nothing is saved.

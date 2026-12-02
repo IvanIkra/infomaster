@@ -312,8 +312,6 @@ const TEXTS = {
   seatsN: ["{n} seats", "мест: {n}"],
   floorN: ["floor {n}", "{n} этаж"],
   onMap: ["Map", "Схема"],
-  findTile: ["Search", "Поиск"],
-  roomsTile: ["Free rooms", "Свободные аудитории"],
 };
 
 let lang = "en";

@@ -196,6 +196,8 @@ export function Feed({ course, push, onOut }) {
   return html`<main class="screen">
     <header class="top">
       ${header}
+      ${!course && html`<a class="rb" href="#/find" aria-label=${t("findTitle")} title=${t("findTitle")}>
+        ${icon(ICONS.search)}</a>`}
       <a class="rb" href=${data && data.inbox > 0 ? "#/inbox" : "#/shelf"} aria-label=${t("shelves")}>${icon(ICONS.shelf)}
         ${data && data.inbox > 0 && html`<span class="count">${data.inbox}</span>`}</a>
       <${MachineDot} data=${data} error=${error} />

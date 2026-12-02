@@ -792,8 +792,7 @@ HSE App X's directory (Go only, D93, D94, `web/find.go`): GET `/find?q=` gives `
 lecturers: [{name, email}], groups}]}]}`; GET `/rooms` gives `{buildings: [{id, name, address, cluster}], building,
 class: {title, start, end, room, building} | null, slots: [{start, end}], today, now, facilities}`; GET
 `/rooms/free?building=&from=&to=[&seats=][&facilities=]` gives `{building, from, to, rooms: [{id, name, type, seats,
-floor, map}]}`. No login of HSE App X: 409; HSE App X failing: 502; no directory: 503. `GET /add` also says
-`directory`.
+floor, map}]}`. No login of HSE App X: 409; HSE App X failing: 502; no directory: 503.
 
 ### 4.4 iCal feeds (`outputs/ical_feed.py`)
 

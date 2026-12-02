@@ -1004,8 +1004,8 @@ feed, the card and «now», a line in the week's grid. A deadline item has `subm
 link's host, a link icon in the feed's row.
 
 **People, groups, rooms and free rooms** (stage 20.1, D93, D94, `web/find.go`, client `find.js`). HSE App X's
-directory, read when a screen asks through `internal/directory` and never stored; «+» has two tiles for it when
-HSE App X runs:
+directory, read when a screen asks through `internal/directory` and never stored. A magnifier in the feed's header
+opens the search, and the search's first screen has a button to the free rooms:
 
 - `GET /web/api/find?q=` (two characters at least): people (30 at most; a person's id is the email), groups and
   rooms (a RUZ id, `ruz…`), asked at once. `#/find` searches as the owner types and keeps the last eight searches on
@@ -1218,7 +1218,7 @@ own; Claude is an optional door, not the brain (D53).
 - Stage 20: HSE App X beyond the deadlines (02.12.2026; 20.1 deployed the same day). What the app's API has was taken from public reverses
   of the app and checked on the owner's account read-only.
     - 20.1 people, groups, rooms and free rooms (done, D93, D94): a search of HSE App X's directory with the
-      timetable of anyone found, and the rooms free for a window, in the web app («+») and the connector
+      timetable of anyone found, and the rooms free for a window, in the web app (the magnifier in the feed's header) and the connector
       (`search_people`, `get_hse_timetable`, `find_free_rooms`).
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
