@@ -725,6 +725,13 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D95. Links that answer slowly, 02.12.2026.** Finding №25 of D79's review: a link's download had 120 s in all,
+  three links of a message were tried one after another and a batch's messages too, so a chat full of links to a
+  server that sends a byte now and then held a run for minutes, and again at the next runs. Now a server must send
+  its answer's head within 20 s and is dropped when nothing comes for 20 s, before the head or in the body (one that
+  keeps sending, however slowly, keeps its 120 s); the links of one message have 150 s together and the links of one
+  batch 5 minutes, past which its other messages go on without the PDFs behind their links. A dropped link counts
+  as one that cannot be read now (tried at the next runs, three times in all).
 - **D94. Free rooms, 02.12.2026.** Finding a room between classes meant HSE App X on the phone. infomaster now asks
   HSE App X for the rooms of a building free for the whole of a window (`POST /rooms/free`: a room busy for part of it
   is left out), with their seats, type, floor and a picture of where they are. The window starts from the owner's

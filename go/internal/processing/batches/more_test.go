@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -331,4 +332,27 @@ func TestOtherChatsAreNotAsked(t *testing.T) {
 	_, newer, _ := strings.Cut(model.prompts[len(model.prompts)-1], "New messages:\n")
 	expect(t, reflect.DeepEqual(model.schemas[len(model.schemas)-1], Schema), "schema")
 	lacks(t, newer, "- 3 ·") // 3, skipped, is an earlier message now
+}
+
+// D95: past LinksPerBatch, the batch's other messages go on without the PDFs behind their links.
+func TestTheLinksOfABatchShareATime(t *testing.T) {
+	f := imagesSetup(t)
+	was := LinksPerBatch
+	LinksPerBatch = time.Nanosecond
+	defer func() { LinksPerBatch = was }()
+	asked := 0
+	f.files.FetchURL = func(ctx context.Context, url, path string, limit int64) (string, error) {
+		asked++
+		time.Sleep(time.Millisecond)
+		return "", nil
+	}
+	var messages []*message
+	for id := int64(1); id <= 3; id++ {
+		f.add(id, fmt.Sprintf("Листок: https://example.org/%d.pdf", id))
+		messages = append(messages, &message{Message: must(f.Inbox.Message(chat, id, "tg"))})
+	}
+	f.fetchPDFs(context.Background(), messages, true)
+	if asked != 1 {
+		t.Fatal(asked)
+	}
 }

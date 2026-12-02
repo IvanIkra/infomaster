@@ -527,6 +527,8 @@ func (f *Files) FetchLink(ctx context.Context, m *inbox.Message) (*Row, error) {
 	defer os.Remove(part)
 	var values stored
 	url, name, failed := found[0], "", false
+	ctx, cancel := context.WithTimeout(ctx, links.MessageTimeout) // the links together (D95)
+	defer cancel()
 	err = func() error {
 		for _, link := range found {
 			got, err := f.FetchURL(ctx, link, part, MaxSize)

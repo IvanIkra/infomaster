@@ -423,3 +423,22 @@ func TestReadings(t *testing.T) {
 		t.Fatal(failed)
 	}
 }
+
+// D95: the links of one message share links.MessageTimeout.
+func TestTheLinksOfAMessageShareATimeout(t *testing.T) {
+	f := setup(t)
+	var left []time.Duration
+	f.files.FetchURL = func(ctx context.Context, url, path string, limit int64) (string, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Fatal("no deadline")
+		}
+		left = append(left, time.Until(deadline))
+		return "", &links.LinkError{Msg: "HTTP 503"}
+	}
+	f.add(1, "https://example.org/a.pdf https://example.org/b.pdf", nil, now.Add(-30*time.Minute))
+	must(f.files.FetchLink(context.Background(), f.message(1)))
+	if len(left) != 2 || left[0] > links.MessageTimeout || left[1] > left[0] {
+		t.Fatal(left)
+	}
+}

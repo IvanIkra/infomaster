@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 )
 
 const dropbox = "https://www.dropbox.com/scl/fi/abc123/Sheet-3.pdf?rlkey=k9&dl=0"
@@ -127,5 +129,50 @@ func TestURLHelpers(t *testing.T) {
 	}
 	if got := URLEncode([]Pair{{"k", "a b/ё&"}}); got != "k=a+b%2F%D1%91%26" {
 		t.Fatal(got)
+	}
+}
+
+// D95: a server that stops sending is dropped after StallTimeout, before its head or in its body; one that keeps
+// sending, however slowly, is read to the end.
+func TestASilentServerIsDropped(t *testing.T) {
+	was := StallTimeout
+	StallTimeout = 150 * time.Millisecond
+	defer func() { StallTimeout = was }()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/silent.pdf": // no head
+			<-r.Context().Done() // until the client gives up
+		case "/stops.pdf": // a head and the first bytes, then nothing
+			w.Write([]byte("%PDF-1.4\n"))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done() // until the client gives up
+		case "/slow.pdf": // a byte at a time, never silent for long
+			for _, c := range sheet3 {
+				w.Write([]byte{c})
+				w.(http.Flusher).Flush()
+				time.Sleep(3 * time.Millisecond)
+			}
+		}
+	}))
+	defer server.Close()
+	ctx, client := context.Background(), server.Client()
+	path := filepath.Join(t.TempDir(), "x.part")
+	for _, url := range []string{"/silent.pdf", "/stops.pdf"} {
+		began := time.Now()
+		var linkErr *LinkError
+		if _, err := save(ctx, client, server.URL+url, path, 1e6); !errors.As(err, &linkErr) ||
+			!strings.Contains(err.Error(), "nothing came") || time.Since(began) > 2*time.Second {
+			t.Fatal(url, err, time.Since(began))
+		}
+	}
+	if name, err := save(ctx, client, server.URL+"/slow.pdf", path, 1e6); err != nil || name != "slow.pdf" {
+		t.Fatal(name, err)
+	}
+}
+
+func TestTheClientWaitsForAHeadNoLongerThanHeaderTimeout(t *testing.T) {
+	transport := NewClient().Transport.(*http.Transport)
+	if transport.ResponseHeaderTimeout != HeaderTimeout || NewClient().Timeout != Timeout {
+		t.Fatal(transport.ResponseHeaderTimeout)
 	}
 }

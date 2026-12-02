@@ -23,6 +23,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	pubnet "github.com/IvanIkra/infomaster/go/internal/net"
@@ -45,10 +46,16 @@ var (
 )
 
 const (
-	Timeout        = 120 * time.Second
-	MaxLinks       = 3 // links of one message tried
+	Timeout        = 120 * time.Second // one link, its whole download
+	HeaderTimeout  = 20 * time.Second  // the answer's head after the request is sent
+	MessageTimeout = 150 * time.Second // all the links of one message
+	MaxLinks       = 3                 // links of one message tried
 	DropboxContent = "dl.dropboxusercontent.com"
 )
+
+// StallTimeout is how long a download may send nothing before it is dropped: a server that sends a byte now and
+// then would hold a link for the whole Timeout (D95). A variable for tests.
+var StallTimeout = 20 * time.Second
 
 // YandexAPI is the public resources API of Yandex Disk; a variable for tests.
 var YandexAPI = "https://cloud-api.yandex.net/v1/disk/public/resources"
@@ -169,6 +176,35 @@ func FileName(disposition, url string) string {
 	return name + ".pdf"
 }
 
+// stalled cuts ctx when nothing has been read for StallTimeout: the request's head and then the body. Read through
+// the reader it gives; dropped reports that it cut. Call stop when done.
+type stall struct {
+	timer   *time.Timer
+	dropped atomic.Bool
+}
+
+func stalled(ctx context.Context) (context.Context, *stall, func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	s := &stall{}
+	s.timer = time.AfterFunc(StallTimeout, func() { s.dropped.Store(true); cancel() })
+	return ctx, s, func() { s.timer.Stop(); cancel() }
+}
+
+func (s *stall) reader(r io.Reader) io.Reader { return stallReader{r, s} }
+
+type stallReader struct {
+	r io.Reader
+	s *stall
+}
+
+func (r stallReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if n > 0 {
+		r.s.timer.Reset(StallTimeout)
+	}
+	return n, err
+}
+
 func get(ctx context.Context, client *http.Client, url string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -179,12 +215,20 @@ func get(ctx context.Context, client *http.Client, url string) (*http.Response, 
 }
 
 // save downloads url into path; its name, or "" when it is no PDF or too big.
-func save(ctx context.Context, client *http.Client, url, path string, limit int64) (string, error) {
+func save(ctx context.Context, client *http.Client, url, path string, limit int64) (name string, err error) {
+	ctx, watch, stop := stalled(ctx)
+	defer stop()
+	defer func() {
+		if err != nil && watch.dropped.Load() {
+			name, err = "", &LinkError{fmt.Sprintf("nothing came for %s", StallTimeout)}
+		}
+	}()
 	resp, err := get(ctx, client, url)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
+	body := watch.reader(resp.Body)
 	switch {
 	case resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 404 || resp.StatusCode == 410:
 		return "", nil
@@ -200,7 +244,7 @@ func save(ctx context.Context, client *http.Client, url, path string, limit int6
 	}
 	defer out.Close()
 	head := make([]byte, 5)
-	n, err := io.ReadFull(resp.Body, head)
+	n, err := io.ReadFull(body, head)
 	if n == 0 && (err == io.EOF || err == nil) {
 		return "", nil
 	}
@@ -213,7 +257,7 @@ func save(ctx context.Context, client *http.Client, url, path string, limit int6
 	if _, err := out.Write(head); err != nil {
 		return "", err
 	}
-	copied, err := io.Copy(out, io.LimitReader(resp.Body, limit-int64(n)+1))
+	copied, err := io.Copy(out, io.LimitReader(body, limit-int64(n)+1))
 	if err != nil {
 		return "", err
 	}
@@ -226,6 +270,13 @@ func save(ctx context.Context, client *http.Client, url, path string, limit int6
 // yandex is the download address and the name of a public Yandex Disk file; ok false for a folder or a file that
 // is no PDF.
 func yandex(ctx context.Context, client *http.Client, url string) (address, name string, ok bool, err error) {
+	ctx, watch, stop := stalled(ctx)
+	defer stop()
+	defer func() {
+		if err != nil && watch.dropped.Load() {
+			err = &LinkError{fmt.Sprintf("Yandex Disk: nothing came for %s", StallTimeout)}
+		}
+	}()
 	query := URLEncode([]Pair{{"public_key", url}, {"fields", "type,name,mime_type,file"}})
 	resp, err := get(ctx, client, YandexAPI+"?"+query)
 	if err != nil {
@@ -244,7 +295,7 @@ func yandex(ctx context.Context, client *http.Client, url string) (address, name
 		MimeType string `json:"mime_type"`
 		File     string `json:"file"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&about); err != nil {
+	if err := json.NewDecoder(io.LimitReader(watch.reader(resp.Body), 1<<20)).Decode(&about); err != nil {
 		return "", "", false, &LinkError{"Yandex Disk: " + err.Error()}
 	}
 	if about.Type != "file" || about.File == "" {
@@ -261,7 +312,11 @@ func yandex(ctx context.Context, client *http.Client, url string) (address, name
 }
 
 // NewClient makes the client Fetch uses: public addresses only (D79). A variable for tests.
-var NewClient = func() *http.Client { return pubnet.Client(Timeout) }
+var NewClient = func() *http.Client {
+	client := pubnet.Client(Timeout)
+	client.Transport.(*http.Transport).ResponseHeaderTimeout = HeaderTimeout
+	return client
+}
 
 // Fetch is Files.fetch_url: the PDF behind a link into path; its name, or "" when there is none (a folder, a page,
 // a file that is no PDF, a link that needs a login, a link into the service's own network). *LinkError when the

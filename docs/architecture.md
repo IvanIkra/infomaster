@@ -245,7 +245,8 @@ first page goes to the model like a sent PDF's, with the link it came from. Foll
 `dl.dropboxusercontent.com`: some resolvers block `www.dropbox.com`), Google Drive files, Google documents and
 presentations (their PDF export), public Yandex Disk files (by the public API; a folder is skipped), plain URLs of a
 PDF. Not tried: pages behind a login (Google Classroom, Smart LMS). What comes must start as a PDF does. A link that
-cannot be read now is tried at the next runs, three times in all. A letter's first PDF attachment is kept when the
+cannot be read now is tried at the next runs, three times in all. A link has 20 s for its answer's head and is
+dropped after 20 s with nothing coming; a message's links have 150 s together, a batch's 5 minutes (D95). A letter's first PDF attachment is kept when the
 letter arrives (`files` row of source `mail`), so its batch finds it; a sheet of a letter belongs to the mailbox
 (`chat_id` 0) and names the letter as its source. A message the model cannot answer for is tried at the next two runs
 of its chat before it is skipped, and the pushed line about it names its PDF, so the owner can add the sheet

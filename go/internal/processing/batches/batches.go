@@ -755,12 +755,24 @@ func (b *Batches) repliesToImportant(chatID int64, m *inbox.Message, byID map[in
 	return HasDate(text(m.ReplyQuote)), nil
 }
 
+// LinksPerBatch is how long the links of one batch may take together (D95): past it, the batch's other messages go
+// on without the PDFs behind their links, so a chat full of links that answer slowly cannot hold the runs. A variable
+// for tests.
+var LinksPerBatch = 5 * time.Minute
+
 func sha(row *files.Row) bool { return row != nil && row.Sha256 != nil && *row.Sha256 != "" }
 
 // fetchPDFs gets the PDF of each message, downloaded now if need be. `later`: the twin cannot download it now, the
 // message waits for the next run. In a study chat and in the mailbox, a message without a PDF of its own gets the one
 // its link leads to (D59).
 func (b *Batches) fetchPDFs(ctx context.Context, messages []*message, study bool) {
+	var linkTime time.Duration // spent on the links of this batch
+	skipped := 0
+	defer func() {
+		if skipped > 0 {
+			slog.Warn("the links of a batch took too long, the rest are not followed", "messages", skipped)
+		}
+	}()
 	for _, m := range messages {
 		m.pdf, m.later = nil, false
 		if b.Files == nil {
@@ -776,7 +788,13 @@ func (b *Batches) fetchPDFs(ctx context.Context, messages []*message, study bool
 			m.pdf = row
 		}
 		if study && !m.later && !sha(m.pdf) && files.PDFFile(m.Files) == nil {
+			if linkTime >= LinksPerBatch {
+				skipped++
+				continue
+			}
+			began := time.Now()
 			row, err := b.Files.FetchLink(ctx, m.Message)
+			linkTime += time.Since(began)
 			if err != nil {
 				slog.Error("fetching the linked PDF of a message failed", "msg", m.MsgID, "err", err)
 			} else if row != nil {
