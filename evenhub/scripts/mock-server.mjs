@@ -5,10 +5,10 @@ import { createServer } from 'node:http'
 
 const PORT = Number(process.env.PORT ?? 8787)
 const items = [
-  { id: 'mock-1', course: 'Линал', title: 'ДЗ 2', due: '2026-12-05', due_text: 'сб 05.12', overdue: true, source: 'hseapp', link: '' },
-  { id: 'mock-2', course: 'Линал', title: 'ДЗ 3', due: '2026-12-07', due_text: 'сегодня', overdue: false, source: 'hseapp', link: '' },
-  { id: 'mock-3', course: 'Алгоритмы', title: 'Контрольная', due: '2026-12-08', due_text: 'завтра', overdue: false, source: 'tg', link: '' },
-  { id: 'mock-4', course: 'Теорвер', title: 'Эссе по теории вероятностей, первая редакция', due: '2026-12-11', due_text: 'пт 11.12', overdue: false, source: 'mail', link: '' },
+  { id: 'mock-1', course: 'LinAlg', title: 'HW 2', due: '2026-12-05', due_text: 'Sat 05.12', overdue: true, source: 'hseapp', link: '' },
+  { id: 'mock-2', course: 'LinAlg', title: 'HW 3', due: '2026-12-07', due_text: 'today', overdue: false, source: 'hseapp', link: '' },
+  { id: 'mock-3', course: 'Algorithms', title: 'Midterm', due: '2026-12-08', due_text: 'tomorrow', overdue: false, source: 'tg', link: '' },
+  { id: 'mock-4', course: 'Probability', title: 'Essay on probability theory, first draft', due: '2026-12-11', due_text: 'Fri 11.12', overdue: false, source: 'mail', link: '' },
 ]
 
 createServer((req, res) => {

@@ -30,10 +30,10 @@
   "defaultData": {
     "config": { "key": "demo" },
     "response": {
-      "card_head": "Сроки",
-      "card_body": "Откройте плагин infomaster на телефоне и введите ключ.",
-      "exp_head": "Сроки",
-      "exp_body": "Откройте плагин infomaster на телефоне и введите ключ."
+      "card_head": "Deadlines",
+      "card_body": "Open the infomaster plugin on your phone and enter the key.",
+      "exp_head": "Deadlines",
+      "exp_body": "Open the infomaster plugin on your phone and enter the key."
     }
   },
   "bindings": {

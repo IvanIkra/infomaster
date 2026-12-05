@@ -7,6 +7,7 @@ import { loadKey, saveKey } from './store'
 const origin = __ORIGIN__
 const t = strings(pickLang(navigator.languages))
 const root = document.getElementById('app') as HTMLElement
+document.documentElement.lang = pickLang(navigator.languages)
 
 /** Outside the Even app (an ordinary browser) the bridge never comes: the page still shows, and says so. */
 async function connect(): Promise<EvenAppBridge | null> {

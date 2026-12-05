@@ -2,7 +2,7 @@
   "card": {
     "containerTotalNum": 2,
     "textObject": [
-      { "containerID": 1, "containerName": "card_head", "xPosition": 16, "yPosition": 16, "width": 320, "height": 28, "content": "Сроки" },
+      { "containerID": 1, "containerName": "card_head", "xPosition": 16, "yPosition": 16, "width": 320, "height": 28, "content": "Deadlines" },
       { "containerID": 2, "containerName": "card_body", "xPosition": 16, "yPosition": 44, "width": 320, "height": 224, "content": "…" }
     ],
     "imageObject": []
@@ -10,7 +10,7 @@
   "expanded": {
     "containerTotalNum": 2,
     "textObject": [
-      { "containerID": 1, "containerName": "exp_head", "xPosition": 24, "yPosition": 16, "width": 528, "height": 28, "content": "Сроки" },
+      { "containerID": 1, "containerName": "exp_head", "xPosition": 24, "yPosition": 16, "width": 528, "height": 28, "content": "Deadlines" },
       { "containerID": 2, "containerName": "exp_body", "xPosition": 24, "yPosition": 44, "width": 528, "height": 224, "content": "…" }
     ],
     "imageObject": []

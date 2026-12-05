@@ -94,7 +94,15 @@ describe('layout', () => {
       expect(typeof fixture.response[n]).toBe('string')
       expect(utf8Bytes(fixture.response[n])).toBeLessThanOrEqual(512)
     }
-    expect(JSON.stringify(templates.widget.defaultData)).toBeTruthy()
+  })
+
+  it('is English by default: the placeholder texts are plain ASCII, within the initial limits', () => {
+    const initial = [...layout.card.textObject, ...layout.expanded.textObject].map((o: any) => o.content)
+    for (const text of [...initial, ...Object.values(templates.widget.defaultData.response), ...Object.values(fixture.response)] as string[]) {
+      expect(text.replace(/[·—…]/g, '-')).toMatch(/^[\x20-\x7e\n]*$/)
+    }
+    for (const text of initial) expect(utf8Bytes(text)).toBeLessThanOrEqual(32)
+    for (const text of Object.values(templates.widget.defaultData.response) as string[]) expect(utf8Bytes(text)).toBeLessThanOrEqual(512)
   })
 })
 
