@@ -725,6 +725,50 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D97. The Even Hub plugin's server side, 05.12.2026.** The glasses (Even Realities G2) got the official Even app
+  2.5.0 with dashboard widgets and notifications from Even Hub plugins, so what the glasses should show of infomaster
+  is a plugin (stage 21: 21.1 the server, 21.2 the plugin's package, 21.3 installing it). The classes are not in it:
+  they reach the stock calendar through the iCal feed. Three routes on the public port, in `internal/outputs/evenhub`:
+  - `GET /evenhub/widget?key=` is what the widget binds: `{"card_head", "card_body", "exp_head", "exp_body"}`, the
+    very lines (the app only GETs a URL on a timer; no calculating there). The overdue deadlines first, the oldest
+    first, then the others by date; a line is `[! ]Course · Title — Wed 09.12` (or `today`, `tomorrow`: a deadline has
+    a date, no time), Russian or English as the app's language, the title cut with an ellipsis and never the date. The
+    head is `Deadlines · 4 · ! 1` (the expanded one adds the Moscow time of the update). No deadlines: `No deadlines`.
+  - `GET /evenhub/deadlines?key=` is the plugin's own screen: `{"items": [{"id", "course", "title", "due",
+    "due_text", "overdue", "source", "link"}]}`, 50 at most, the same order; `link` is where the work is handed in
+    (D88), "" for none. Any origin may read it (`Access-Control-Allow-Origin: *`, an `OPTIONS` answer): the plugin's
+    page is a web page in the Even app, and the key is in the URL, there are no cookies. An archived course's
+    deadlines (D91) are in neither.
+  - `POST /evenhub/<EVENHUB_NOTIFY_SECRET>/notify` is the app's notification poll, by the protocol of Even Hub:
+    `{"receivedIds": [...]}` in, `{"notification": {"available": true, "id", "title", "description"}}` or
+    `{"available": false}` out. The queue keeps an event until its id comes back; unknown and repeated ids change
+    nothing; the head is given again until acknowledged.
+  Who may ask. `EVENHUB_KEY` and `EVENHUB_NOTIFY_SECRET` (both in `.env`, at least 16 of A-Z a-z 0-9 _ -, different
+  from each other and from the calendars' secrets; without one the routes it guards are off). The key is typed once
+  into the plugin's page and goes in the widget's request. The app sends the glasses' serial number in
+  `X-EvenHub-Device-SN` with the widget's request (the poll sends no parameter of ours), and a request with the right
+  key and a serial number teaches it to the service (kv `evenhub.device`; a new one replaces the old: whoever has the
+  key is the owner, and the owner may have new glasses). A poll is let in only when its path has the secret (else
+  404) and its serial number is the remembered one (else 403, also while none is: the first widget request binds).
+  The app backs off up to 30 minutes after a refusal, so notifications begin a little after the widget's first
+  request. Keys are compared in constant time; bodies are read to 16 KB.
+  What is cut, and how. The widget's text takes 512 bytes a container, and in Cyrillic (two bytes a letter) that runs
+  out before the lines or the width do, so a body is built by fitting: each line is cut to the pixel, whole lines go
+  from the end to the bytes and the line number, and the last line then says `… more N`. The widths are those of
+  `@evenrealities/pretext` 0.1.4 (MIT; `genfont.go` makes `font_data.go` from it, reading its table as data): every
+  glyph's advance in 1/16 px rounded one by one with its kerning, from the Latin and the Cyrillic fonts; what neither
+  has (CJK, emoji) counts as 20 px. A line stops 6 px short of its container. The containers' geometry is fixed in the
+  package (`Card` 320 × 28 head and 320 × 224 body, `Expanded` 528 wide, 8 body lines of 28 px; x 16 and 24, y 16 and
+  44), and the plugin's `layout.json` must be the same.
+  Notifications are the pushes' ones (D69, D65), not a second engine: the notifier hands each message that passed the
+  owner's kinds to the queue (`Notifier.Glasses`), and the queue keeps the new and moved deadlines and the
+  reminders (`deadlines`, `reminders`); a source's failure or the LLM limit is for the phone. A deadline's later news
+  replaces its earlier, if that has not been taken (the same tag as the push). The quiet hours (`push_quiet`) have no
+  silent mode on the glasses: while they last a poll gets nothing and the events wait, up to 48 hours; 30 events at
+  most, the oldest go. An id is the row's number, new for every event: the app drops an id it has shown, so an id of
+  the deadline and its date would swallow a deadline moved back to a date it had.
+  Left as they are: a wrong key is not rate-limited (the key is 16 characters at least and random; a limit would let
+  anyone lock the owner out); the widget is not cached, the app asks every five minutes.
 - **D96. The week's overlapping classes, and Moscow's today in the client, 02.12.2026.** Amends D78, which left
   both as they were. Classes of a day that overlap (a midterm over a seminar, a moved class over the old one) lay on
   top of each other in the week's grid and only the last could be tapped; now a group of overlapping classes shares

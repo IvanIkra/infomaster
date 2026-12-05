@@ -46,6 +46,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/outputs/api"
 	"github.com/IvanIkra/infomaster/go/internal/outputs/bot"
 	dlwatch "github.com/IvanIkra/infomaster/go/internal/outputs/deadlines"
+	"github.com/IvanIkra/infomaster/go/internal/outputs/evenhub"
 	"github.com/IvanIkra/infomaster/go/internal/outputs/icalfeed"
 	"github.com/IvanIkra/infomaster/go/internal/outputs/reminders"
 	outsheets "github.com/IvanIkra/infomaster/go/internal/outputs/sheets"
@@ -139,6 +140,7 @@ type Service struct {
 	Connector       *connector.Connector
 	Web             *web.WebApp
 	Actions         *actions.Actions
+	EvenHub         *evenhub.Hub
 	API             *api.API
 
 	// Sources are the sources' statuses by name: GET /api/status and «Machine» read them.
@@ -305,6 +307,15 @@ func (s *Service) build(options Options) error {
 		s.Notifier.Reminder(name, kept)
 	}
 	s.Budget.Notify = func(notice llm.Notice) { s.Notifier.Budget(notice) }
+	// The Even Hub plugin (stage 21, D97): its widget and list read the merged list, its notifications are the pushes'
+	// deadlines and reminders, the same ones with the same kinds, and wait out the quiet hours.
+	if s.EvenHub, err = evenhub.New(st, env.EvenHubKey, env.EvenHubNotifySecret, s.Merged); err != nil {
+		return err
+	}
+	s.EvenHub.Lang = s.language
+	s.EvenHub.Skip = func(d todo.Deadline) bool { archived, err := data.ArchivedDeadline(d); return err == nil && archived }
+	s.EvenHub.Quiet = s.Web.Notifier.QuietNow
+	s.Web.Notifier.Glasses = s.EvenHub.Notify
 	s.Inbox.Wake = s.Batches.Wake
 	s.Batches.Publish = s.publish
 	s.Batches.Notify = s.toSystem
@@ -352,6 +363,7 @@ func (s *Service) ports() {
 		Actions: s.Actions, Directory: s.Directory,
 	}
 	s.Web.Attach(mux) // so does the web app (§8.6)
+	s.EvenHub.Routes(mux)
 	s.public = s.Web.Wrap(httpx.Router(mux))
 
 	s.API = api.New(s.Env, s.Budget, s.Sources, s.Calendar, s.Merged)

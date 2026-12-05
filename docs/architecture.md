@@ -1027,6 +1027,16 @@ opens the search, and the search's first screen has a button to the free rooms:
 
 Without a login of HSE App X these answer 409 with a way to «Machine → HSE App X»; an error of HSE App X is a 502.
 
+**The Even Hub plugin's routes** (stage 21.1, D97, `internal/outputs/evenhub`). Not the web app's: they have no
+session, since the Even app has no way to log in. `GET /evenhub/widget?key=` (the dashboard widget's four strings,
+`card_head`, `card_body`, `exp_head`, `exp_body`, cut to the pixel by the glasses' font and to 512 bytes a container),
+`GET /evenhub/deadlines?key=` (`{"items": [{"id", "course", "title", "due", "due_text", "overdue", "source", "link"}]}`
+for the plugin's screen, readable from any origin) and `POST /evenhub/<EVENHUB_NOTIFY_SECRET>/notify` (the poll of
+Even Hub's notifications: `receivedIds` in, the head of the queue out). `EVENHUB_KEY` guards the first two and teaches
+the service the glasses' serial number (`X-EvenHub-Device-SN`); the poll is let in by the secret in its path and that
+serial number. The queue is the table `evenhub_queue`, fed by the notifier with the pushes' new and moved deadlines and
+reminders, waiting out the quiet hours.
+
 ## 9. Storage (SQLite)
 
 Times are local Moscow time without a zone, except `llm_runs.at` (UTC), as in Tablo (§9).
@@ -1223,6 +1233,14 @@ own; Claude is an optional door, not the brain (D53).
       (`search_people`, `get_hse_timetable`, `find_free_rooms`).
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
+- Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and
+  notifications of plugins, so infomaster's own part for the glasses is one plugin (the classes are in the stock
+  calendar through the iCal feed). The plugin's package lives in `evenhub/` of this repository.
+    - 21.1 the server (done, D97): `/evenhub/widget`, `/evenhub/deadlines` and the notification poll
+      `/evenhub/<secret>/notify` on the public port, the notifications' queue fed by the notifier.
+    - 21.2 the plugin's package (not started): the phone page for the key, the list of deadlines on the glasses,
+      the widget's manifest and layout built from `.env`, CI.
+    - 21.3 installing it and trying it on the glasses (not started).
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

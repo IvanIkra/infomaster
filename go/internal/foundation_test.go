@@ -108,6 +108,27 @@ func TestConfig(t *testing.T) {
 		t.Error("short secret accepted")
 	}
 	delete(vars, "CALENDAR_SECRET")
+	vars["EVENHUB_KEY"], vars["EVENHUB_NOTIFY_SECRET"] = "hub-key-0123456789ab", "hub-secret-0123456789"
+	if env, err := config.FromEnviron(func(k string) string { return vars[k] }); err != nil ||
+		env.EvenHubKey != "hub-key-0123456789ab" || env.EvenHubNotifySecret != "hub-secret-0123456789" {
+		t.Errorf("%+v %v", env, err)
+	}
+	vars["EVENHUB_NOTIFY_SECRET"] = "short"
+	if _, err := config.FromEnviron(func(k string) string { return vars[k] }); err == nil {
+		t.Error("a short Even Hub secret accepted")
+	}
+	vars["EVENHUB_NOTIFY_SECRET"] = vars["EVENHUB_KEY"]
+	if _, err := config.FromEnviron(func(k string) string { return vars[k] }); err == nil {
+		t.Error("the key and the secret may be the same")
+	}
+	vars["EVENHUB_NOTIFY_SECRET"] = "hub-secret-0123456789"
+	vars["CALENDAR_PUBLIC_SECRET"] = vars["EVENHUB_KEY"]
+	if _, err := config.FromEnviron(func(k string) string { return vars[k] }); err == nil {
+		t.Error("a calendar's secret may be the Even Hub's")
+	}
+	delete(vars, "CALENDAR_PUBLIC_SECRET")
+	delete(vars, "EVENHUB_KEY")
+	delete(vars, "EVENHUB_NOTIFY_SECRET")
 	vars["TG_API_ID"] = "x"
 	if _, err := config.FromEnviron(func(k string) string { return vars[k] }); err == nil {
 		t.Error("bad integer accepted")

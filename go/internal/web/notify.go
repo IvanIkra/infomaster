@@ -73,6 +73,9 @@ type Notifier struct {
 	Now  func() time.Time
 	// Settings is the service's settings: push_kinds and push_quiet; all kinds, no quiet hours without.
 	Settings *settings.Settings
+	// Glasses takes every message that passes the kinds too (title, body, tag, kind): the queue of the Even Hub
+	// plugin's notifications (D97); nil for none. It does not wait either.
+	Glasses func(kind, tag, title, body string)
 
 	tasks sync.WaitGroup
 }
@@ -83,6 +86,15 @@ func NewNotifier(push *Push, lang func() string) *Notifier {
 		lang = func() string { return "en" }
 	}
 	return &Notifier{Push: push, Lang: lang, Now: clock.NowUTC}
+}
+
+// QuietNow reports whether it is the quiet hours now.
+func (n *Notifier) QuietNow() bool {
+	if n.Settings == nil {
+		return false
+	}
+	hours, err := n.Settings.String("push_quiet")
+	return err == nil && Quiet(hours, n.Now())
 }
 
 // Wait waits for the messages on their way (tests, a stop).
@@ -100,11 +112,12 @@ func (n *Notifier) Send(title, body, screen, tag string, urgent bool, kind strin
 	if pytext.Len(body) > BodyChars {
 		body = strings.TrimRightFunc(pytext.Cut(body, BodyChars), pytext.IsSpace) + "…"
 	}
+	if n.Glasses != nil {
+		n.Glasses(kind, tag, title, body)
+	}
 	message := Message{Title: title, Body: body, URL: "/web/#/" + screen, Tag: tag}
-	if n.Settings != nil {
-		if hours, err := n.Settings.String("push_quiet"); err == nil && Quiet(hours, n.Now()) {
-			message.Silent = true
-		}
+	if n.QuietNow() {
+		message.Silent = true
 	}
 	urgency := "normal"
 	if urgent {

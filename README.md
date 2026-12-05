@@ -112,6 +112,7 @@ Secrets live in `.env`; everything else is set in the web app's **Machine**.
 | `CONTAINER_DNS_1`, `CONTAINER_DNS_2` | yes | DNS servers of the containers |
 | `RUZ_ICAL_URL` | no | personal RUZ feed |
 | `CALENDAR_SECRET`, `CALENDAR_PUBLIC_SECRET` | no | secret path segments of the internal and public iCal feeds |
+| `EVENHUB_KEY`, `EVENHUB_NOTIFY_SECRET` | no | the key of the Even Hub plugin's widget and list, and the secret path segment of its notification poll (D97); without them the routes are off |
 | `MAIL_USER`, `MAIL_PASSWORD` | no | university mailbox with an app password |
 
 ## Development

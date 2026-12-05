@@ -617,6 +617,8 @@ scheme `Bearer` (case-sensitive) and a token equal to `API_TOKEN` (constant-time
 |---|---|---|
 | GET `/hseapp/callback` | `actions.py:577-591` | the PKCE `state` in the query |
 | GET `/calendar/{secret}/{feed}.ics` | `ical_feed.py` | `CALENDAR_PUBLIC_SECRET`; feeds `main`, `optional` only |
+| GET `/evenhub/widget`, GET and OPTIONS `/evenhub/deadlines` | `go/internal/outputs/evenhub` (D97; new in the Go service) | `?key=` is `EVENHUB_KEY`; only when it is set |
+| POST `/evenhub/{secret}/notify` | the same | `{secret}` is `EVENHUB_NOTIFY_SECRET` and the glasses' serial number is the remembered one; only when it is set |
 | GET `/library/{token}/{name}`, GET `/library/{token}`, PUT and POST `/library/{token}` | `library/links.py:126-181` | signed token (§6) |
 | `*` `/mcp` | `connector/__init__.py:56-67`, `connector/mcp.py` | OAuth bearer |
 | `/.well-known/oauth-*`, `/oauth/*` | `connector/oauth.py:602-611` | public |
@@ -1230,6 +1232,7 @@ first `=`, strips the key and the value, strips the characters `'` and `"` from 
 | `RUZ_ICAL_URL` | no | "" | `http(s)://` link; without it there are no RUZ classes |
 | `CALENDAR_SECRET` | no | "" | `[A-Za-z0-9_-]{16,}`; the internal feeds are off without it |
 | `CALENDAR_PUBLIC_SECRET` | no | "" | same rule, and it must differ from `CALENDAR_SECRET`; the public feeds are off without it |
+| `EVENHUB_KEY`, `EVENHUB_NOTIFY_SECRET` | no | "" | same rule, and the two and the calendars' secrets must all differ (D97); the plugin's widget and list (key) and notification poll (secret) are off without them |
 | `MAIL_USER`, `MAIL_PASSWORD` | no | "" | the mail source is off unless both are set |
 | `MAIL_HOST` | no | `imap.yandex.ru` | |
 | `MAIL_PORT` | no | 993 | int |

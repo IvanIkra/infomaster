@@ -53,6 +53,8 @@ type Env struct {
 	RuzICalURL           string // optional: without it the timetable has no RUZ classes
 	CalendarSecret       string // optional: without it the iCal feeds of the internal port are off
 	CalendarPublicSecret string // optional: without it no feeds behind Funnel
+	EvenHubKey           string // optional: the key of the Even Hub plugin's widget and list (D97); without it they are off
+	EvenHubNotifySecret  string // optional: the path segment of the plugin's notification poll; without it it is off
 	MailUser             string // optional, with the password: without both the mail source is off
 	MailPassword         string
 	MailHost             string
@@ -143,6 +145,26 @@ func FromEnviron(get func(string) string) (Env, error) {
 	}
 	if env.CalendarPublicSecret != "" && env.CalendarPublicSecret == env.CalendarSecret {
 		return env, &Error{"CALENDAR_PUBLIC_SECRET must differ from CALENDAR_SECRET"}
+	}
+	for _, s := range []struct {
+		name string
+		out  *string
+	}{{"EVENHUB_KEY", &env.EvenHubKey}, {"EVENHUB_NOTIFY_SECRET", &env.EvenHubNotifySecret}} {
+		if secret := val(s.name); secret != "" {
+			if !secretRe.MatchString(secret) {
+				return env, &Error{s.name + " must be at least 16 characters of A-Z, a-z, 0-9, _ and -"}
+			}
+			*s.out = secret
+		}
+	}
+	// Each is a secret of its own: one that leaked (a path in a log, a URL in a screenshot) opens nothing else.
+	secrets := []string{env.CalendarSecret, env.CalendarPublicSecret, env.EvenHubKey, env.EvenHubNotifySecret}
+	for i, a := range secrets {
+		for _, b := range secrets[i+1:] {
+			if a != "" && a == b {
+				return env, &Error{"CALENDAR_SECRET, CALENDAR_PUBLIC_SECRET, EVENHUB_KEY and EVENHUB_NOTIFY_SECRET must differ"}
+			}
+		}
 	}
 	return env, nil
 }
