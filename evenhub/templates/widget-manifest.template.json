@@ -1,0 +1,45 @@
+{
+  "layout": "layout.json",
+  "config": {
+    "key": {
+      "type": "string",
+      "source": { "localStorage": "{{STORAGE_KEY}}" },
+      "required": true
+    }
+  },
+  "interval": { "seconds": 300 },
+  "data": {
+    "interval": 300,
+    "endpoint": "{{ORIGIN}}/evenhub/widget",
+    "request": {
+      "method": "GET",
+      "url": "{{ORIGIN}}/evenhub/widget",
+      "query": { "key": { "from": "config.key" } }
+    },
+    "responseMap": {
+      "card_head": "$.card_head",
+      "card_body": "$.card_body",
+      "exp_head": "$.exp_head",
+      "exp_body": "$.exp_body"
+    }
+  },
+  "notify": {
+    "interval": 60,
+    "endpoint": "{{ORIGIN}}/evenhub/{{NOTIFY_SECRET}}/notify"
+  },
+  "defaultData": {
+    "config": { "key": "demo" },
+    "response": {
+      "card_head": "Сроки",
+      "card_body": "Откройте плагин infomaster на телефоне и введите ключ.",
+      "exp_head": "Сроки",
+      "exp_body": "Откройте плагин infomaster на телефоне и введите ключ."
+    }
+  },
+  "bindings": {
+    "card_head": { "from": "data.card_head" },
+    "card_body": { "from": "data.card_body" },
+    "exp_head": { "from": "data.exp_head" },
+    "exp_body": { "from": "data.exp_body" }
+  }
+}

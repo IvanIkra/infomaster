@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.ehpk
+# built from .env by scripts/gen.mjs (they carry the server's address and the notification path's secret)
+app.json
+public/widget/manifest.json

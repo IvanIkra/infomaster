@@ -1,0 +1,4 @@
+{
+  "storageKey": "infomaster_key",
+  "storageKeyNote": "The name the plugin page saves the access key under with the SDK's setLocalStorage; the widget's config.key reads the same one."
+}

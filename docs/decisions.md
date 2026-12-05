@@ -725,6 +725,37 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D98. The Even Hub plugin's package, 05.12.2026.** The other half of D97: `evenhub/`, a Vite and TypeScript page
+  with the SDK 0.0.16 packed by the CLI into one `.ehpk` (Even app 2.5.0 or later; `min_app_version` says so, since
+  the CLI would stamp only the SDK's own floor, 2.2.10). Three parts, one package:
+  - The widget is declarative: `widget/manifest.json` (GET `/evenhub/widget` every 300 s with `config.key` as the
+    query, the four strings of D97 mapped to the four containers, `notify` on `/evenhub/<secret>/notify` every 60 s)
+    and `layout.json` (the geometry of D97, two text containers a view, an initial text under 32 bytes). The legacy
+    fields (`interval.seconds`, `data.request.url`) equal the new ones, as the upload check wants. A test reads
+    `widget.go` and a Go test reads `layout.json`, so the geometry the server cuts its lines for and the one the
+    glasses draw cannot drift apart.
+  - The screen on the glasses is the plugin page itself: a list of the deadlines (a press opens one, a double press
+    goes back, from the list it asks for the system's exit dialog), the details as a text, a message for no key,
+    a refused key, no server and no deadlines, and «Refresh» in the context menu (every rebuild carries the menu: a
+    rebuild replaces it). Bridge calls go one at a time, each with a timeout; the page is created once and rebuilt
+    after. A list item's name is cut to **63 bytes**, not the 64 characters of the SDK's documentation: the
+    simulator's validation refused a Cyrillic line of 42 letters (73 bytes), so the label keeps the date whole and
+    cuts the middle.
+  - The phone's page takes the key once, saves it through the SDK's `setLocalStorage` (the widget reads the app's own
+    store, not the page's), checks the result and reads it back, can check the connection, and tells the order of
+    setting up: the widget on the dashboard first (its first request teaches the server the glasses' serial number),
+    notifications after.
+  Nothing of the server's address or secret is in git. `app.json` (the network whitelist) and the widget's manifest
+  are made by `scripts/gen.mjs` from `templates/` and the repository's `.env` (`EVENHUB_ORIGIN`, else `PUBLIC_URL`,
+  and `EVENHUB_NOTIFY_SECRET`; `EVENHUB_PACKAGE_ID` optional, `com.infomaster.deadlines` by default, which cannot
+  change once the app is created); without a `.env` placeholders stand in, so CI builds and packs too. Only the
+  address reaches the page's code; a check after the build looks for the secret in everything but the widget's
+  manifest. `EVENHUB_KEY` is never read by the build, it is typed on the phone. `supported_languages` is `["en"]`
+  because the CLI takes no `ru`; the page speaks Russian or English by the phone's language. The widget and the
+  notifications cannot be tried in the simulator (only the screen on the glasses can): they are tried in the Even
+  app's Widget preview and an installed build, which is 21.3. The font data of D97 was copied from
+  `@evenrealities/pretext`, which declares MIT in its `package.json` and ships no license text: the MIT text of Even
+  Realities' repository is beside the data as `pretext.LICENSE`, and the generated file's header points to it.
 - **D97. The Even Hub plugin's server side, 05.12.2026.** The glasses (Even Realities G2) got the official Even app
   2.5.0 with dashboard widgets and notifications from Even Hub plugins, so what the glasses should show of infomaster
   is a plugin (stage 21: 21.1 the server, 21.2 the plugin's package, 21.3 installing it). The classes are not in it:

@@ -1035,7 +1035,9 @@ for the plugin's screen, readable from any origin) and `POST /evenhub/<EVENHUB_N
 Even Hub's notifications: `receivedIds` in, the head of the queue out). `EVENHUB_KEY` guards the first two and teaches
 the service the glasses' serial number (`X-EvenHub-Device-SN`); the poll is let in by the secret in its path and that
 serial number. The queue is the table `evenhub_queue`, fed by the notifier with the pushes' new and moved deadlines and
-reminders, waiting out the quiet hours.
+reminders, waiting out the quiet hours. The plugin that uses them is the package in `evenhub/` (stage 21.2, D98): a
+page in the Even app (the key is typed on the phone, the list of deadlines is on the glasses) and a widget and
+notification declaration that the Even app itself polls.
 
 ## 9. Storage (SQLite)
 
@@ -1238,8 +1240,10 @@ own; Claude is an optional door, not the brain (D53).
   calendar through the iCal feed). The plugin's package lives in `evenhub/` of this repository.
     - 21.1 the server (done, D97): `/evenhub/widget`, `/evenhub/deadlines` and the notification poll
       `/evenhub/<secret>/notify` on the public port, the notifications' queue fed by the notifier.
-    - 21.2 the plugin's package (not started): the phone page for the key, the list of deadlines on the glasses,
-      the widget's manifest and layout built from `.env`, CI.
+    - 21.2 the plugin's package (done, D98, not tried on the glasses): `evenhub/`, a Vite and TypeScript page with the
+      SDK 0.0.16 — the phone page for the key, the list of deadlines and one deadline's details on the glasses, the
+      widget's manifest and layout (the manifest and `app.json` built from `.env`), a CI job that tests, builds and
+      packs it (`evenhub pack`, nothing uploaded).
     - 21.3 installing it and trying it on the glasses (not started).
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
