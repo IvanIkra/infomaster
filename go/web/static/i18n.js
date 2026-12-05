@@ -317,7 +317,6 @@ const TEXTS = {
   hasScreen: ["Screen", "Есть экран"],
   hasSound: ["Sound", "Есть звук"],
   allEquipment: ["All equipment", "Всё оборудование"],
-  floorMap: ["Floor map", "Схема этажа"],
   weekWord: ["Week", "Неделя"],
   noClassesThatDay: ["No classes that day", "В этот день занятий нет"],
   timetableWord: ["Timetable", "Расписание"],
@@ -341,7 +340,12 @@ const TEXTS = {
   seatsAtLeast: ["{n}+ seats", "от {n} мест"],
   nowWord: ["now", "сейчас"],
   yourPair: ["Your class", "Твоя пара"],
-  pairsHint: ["Tap another pair to take a range", "Нажмите другую пару — выберутся все между ними"],
+  pairsRange: ["Pairs", "Интервал пар"],
+  pairFrom: ["From the pair", "С пары"],
+  pairTo: ["To the pair", "По пару"],
+  filterWord: ["Filter", "Фильтр"],
+  hasWord: ["Has", "Есть"],
+  buildingN: ["Building {n}", "Корпус {n}"],
   freeTill: ["free until {at}", "свободна до {at}"],
   tillDayEnd: ["free to the end of the day", "свободна до конца дня"],
   ownTime: ["Own time", "Своё время"],
@@ -355,7 +359,7 @@ const TEXTS = {
   noFreeRooms: ["No room is free for all of this time", "На всё это время свободных аудиторий нет"],
   seatsN: ["{n} seats", "мест: {n}"],
   floorN: ["floor {n}", "{n} этаж"],
-  onMap: ["Map", "Схема"],
+  onMap: ["On the map", "На карте"],
 };
 
 let lang = "en";

@@ -207,7 +207,7 @@ func TestFreeRooms(t *testing.T) {
 		t.Fatal(names)
 	}
 	if !reflect.DeepEqual(rooms[0], Room{ID: "ruz986", Name: "D102", Type: "Семинарская", Seats: 22, Floor: 1,
-		Map: "https://navigation.hse.ru/preview/room/59.png", Has: []string{"FACILITY_PROJECTOR"}}) {
+		Map: "https://navigation.hse.ru/?room=59", Has: []string{"FACILITY_PROJECTOR"}}) {
 		t.Fatalf("%+v", rooms[0])
 	}
 	if rooms[1].Map != "" || rooms[2].Seats != 0 { // a picture from elsewhere is not linked
@@ -430,7 +430,7 @@ func TestRoomCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	if card.Name != "R507" || card.Type != "Лекционная" || card.Seats != 240 || card.Floor != 5 || card.Building != "R" ||
-		card.Map != "https://navigation.hse.ru/preview/room/626.png" {
+		card.Map != "https://navigation.hse.ru/?room=626" {
 		t.Fatalf("%+v", card)
 	}
 	// What it has, the seats apart; «0» sockets and a bare alarm are not had

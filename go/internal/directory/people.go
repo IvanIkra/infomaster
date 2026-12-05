@@ -220,7 +220,7 @@ type RoomCard struct {
 	Building   string     `json:"building"` // its letter: «R»
 	Seats      int64      `json:"seats"`
 	Floor      int64      `json:"floor"`
-	Map        string     `json:"map"`        // a picture of where it is on its floor; "" for none
+	Map        string     `json:"map"`        // the room on HSE's live map (MapOf); "" for none
 	Facilities []Facility `json:"facilities"` // those it has
 	Busy       []Busy     `json:"busy"`       // when it is taken today and tomorrow (all HSE gives), by start
 }
@@ -258,9 +258,7 @@ func (d *Directory) Room(ctx context.Context, id string) (RoomCard, error) {
 		Busy: []Busy{}}
 	navigation, _ := item["navigation"].(map[string]any)
 	card.Floor = number(navigation, "floor")
-	if preview := text(navigation, "preview_url"); strings.HasPrefix(preview, "https://navigation.hse.ru/") {
-		card.Map = preview
-	}
+	card.Map = MapOf(navigation)
 	for _, f := range list(item, "facilities") {
 		kind := text(f, "type")
 		if kind == "FACILITY_SEAT" {
@@ -286,3 +284,15 @@ func (d *Directory) Room(ctx context.Context, id string) (RoomCard, error) {
 }
 
 var roomID = regexp.MustCompile(`^ruz[0-9]{1,12}$`)
+
+// NavigationRoom opens a room on HSE's live map (navigation.hse.ru): its floor with the room picked and a way there.
+// App X's preview_url is only a still crop of it, too small to find one's way by (D103).
+const NavigationRoom = "https://navigation.hse.ru/?room="
+
+// MapOf is a room's page on the live map, by the map's own room number; "" for a room it has not.
+func MapOf(navigation map[string]any) string {
+	if n := number(navigation, "room"); n > 0 && n < 1e9 {
+		return NavigationRoom + strconv.FormatInt(n, 10)
+	}
+	return ""
+}

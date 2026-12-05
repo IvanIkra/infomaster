@@ -83,10 +83,10 @@ func (f *Fake) Requests(prefix string) []FakeCall {
 func NewFake() *Fake {
 	pokrovka := map[string]any{"id": "pokrovka", "name": "Покровка"}
 	rooms := []any{
-		room("ruz1010", "R1010", 120, 10, "https://navigation.hse.ru/preview/room/1.png"),
-		room("ruz986", "D102", 22, 1, "https://navigation.hse.ru/preview/room/59.png"),
-		room("ruz990", "D1010", 30, 10, "https://evil.example/x.png"),
-		room("ruz987", "R205", 0, 2, ""),
+		room("ruz1010", "R1010", 120, 10, 1),
+		room("ruz986", "D102", 22, 1, 59),
+		room("ruz990", "D1010", 30, 10, 0),
+		room("ruz987", "R205", 0, 2, 0),
 	}
 	busy := map[string][2]int{"ruz1010": {14*60 + 40, 16 * 60}, "ruz986": {16*60 + 20, 24 * 60},
 		"ruz990": {9*60 + 30, 10*60 + 50}}
@@ -226,14 +226,15 @@ func lesson(start, end, discipline, kind, room string, roomID int, building stri
 		}}
 }
 
-func room(id, name string, seats, floor int, preview string) map[string]any {
+func room(id, name string, seats, floor, nav int) map[string]any {
 	facilities := []any{map[string]any{"type": "FACILITY_PROJECTOR", "boolean_value": true}}
 	if seats > 0 {
 		facilities = append(facilities, map[string]any{"type": "FACILITY_SEAT", "string_value": fmt.Sprint(seats),
 			"caption": "Количество посадочных мест"})
 	}
 	return map[string]any{"type": "AUDITORIUM", "id": id, "room": name, "auditorium_type": "Семинарская",
-		"navigation": map[string]any{"room": 59, "floor": floor, "preview_url": preview}, "facilities": facilities}
+		"navigation": map[string]any{"room": nav, "floor": floor, "preview_url": "https://navigation.hse.ru/preview/room/" +
+			fmt.Sprint(nav) + ".png"}, "facilities": facilities}
 }
 
 // FakePhoto is a photo link of the fake's people; FakePhotos serves it.

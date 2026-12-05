@@ -6,6 +6,7 @@ import { day, kind, t } from "./i18n.js";
 
 const BUILDING_KEY = "infomaster.rooms.building";  // the last building chosen for the free rooms
 const ROOM_ICON = '<path d="M5 21V4h10v17M15 6h4v15M3 21h18M12 12v1"/>';
+const MAP_ICON = '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14"/>';
 
 const hm = (iso) => iso.slice(11, 16);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -428,14 +429,16 @@ export function Room({ id, title, date, onOut }) {
     ${more.length > 0 && html`<details class="small"><summary class="mut">${t("allEquipment")}</summary>
       <ul style="margin:6px 0 0;padding-left:18px">${more.map((f) => html`<li key=${f.type}>${f.caption}${f.value
         ? `: ${f.value}` : ""}</li>`)}</ul></details>`}
-    ${dayISO && html`<div class="dh">${capital(day(dayISO, { weekday: "long" }))}<span>
-      <button class="linkish" aria-label=${t("prevDay")} onClick=${() => setShown(addDays(dayISO, -1))}>‹</button>
-      ${" " + day(dayISO, { day: "numeric", month: "long" }) + " "}
-      <button class="linkish" aria-label=${t("nextDay")} onClick=${() => setShown(addDays(dayISO, 1))}>›</button>${busy ? " …" : ""}</span></div>`}
+    ${dayISO && html`<div class="daynav">
+      <button class="rb" aria-label=${t("prevDay")} onClick=${() => setShown(addDays(dayISO, -1))}>${icon(ICONS.back)}</button>
+      <div><b>${capital(day(dayISO, { weekday: "long" }))}</b><span class="mut small">${day(dayISO, { day: "numeric",
+        month: "long" })}${busy ? " · …" : ""}</span></div>
+      <button class="rb" aria-label=${t("nextDay")} onClick=${() => setShown(addDays(dayISO, 1))}>${icon(ICONS.next)}</button>
+    </div>`}
     ${state && html`<div class=${"note" + (state.free ? "" : " mut")}><b>${state.text}</b></div>`}
     ${tt && html`<${Strip} spans=${spans} now=${today ? tt.now : null} />`}
     <div class="acts">
-      ${card && card.map && html`<a class="sec" href=${card.map} target="_blank" rel="noopener noreferrer">${icon(ICONS.link, 18)}${t("floorMap")}</a>`}
+      ${card && card.map && html`<a class="sec" href=${card.map} target="_blank" rel="noopener noreferrer">${icon(MAP_ICON, 18)}${t("onMap")}</a>`}
       <button class="sec" onClick=${() => go("/find/tt", { kind: "room", id, title: name })}>${mark("Class", 18)}${t("weekWord")}</button>
     </div>
     ${tt && (lessons.length === 0 ? html`<div class="empty">${t("noClassesThatDay")}</div>`
@@ -449,14 +452,52 @@ const SEATS = [0, 10, 20, 30, 50, 100];
 const FACILITY_WORDS = { FACILITY_PROJECTOR: "projector", FACILITY_COMPUTER_SEAT: "computers",
   FACILITY_WHITEBOARD: "whiteboard", FACILITY_SOCKET: "sockets" };
 
-// The pairs picked: one, or a range by a tap on a second pair; "own" for the owner's own time. The day's map says
-// which rooms are free in each pair (D99), so a pick, a filter and «free until» ask nothing more.
-const within = (pick, n) => pick && pick !== "own" && n >= pick.a && n <= pick.b;
+// The pairs picked (D103, after HSE App X): a range on a slider with two ends, {a, b} by pair numbers; a tap on a
+// pair's mark takes it alone; "own" for the owner's own time. The day's map says which rooms are free in each pair
+// (D99), so a pick, a filter and «free until» ask nothing more.
 
 // Until when a room stays free after `to`: the start of the first later pair it is busy in, else the day's end.
 function freeUntil(room, pairs, to) {
   const busy = pairs.find((p) => p.from >= to && !p.free.includes(room.id));
   return busy ? t("freeTill", { at: hm(busy.from) }) : t("tillDayEnd");
+}
+
+// A room's building by the letters its name starts with: «D102» is in D; "" for none.
+const letterOf = (name) => (name.match(/^[A-Za-zА-Яа-яЁё]+/) || [""])[0].toUpperCase();
+
+// The day as App X says it: «5 декабря, сегодня».
+function dayText(date, today) {
+  const words = { 0: t("today"), 1: t("tomorrow") };
+  const n = Math.round((new Date(date + "T12:00") - new Date(today + "T12:00")) / 864e5);
+  const said = day(date, { day: "numeric", month: "long" });
+  return words[n] ? `${said}, ${words[n].toLowerCase()}` : `${said}, ${day(date, { weekday: "long" })}`;
+}
+
+// Two ends on one track, a pair a step; the marks below name the pairs, the owner's own with a dot.
+function PairRange({ pairs, a, b, mine, onPick }) {
+  const last = pairs.length - 1;
+  const lo = Math.max(0, pairs.findIndex((p) => p.n === a));
+  const hi = Math.max(lo, pairs.findIndex((p) => p.n === b));
+  const at = (i) => (last ? i / last : 0.5);
+  const pos = (i) => `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${at(i)})`;
+  // An end dragged past the other pushes it along, so they never lock
+  const moveLo = (i) => onPick(pairs[i].n, pairs[Math.max(i, hi)].n);
+  const moveHi = (i) => onPick(pairs[Math.min(i, lo)].n, pairs[i].n);
+  // Ends on one pair: the one that can still move outwards lies on top
+  const loOnTop = lo === hi && lo > last / 2;
+  return html`<div class="prange">
+    <div class="prange-track">
+      <span class="prange-fill" style=${`left:${pos(lo)};right:calc(100% - ${pos(hi)})`}></span>
+      <input type="range" min="0" max=${last} step="1" value=${lo} disabled=${!last} aria-label=${t("pairFrom")}
+        style=${loOnTop ? "z-index:3" : ""} onInput=${(e) => moveLo(Number(e.target.value))} />
+      <input type="range" min="0" max=${last} step="1" value=${hi} disabled=${!last} aria-label=${t("pairTo")}
+        onInput=${(e) => moveHi(Number(e.target.value))} />
+    </div>
+    <div class="prange-marks">${pairs.map((p, i) => html`<button key=${p.n} class=${"prange-mark" + (i >= lo && i <= hi
+      ? " on" : "")} style=${`left:${pos(i)}`} onClick=${() => onPick(p.n, p.n)} title=${`${p.start}–${p.end}`}
+      aria-label=${`${p.n}: ${p.start}–${p.end}`}><b>${p.n}</b><span>${p.now ? t("nowWord") : p.start}</span>${mine.includes(p.n)
+        && html`<i title=${t("yourPair")}></i>`}</button>`)}</div>
+  </div>`;
 }
 
 export function Rooms({ onOut }) {
@@ -467,6 +508,7 @@ export function Rooms({ onOut }) {
   const [own, setOwn] = useState(null);    // {from, to}: HH:MM of the chosen day
   const [seats, setSeats] = useState(0);
   const [wants, setWants] = useState([]);
+  const [filtering, setFiltering] = useState(false);
 
   useEffect(() => {
     if (!state || building !== null) return;
@@ -477,16 +519,16 @@ export function Rooms({ onOut }) {
 
   const dayPath = state && building && date ? "/rooms/day?" + new URLSearchParams({ building, date }).toString() : null;
   const { data: dayData, error: dayError, busy: dayBusy } = useAsk(dayPath, onOut);
-  const day = dayData && dayData.building === building && dayData.date === date ? dayData : null;
-  const pairs = day ? day.pairs : [];
+  const day0 = dayData && dayData.building === building && dayData.date === date ? dayData : null;
+  const pairs = day0 ? day0.pairs : [];
 
   const ownOn = pick === "own" && own;
   const ownWrong = ownOn && !(own.from && own.to && own.to > own.from);
-  let sel = null;  // {a, b, from, to}
+  let sel = null;  // {a, b, from, to, pairs?}
   if (ownOn && !ownWrong) sel = { from: `${date}T${own.from}`, to: `${date}T${own.to}` };
   else if (!ownOn && pairs.length) {
     const a = pick && pick !== "own" && pairs.some((p) => p.n === pick.a) ? pick.a : pairs[0].n;
-    const b = pick && pick !== "own" && pick.b > a && pairs.some((p) => p.n === pick.b) ? pick.b : a;
+    const b = pick && pick !== "own" && pick.b >= a && pairs.some((p) => p.n === pick.b) ? pick.b : a;
     const chosen = pairs.filter((p) => p.n >= a && p.n <= b);
     sel = { a, b, from: chosen[0].from, to: chosen[chosen.length - 1].to, pairs: chosen };
   }
@@ -495,13 +537,20 @@ export function Rooms({ onOut }) {
   const { data: ownData, error: ownError, busy: ownBusy } = useAsk(ownPath, onOut);
 
   let found = null;
-  if (sel && sel.pairs && day) {
+  if (sel && sel.pairs && day0) {
     const ids = new Set(sel.pairs[0].free.filter((id) => sel.pairs.every((p) => p.free.includes(id))));
-    found = day.rooms.filter((r) => ids.has(r.id));
+    found = day0.rooms.filter((r) => ids.has(r.id));
   } else if (sel && ownData && ownData.building === building && ownData.from === sel.from && ownData.to === sel.to) {
     found = ownData.rooms;
   }
   const shown = found && found.filter((r) => (!seats || r.seats >= seats) && wants.every((f) => r.has.includes(f)));
+  const groups = [];
+  for (const r of shown || []) {
+    const letter = letterOf(r.name);
+    const g = groups.find((x) => x.letter === letter);
+    if (g) g.rooms.push(r); else groups.push({ letter, rooms: [r] });
+  }
+  groups.sort((x, y) => (x.letter === "") - (y.letter === "") || x.letter.localeCompare(y.letter));
 
   const pickBuilding = (id) => { setBuilding(id); store(BUILDING_KEY, id); };
   const pickDate = (value) => {
@@ -509,63 +558,75 @@ export function Rooms({ onOut }) {
     setDate(value);
     if (!ownOn) setPick(null);
   };
-  const tap = (n) => {
-    if (!sel || !sel.pairs || sel.a !== sel.b || n === sel.a) setPick({ a: n, b: n });
-    else setPick({ a: Math.min(sel.a, n), b: Math.max(sel.a, n) });
-  };
   // Own time starts from the pairs picked, else from now
   const pickOwn = () => {
+    if (ownOn) { setPick(null); return; }
     if (!own) setOwn(sel ? { from: hm(sel.from), to: hm(sel.to) } : { from: hm(state.now), to: hm(shift(state.now, 80)) });
     setPick("own");
   };
   const toggle = (f) => setWants(wants.includes(f) ? wants.filter((x) => x !== f) : [...wants, f]);
   const clusters = state ? [...new Set(state.buildings.map((b) => b.cluster))] : [];
-  const mine = day ? day.mine : [];
+  const mine = day0 ? day0.mine : [];
+  const place = state && building && (state.buildings.find((b) => b.id === building) || {}).name;
+  const filters = (seats ? 1 : 0) + wants.length;
+  const time = sel ? `${hm(sel.from)}–${hm(sel.to)}` : "";
 
   return html`<main class="screen flow">
     <${Head} kicker="HSE App X" title=${t("freeRooms")} />
     <${Failure} error=${stateError || dayError || ownError} />
-    ${state && building && html`<div class="stack" style="gap:10px">
-      ${state.class && html`<div class="mut small">${t("yourClass", { at: hm(state.class.start), title: state.class.title })}</div>`}
-      <select class="field" value=${building} aria-label=${t("buildingWord")} onChange=${(e) => pickBuilding(e.target.value)}>
-        ${clusters.map((cl) => html`<optgroup key=${cl} label=${cl || t("otherBuildings")}>
-          ${state.buildings.filter((b) => b.cluster === cl).map((b) => html`<option key=${b.id} value=${b.id}>${b.name}</option>`)}
-        </optgroup>`)}
-      </select>
-      <div class="acts">
-        <input class="field" style="flex:1 1 140px;width:auto" type="date" value=${date} min=${state.today}
-          aria-label=${t("dayWord")} onInput=${(e) => pickDate(e.target.value)} />
-        <select class="field" style="flex:1 1 120px;width:auto" value=${String(seats)} aria-label=${t("seatsWord")}
-          onChange=${(e) => setSeats(Number(e.target.value))}>
-          ${SEATS.map((s) => html`<option key=${s} value=${String(s)}>${s ? t("seatsAtLeast", { n: s }) : t("anySeats")}</option>`)}
-        </select>
+    ${state && building && html`
+      <div class="box list">
+        <label class="row pick over"><span>${place || t("buildingWord")}</span>${icon(ICONS.next, 16)}
+          <select value=${building} aria-label=${t("buildingWord")} onChange=${(e) => pickBuilding(e.target.value)}>
+            ${clusters.map((cl) => html`<optgroup key=${cl} label=${cl || t("otherBuildings")}>
+              ${state.buildings.filter((b) => b.cluster === cl).map((b) => html`<option key=${b.id} value=${b.id}>${b.name}</option>`)}
+            </optgroup>`)}
+          </select></label>
+        <label class="row pick over"><span>${date && dayText(date, state.today)}</span>${icon(ICONS.next, 16)}
+          <input type="date" value=${date} min=${state.today} aria-label=${t("dayWord")}
+            onInput=${(e) => pickDate(e.target.value)} /></label>
       </div>
-      <div class="lenses" style="flex-wrap:wrap">${pairs.map((p) => html`<button key=${p.n} class="lens"
-        aria-pressed=${!ownOn && sel && within(sel, p.n)} onClick=${() => tap(p.n)}
-        title=${`${p.start}–${p.end}`}>${p.n} · ${p.now ? t("nowWord") : p.start}${mine.includes(p.n)
-          && html`<span class="acc" title=${t("yourPair")} aria-label=${t("yourPair")}>•</span>`}</button>`)}
-        ${(day || ownOn) && html`<button class="lens" aria-pressed=${!!ownOn} onClick=${pickOwn}>${t("ownTime")}</button>`}</div>
-      ${!ownOn && sel && sel.a === sel.b && pairs.length > 1 && html`<div class="mut small">${t("pairsHint")}</div>`}
-      ${ownOn && html`<div class="acts">
-        <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.from} aria-label=${t("timeFrom")}
-          onInput=${(e) => setOwn({ ...own, from: e.target.value })} />
-        <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.to} aria-label=${t("timeTo")}
-          onInput=${(e) => setOwn({ ...own, to: e.target.value })} />
+      <div class="acts">
+        <button class="sec" aria-expanded=${filtering} onClick=${() => setFiltering(!filtering)}>${t("filterWord")}
+          <span class=${"count" + (filters ? "" : " off")}>${filters}</span></button>
+        <button class="sec" aria-pressed=${!!ownOn} onClick=${pickOwn}>${t("ownTime")}</button>
+      </div>
+      ${filtering && html`<div class="box stack">
+        <span class="lab">${t("seatsWord")}</span>
+        <div class="lenses" style="flex-wrap:wrap">${SEATS.map((n) => html`<button key=${n} class="lens"
+          aria-pressed=${seats === n} onClick=${() => setSeats(n)}>${n ? t("seatsAtLeast", { n }) : t("anySeats")}</button>`)}</div>
+        <span class="lab">${t("hasWord")}</span>
+        <div class="lenses" style="flex-wrap:wrap">${state.facilities.map((f) => html`<button key=${f} class="lens"
+          aria-pressed=${wants.includes(f)} onClick=${() => toggle(f)}>${t(FACILITY_WORDS[f] || f)}</button>`)}</div>
       </div>`}
-      ${ownWrong && html`<div class="err small">${t("endAfterStart")}</div>`}
-      ${day && !ownOn && pairs.length === 0 && html`<div class="mut small">${t("dayIsOver")}</div>`}
-      <div class="lenses" style="flex-wrap:wrap">${state.facilities.map((f) => html`<button key=${f} class="lens"
-        aria-pressed=${wants.includes(f)} onClick=${() => toggle(f)}>${t(FACILITY_WORDS[f] || f)}</button>`)}</div>
-    </div>`}
+      ${state.class && html`<div class="mut small">${t("yourClass", { at: hm(state.class.start), title: state.class.title })}</div>`}
+      <div class="box stack">
+        <div class="sech"><b>${ownOn ? t("ownTime") : t("pairsRange")}</b><span class="mut">${time}</span></div>
+        ${!ownOn && sel && html`<${PairRange} pairs=${pairs} a=${sel.a} b=${sel.b} mine=${mine}
+          onPick=${(a, b) => setPick({ a, b })} />`}
+        ${!ownOn && day0 && pairs.length === 0 && html`<div class="mut small">${t("dayIsOver")}</div>`}
+        ${ownOn && html`<div class="acts">
+          <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.from} aria-label=${t("timeFrom")}
+            onInput=${(e) => setOwn({ ...own, from: e.target.value })} />
+          <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.to} aria-label=${t("timeTo")}
+            onInput=${(e) => setOwn({ ...own, to: e.target.value })} />
+        </div>`}
+        ${ownWrong && html`<div class="err small">${t("endAfterStart")}</div>`}
+      </div>`}
     ${sel && html`<div class="dh">${t("freeN", { n: shown ? shown.length : "…" })}
-      <span>${hm(sel.from)}–${hm(sel.to)}${dayBusy || ownBusy ? " · …" : ""}</span></div>`}
-    ${shown && (shown.length === 0 ? html`<div class="empty">${t("noFreeRooms")}</div>`
-      : html`<div class="box list">${shown.map((r) => html`<div key=${r.id} class="row sheetrow">
+      <span>${dayBusy || ownBusy ? "…" : ""}</span></div>`}
+    ${shown && shown.length === 0 && html`<div class="empty">${t("noFreeRooms")}</div>`}
+    ${groups.map((g) => html`<section key=${g.letter} class="sect">
+      ${groups.length > 1 && html`<div class="sech"><span class="lab">${g.letter ? t("buildingN", { n: g.letter })
+        : t("otherBuildings")}</span></div>`}
+      <div class="box list">${g.rooms.map((r) => html`<div key=${r.id} class="row sheetrow">
         <button class="row plain" onClick=${() => go("/find/room", { id: r.id, title: r.name, date })}>
-          <div><b>${r.name}</b><div class="mut small">${day && html`<span class="acc">${freeUntil(r, pairs, sel.to)}</span>
-            ${" · "}`}${[r.type, r.seats && t("seatsN", { n: r.seats }), r.floor && t("floorN", { n: r.floor })]
-            .filter(Boolean).join(" · ")}</div></div></button>
-        ${r.map && html`<a class="sec sm" href=${r.map} target="_blank" rel="noopener noreferrer">${t("onMap")}</a>`}
-      </div>`)}</div>`)}
+          <div><b>${r.name}</b>${day0 && sel.pairs && html`<div class="acc small">${freeUntil(r, pairs, sel.to)}</div>`}
+            <div class="mut small">${[r.type, r.seats && t("seatsN", { n: r.seats }), r.floor && t("floorN", { n: r.floor }),
+              r.has.includes("FACILITY_PROJECTOR") && t("projector").toLowerCase()].filter(Boolean).join(" · ")}</div></div></button>
+        ${r.map && html`<a class="rb" href=${r.map} target="_blank" rel="noopener noreferrer" aria-label=${t("onMap")}
+          title=${t("onMap")}>${icon(MAP_ICON, 20)}</a>`}
+      </div>`)}</div>
+    </section>`)}
   </main>`;
 }

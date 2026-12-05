@@ -573,7 +573,7 @@ type Room struct {
 	Type  string   `json:"type"` // «Семинарская»
 	Seats int64    `json:"seats"`
 	Floor int64    `json:"floor"`
-	Map   string   `json:"map"` // a picture of where it is on its floor (navigation.hse.ru); "" for none
+	Map   string   `json:"map"` // the room on HSE's live map (MapOf); "" for none
 	Has   []string `json:"has"` // of Facilities, those it has
 }
 
@@ -630,9 +630,7 @@ func (d *Directory) free(ctx context.Context, building string, from, to time.Tim
 		}
 		navigation, _ := item["navigation"].(map[string]any)
 		room.Floor = number(navigation, "floor")
-		if preview := text(navigation, "preview_url"); strings.HasPrefix(preview, "https://navigation.hse.ru/") {
-			room.Map = preview
-		}
+		room.Map = MapOf(navigation)
 		all, _ := item["facilities"].([]any)
 		for _, f := range all {
 			facility, _ := f.(map[string]any)

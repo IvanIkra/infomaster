@@ -725,6 +725,14 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D103. Free rooms picked as in HSE App X; a room on the live map, 05.12.2026.** Pairs as chips (a tap, then a
+  second tap for a range) were hard to read and to hit. App X picks a range of pairs on a slider with two ends, with
+  the building and the day as rows and the filters behind a button; infomaster does the same, adds marks under the
+  slider (the pair's number and start, «now», a dot on the owner's pairs; a tap takes that pair alone), keeps «Own
+  time» as a button beside «Filter», and groups the rooms by building. App X's `preview_url` is a still crop of the
+  floor, too small to find one's way by; `navigation.room` is the room's number on HSE's live map, and
+  `navigation.hse.ru/?room=N` opens it there, on its floor, with a way to it. That link is now a room's `map`
+  everywhere (the card, the free rooms, `find_free_rooms`). A room's day turns by round 44-pixel buttons.
 - **D102. A room's card, 05.12.2026.** A room opened its timetable only. HSE App X's card is
   `/v3/dump/auditorium/{id}`: every facility with its caption and value, the floor's map, and `schedule`, the room's
   busy times of today and tomorrow to the minute (bookings outside classes too). infomaster shows it as App X does,

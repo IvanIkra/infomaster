@@ -451,7 +451,7 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
 .ava { line-height: 1; }
 .sect { display: flex; flex-direction: column; gap: 8px; }
 .sech { display: flex; justify-content: space-between; align-items: center; min-height: 24px; }
-.sech .linkish { min-height: 24px; }
+.sech .linkish { min-height: 40px; margin: -8px 0; }
 /* The search's screens: one step between their blocks, so none keeps a margin of its own */
 .screen.flow { gap: 14px; }
 .screen.flow > .top { margin-bottom: 0; }
@@ -478,3 +478,41 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
 .strip-b { position: absolute; top: 22px; bottom: 8px; border-radius: 3px; border: 1px solid var(--mut);
   background: repeating-linear-gradient(135deg, var(--mut) 0 1.5px, transparent 1.5px 6px); opacity: 0.7; }
 .strip-now { position: absolute; top: 18px; bottom: 0; width: 2px; margin-left: -1px; background: var(--acc); }
+
+/* Free rooms after HSE App X (D103): the building and the day as rows, the pairs on a slider with two ends */
+.row.over { position: relative; font-weight: 600; }
+.row.over > span { flex: 1; min-width: 0; }
+.row.over > .ic { color: var(--mut); width: 16px; height: 16px; }
+.row.over select, .row.over input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+  font-size: 16px; -webkit-appearance: none; appearance: none; border: 0; }
+.count.off { background: var(--line); color: var(--mut); }
+.sec[aria-pressed="true"] { background: var(--chip-bg); color: var(--chip-fg); border-color: var(--chip-bg); }
+.prange { --thumb: 30px; }
+.prange-track { position: relative; height: 44px; }
+.prange-track::before { content: ""; position: absolute; left: calc(var(--thumb) / 2); right: calc(var(--thumb) / 2);
+  top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
+.prange-fill { position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--acc); }
+.prange input { position: absolute; left: 0; right: 0; top: 50%; width: 100%; height: var(--thumb);
+  margin: calc(var(--thumb) / -2) 0 0; padding: 0; background: none; pointer-events: none; z-index: 2;
+  -webkit-appearance: none; appearance: none; }
+.prange input::-webkit-slider-runnable-track { height: var(--thumb); background: none; border: 0; }
+.prange input::-moz-range-track { background: none; border: 0; }
+.prange input::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; appearance: none; width: var(--thumb);
+  height: var(--thumb); border-radius: 50%; border: 0; background: var(--chip-bg); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: grab; }
+.prange input::-moz-range-thumb { pointer-events: auto; width: var(--thumb); height: var(--thumb); border-radius: 50%;
+  border: 0; background: var(--chip-bg); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); cursor: grab; }
+.prange input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--acc); outline-offset: 2px; }
+.prange-marks { position: relative; height: 44px; }
+.prange-mark { position: absolute; top: 0; width: 40px; height: 44px; transform: translateX(-50%); padding: 0;
+  border: 0; background: none; color: var(--mut); font: inherit; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px; }
+.prange-mark b { font-size: 14px; }
+.prange-mark span { font-size: 10px; white-space: nowrap; }
+.prange-mark.on { color: var(--fg); }
+.prange-mark i { position: absolute; top: 4px; right: 6px; width: 6px; height: 6px; border-radius: 3px; background: var(--acc); }
+.row.sheetrow > .rb { flex: none; }
+/* A room's day: big arrows to turn it */
+.daynav { display: flex; align-items: center; gap: 10px; }
+.daynav > div { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; }
+.daynav b { font: 600 18px var(--fh); }
