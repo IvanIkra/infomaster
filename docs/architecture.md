@@ -1022,8 +1022,8 @@ opens the search, and the search's first screen has a button to the free rooms:
 - `GET /web/api/rooms/free?building=&from=&to=[&seats=N][&facilities=A,B]`: the rooms free for the whole window
   (Moscow local `YYYY-MM-DDTHH:MM`, 16 hours at most) with their type, seats, floor and the picture of their place on
   the floor (a link to `navigation.hse.ru`, which the CSP keeps out of the page). `#/rooms` offers «Until my class at
-  …», «Next hour» and the day's pairs not over yet, another day, the size and a projector, computers, a whiteboard or
-  sockets; a room opens its timetable for that day.
+  …», «Next hour», the day's pairs not over yet and «Own time» (from and to, any hours of the day), another day,
+  the size and a projector, computers, a whiteboard or sockets; a room opens its timetable for that day.
 
 Without a login of HSE App X these answer 409 with a way to «Machine → HSE App X»; an error of HSE App X is a 502.
 

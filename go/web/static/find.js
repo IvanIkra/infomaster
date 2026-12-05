@@ -240,7 +240,8 @@ export function Rooms({ onOut }) {
   const { data: state, error: stateError } = useAsk("/rooms", onOut);
   const [building, setBuilding] = useState(null);
   const [date, setDate] = useState(null);
-  const [win, setWin] = useState(null);   // {key, from, to}
+  const [win, setWin] = useState(null);   // {key, from, to}; key "own" is the owner's own time, in own
+  const [own, setOwn] = useState(null);   // {from, to}: HH:MM of the chosen day
   const [seats, setSeats] = useState(0);
   const [wants, setWants] = useState([]);
 
@@ -253,13 +254,28 @@ export function Rooms({ onOut }) {
   }, [state]);
 
   const choices = state && date ? windows(state, date) : [];
-  const chosen = win && choices.find((w) => w.key === win.key) ? win : choices[0] || null;
+  const mine = win && win.key === "own" && own;
+  const ownWrong = mine && !(own.from && own.to && own.to > own.from);
+  const chosen = mine ? (ownWrong ? null : { key: "own", from: `${date}T${own.from}`, to: `${date}T${own.to}` })
+    : win && choices.find((w) => w.key === win.key) ? win : choices[0] || null;
   const query = state && building && chosen ? new URLSearchParams({ building, from: chosen.from, to: chosen.to,
     ...(seats ? { seats: String(seats) } : {}), ...(wants.length ? { facilities: wants.join(",") } : {}) }).toString() : null;
   const { data, error, busy } = useAsk(query ? "/rooms/free?" + query : null, onOut);
 
   const pickBuilding = (id) => { setBuilding(id); store(BUILDING_KEY, id); };
-  const pickDate = (value) => { if (!value) return; setDate(value); setWin(windows(state, value)[0] || null); };
+  const pickDate = (value) => {
+    if (!value) return;
+    setDate(value);
+    if (!mine) setWin(windows(state, value)[0] || null);
+  };
+  // Own time starts from the window chosen before, else from the next hour
+  const pickOwn = () => {
+    if (!own) {
+      const from = chosen ? hm(chosen.from) : hm(state.now);
+      setOwn({ from, to: chosen ? hm(chosen.to) : hm(shift(state.now, 60)) });
+    }
+    setWin({ key: "own" });
+  };
   const toggle = (f) => setWants(wants.includes(f) ? wants.filter((x) => x !== f) : [...wants, f]);
   const clusters = state ? [...new Set(state.buildings.map((b) => b.cluster))] : [];
   const shown = data && query && data.building === building ? data : null;
@@ -283,8 +299,16 @@ export function Rooms({ onOut }) {
         </select>
       </div>
       <div class="lenses" style="flex-wrap:wrap">${choices.map((w) => html`<button key=${w.key} class="lens"
-        aria-pressed=${chosen && chosen.key === w.key} onClick=${() => setWin(w)}>${w.label}</button>`)}</div>
-      ${choices.length === 0 && html`<div class="mut small">${t("dayIsOver")}</div>`}
+        aria-pressed=${!mine && chosen && chosen.key === w.key} onClick=${() => setWin(w)}>${w.label}</button>`)}
+        <button class="lens" aria-pressed=${!!mine} onClick=${pickOwn}>${t("ownTime")}</button></div>
+      ${mine && html`<div class="acts">
+        <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.from} aria-label=${t("timeFrom")}
+          onInput=${(e) => setOwn({ ...own, from: e.target.value })} />
+        <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.to} aria-label=${t("timeTo")}
+          onInput=${(e) => setOwn({ ...own, to: e.target.value })} />
+      </div>`}
+      ${ownWrong && html`<div class="err small">${t("endAfterStart")}</div>`}
+      ${!mine && choices.length === 0 && html`<div class="mut small">${t("dayIsOver")}</div>`}
       <div class="lenses" style="flex-wrap:wrap">${state.facilities.map((f) => html`<button key=${f} class="lens"
         aria-pressed=${wants.includes(f)} onClick=${() => toggle(f)}>${t(FACILITY_WORDS[f] || f)}</button>`)}</div>
     </div>`}
