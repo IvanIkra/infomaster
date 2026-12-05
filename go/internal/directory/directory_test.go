@@ -422,3 +422,34 @@ func TestAppFavourites(t *testing.T) {
 		t.Fatal(err, hits)
 	}
 }
+
+func TestRoomCard(t *testing.T) {
+	d, _ := newDirectory()
+	card, err := d.Room(ctx, "ruz1046")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if card.Name != "R507" || card.Type != "Лекционная" || card.Seats != 240 || card.Floor != 5 || card.Building != "R" ||
+		card.Map != "https://navigation.hse.ru/preview/room/626.png" {
+		t.Fatalf("%+v", card)
+	}
+	// What it has, the seats apart; «0» sockets and a bare alarm are not had
+	types := []string{}
+	for _, f := range card.Facilities {
+		types = append(types, f.Type+"="+f.Value)
+	}
+	if strings.Join(types, " ") != "FACILITY_SOCKET=8 FACILITY_PROJECTOR= FACILITY_WHITEBOARD=Одна штука" {
+		t.Fatal(types)
+	}
+	// Busy to the minute in Moscow time, a booking in a break too
+	if len(card.Busy) != 3 || card.Busy[0] != (Busy{Start: "2026-10-20T09:30", End: "2026-10-20T10:50", Title: "Занятие",
+		Lesson: true}) || card.Busy[1].Start != "2026-10-20T12:35" || card.Busy[1].Lesson {
+		t.Fatalf("%+v", card.Busy)
+	}
+	var refused *Refused
+	for _, bad := range []string{"", "ruz", "../me", "ruz1/x"} {
+		if _, err := d.Room(ctx, bad); !errors.As(err, &refused) {
+			t.Fatal(bad, err)
+		}
+	}
+}

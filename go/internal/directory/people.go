@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -208,3 +210,79 @@ func (d *Directory) AppFavourites(ctx context.Context) ([]Hit, error) {
 	}
 	return hits, nil
 }
+
+// RoomCard is a room as HSE App X's card shows it.
+type RoomCard struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`     // «R401»
+	Type       string     `json:"type"`     // «Лекционная»
+	Address    string     `json:"address"`  // «Покровский б-р, д.11»
+	Building   string     `json:"building"` // its letter: «R»
+	Seats      int64      `json:"seats"`
+	Floor      int64      `json:"floor"`
+	Map        string     `json:"map"`        // a picture of where it is on its floor; "" for none
+	Facilities []Facility `json:"facilities"` // those it has
+	Busy       []Busy     `json:"busy"`       // when it is taken today and tomorrow (all HSE gives), by start
+}
+
+// Facility is what a room has: a projector, sockets, a whiteboard…
+type Facility struct {
+	Type    string `json:"type"`    // FACILITY_SOCKET
+	Caption string `json:"caption"` // HSE's words for it
+	Value   string `json:"value"`   // «8», «Одна штука»; "" for a plain yes
+}
+
+// Busy is a time a room is taken, to the minute: a class, or a booking (in a break too).
+type Busy struct {
+	Start  string `json:"start"` // Moscow local, YYYY-MM-DDTHH:MM
+	End    string `json:"end"`
+	Title  string `json:"title"`
+	Lesson bool   `json:"lesson"`
+}
+
+// Room is a room's card by its RUZ id ("ruz1051").
+func (d *Directory) Room(ctx context.Context, id string) (RoomCard, error) {
+	if !roomID.MatchString(id) {
+		return RoomCard{}, &Refused{"a room's id expected: ruz and digits"}
+	}
+	answer, err := d.API.Call(ctx, "GET", "/v3/dump/auditorium/"+id, nil)
+	if err != nil {
+		return RoomCard{}, err
+	}
+	item, _ := answer.(map[string]any)
+	if text(item, "room") == "" {
+		return RoomCard{}, &Refused{"no such room"}
+	}
+	card := RoomCard{ID: id, Name: text(item, "room"), Type: text(item, "auditorium_type"),
+		Address: text(item, "description"), Building: text(item, "auditorium_building"), Facilities: []Facility{},
+		Busy: []Busy{}}
+	navigation, _ := item["navigation"].(map[string]any)
+	card.Floor = number(navigation, "floor")
+	if preview := text(navigation, "preview_url"); strings.HasPrefix(preview, "https://navigation.hse.ru/") {
+		card.Map = preview
+	}
+	for _, f := range list(item, "facilities") {
+		kind := text(f, "type")
+		if kind == "FACILITY_SEAT" {
+			card.Seats, _ = strconv.ParseInt(strings.TrimSpace(text(f, "string_value")), 10, 64)
+			continue
+		}
+		if present(f) {
+			value := strings.TrimSpace(text(f, "string_value"))
+			card.Facilities = append(card.Facilities, Facility{Type: kind, Caption: text(f, "caption"), Value: value})
+		}
+	}
+	for _, s := range list(item, "schedule") {
+		begin, err1 := moment(text(s, "start"))
+		end, err2 := moment(text(s, "end"))
+		if err1 != nil || err2 != nil || !end.After(begin) {
+			continue
+		}
+		card.Busy = append(card.Busy, Busy{Start: begin.Format(minuteLayout), End: end.Format(minuteLayout),
+			Title: text(s, "description"), Lesson: text(s, "type") == "AUDITORIUM_SCHEDULE_TYPE_LESSON"})
+	}
+	sort.SliceStable(card.Busy, func(i, j int) bool { return card.Busy[i].Start < card.Busy[j].Start })
+	return card, nil
+}
+
+var roomID = regexp.MustCompile(`^ruz[0-9]{1,12}$`)

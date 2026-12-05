@@ -1035,6 +1035,11 @@ opens the search, and the search's first screen has a button to the free rooms:
   places with their hours and internal phones, a student's programmes. `#/find/person` shows it as HSE App X does
   (photo, role, «Write» and «Call», contacts, «About»), and adds where the person is now and their classes of the
   coming days, with the whole timetable a tap away;
+- `GET /web/api/find/room?id=ruz…` (D102): a room's card from `/v3/dump/auditorium/{id}`: type, address, floor,
+  seats, what it has, the map of its floor and when it is busy today and tomorrow to the minute (bookings in breaks
+  too). `#/find/room` shows the facilities as chips, the day on a strip from 8:00 to 22:00 with the busy times
+  hatched and a line for now, «free until» or «busy until» by those minutes, the floor's map, the week and the day's
+  classes; days turn. The search, the free rooms and a class's room open it;
 - `GET /web/api/rooms/day?building=&date=YYYY-MM-DD` (D99): the day's pairs not over yet (the one going on from now)
   with the ids of the rooms free for each, every such room with its seats and facilities, and the numbers of the
   owner's pairs. The server asks HSE App X once per pair, all at once and unfiltered, and keeps a building's day for
@@ -1257,7 +1262,7 @@ own; Claude is an optional door, not the brain (D53).
       (`search_people`, `get_hse_timetable`, `find_free_rooms`).
     - 20.2 the search as in HSE App X (05.12.2026, in progress): the free rooms by pairs with «free until» (D99,
       done); the search screen with photos, kinds, favourites, my teachers and recently opened (D100, done); a person's card
-      (D101, done); next a room's card.
+      (D101, done); a room's card (D102, done).
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and

@@ -90,7 +90,23 @@ func NewFake() *Fake {
 	}
 	busy := map[string][2]int{"ruz1010": {14*60 + 40, 16 * 60}, "ruz986": {16*60 + 20, 24 * 60},
 		"ruz990": {9*60 + 30, 10*60 + 50}}
-	return &Fake{Hooks: map[string]func(map[string]any) any{"POST /rooms/free": func(body map[string]any) any {
+	answers := map[string]any{}
+	// The rooms' cards: busy as the free rooms above, on 20.10.2026 (UTC times, as HSE gives them); R507 has a
+	// booking in a break
+	for id, spans := range map[string][][3]string{
+		"ruz1046": {{"06:30", "07:50", "LESSON"}, {"09:35", "09:55", "EVENT"}, {"10:00", "11:20", "LESSON"}},
+		"ruz1010": {{"11:40", "13:00", "LESSON"}}, "ruz986": {{"13:20", "18:00", "LESSON"}},
+		"ruz990": {{"06:30", "07:50", "LESSON"}}, "ruz987": {},
+	} {
+		schedule := []any{}
+		for _, s := range spans {
+			schedule = append(schedule, map[string]any{"start": "2026-10-20T" + s[0] + ":00Z",
+				"end": "2026-10-20T" + s[1] + ":00Z", "type": "AUDITORIUM_SCHEDULE_TYPE_" + s[2],
+				"description": "Занятие"})
+		}
+		answers["GET /v3/dump/auditorium/"+id] = roomCard(id, schedule)
+	}
+	fake := &Fake{Hooks: map[string]func(map[string]any) any{"POST /rooms/free": func(body map[string]any) any {
 		from, to := minuteOfDay(body["date_from"]), minuteOfDay(body["date_to"])
 		free := []any{}
 		for _, r := range rooms {
@@ -170,6 +186,25 @@ func NewFake() *Fake {
 			"CAMPUS_SPB": map[string]any{"timezone_offset": 3, "grid": []any{[]any{"08:00", "09:20"}}},
 		},
 	}}
+	for k, v := range answers {
+		fake.Answers[k] = v
+	}
+	return fake
+}
+
+func roomCard(id string, schedule []any) map[string]any {
+	names := map[string]string{"ruz1046": "R507", "ruz1010": "R1010", "ruz986": "D102", "ruz990": "D1010", "ruz987": "R205"}
+	return map[string]any{"type": "AUDITORIUM", "id": id, "room": names[id], "description": "Покровский б-р, д.11",
+		"auditorium_type": "Лекционная", "auditorium_building": names[id][:1], "schedule": schedule,
+		"navigation": map[string]any{"room": 626, "floor": 5, "preview_url": "https://navigation.hse.ru/preview/room/626.png"},
+		"facilities": []any{
+			map[string]any{"type": "FACILITY_SEAT", "string_value": "240", "caption": "Количество посадочных мест"},
+			map[string]any{"type": "FACILITY_SOCKET", "string_value": "8", "caption": "Розетки"},
+			map[string]any{"type": "FACILITY_PROJECTOR", "boolean_value": true, "caption": "Проектор"},
+			map[string]any{"type": "FACILITY_INTERNET_SOCKET", "string_value": "0", "caption": "Интернет-розетки"},
+			map[string]any{"type": "FACILITY_WHITEBOARD", "string_value": "Одна штука", "caption": "Маркерная доска"},
+			map[string]any{"type": "FACILITY_FIRE_ALARM", "caption": "Пожарная сигнализация"},
+		}}
 }
 
 // minuteOfDay is an ISO UTC time's minute of the Moscow day; -1 for none.

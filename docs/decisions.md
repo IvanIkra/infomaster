@@ -725,6 +725,12 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D102. A room's card, 05.12.2026.** A room opened its timetable only. HSE App X's card is
+  `/v3/dump/auditorium/{id}`: every facility with its caption and value, the floor's map, and `schedule`, the room's
+  busy times of today and tomorrow to the minute (bookings outside classes too). infomaster shows it as App X does,
+  with the day on a strip, and says «free until» from those minutes, so a booking in a break the free rooms' pairs
+  miss (D99) shows on the card. For other days the strip has the room's classes only. The search, the free rooms
+  and the room of any class open the card; the week's timetable stays a tap away.
 - **D101. A person's card as in HSE App X, 05.12.2026.** The card showed a name, an email and a button to the
   timetable. HSE's card has much more, which App X shows: `staff_positions` (position, unit, its head as a person),
   `staff_address` (address, room, hours and their kind, internal phone), `staff_phone_mobile` for a few, `education`

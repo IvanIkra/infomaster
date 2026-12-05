@@ -102,6 +102,7 @@ function remember(item) {
 export function openItem(item) {
   remember(item);
   if (item.kind === "person") go("/find/person", { email: item.id });
+  else if (item.kind === "room") go("/find/room", { id: item.id, title: item.title });
   else go("/find/tt", { kind: item.kind, id: item.id, title: item.title });
 }
 
@@ -312,12 +313,15 @@ function roomNow(today, now) {
 const far = (building) => (building && !/Покровский б-р/.test(building) ? building : "");
 
 function LessonRow({ lesson, kindOf }) {
-  const parts = [kindOf === "room" ? "" : lesson.room, kindOf === "room" ? "" : far(lesson.building),
-                 kindOf === "group" ? "" : lesson.groups].filter(Boolean);
+  const room = kindOf !== "room" && lesson.room && (lesson.room_id
+    ? html`<a class="acc" href=${"#/find/room?" + new URLSearchParams({ id: lesson.room_id, title: lesson.room,
+      date: lesson.start.slice(0, 10) }).toString()}>${lesson.room}</a>` : lesson.room);
+  const parts = [room, kindOf === "room" ? "" : far(lesson.building), kindOf === "group" ? "" : lesson.groups]
+    .filter(Boolean).flatMap((p, i) => (i ? [" · ", p] : [p]));
   const who = kindOf === "person" ? [] : lesson.lecturers;
   return html`<div class="it">
     <span class="t">${hm(lesson.start)}<br /><span class="mut">${hm(lesson.end)}</span></span>${mark(lesson.type)}
-    <span class="ttl">${lesson.title} · ${kind(lesson.type)}<small>${parts.join(" · ")}${who.length > 0
+    <span class="ttl">${lesson.title} · ${kind(lesson.type)}<small>${parts}${who.length > 0
       && html`${parts.length ? " · " : ""}${who.map((l, i) => html`${i > 0 ? ", " : ""}${l.email
         ? html`<a class="acc" href=${"#/find/person?email=" + encodeURIComponent(l.email)}>${l.name}</a>`
         : l.name}`)}`}</small></span>
@@ -352,6 +356,90 @@ export function Timetable({ kind: kindOf, id, title, start, days, onOut }) {
         <div class="dh">${capital(day(d.date, { weekday: "long" }))}<span>${day(d.date, { day: "numeric", month: "long" })}</span></div>
         ${d.lessons.map((l, i) => html`<${LessonRow} key=${i} lesson=${l} kindOf=${kindOf} />`)}
       </section>`)}</div>`)}
+  </main>`;
+}
+
+// --- a room ------------------------------------------------------------------------------------------------------
+
+// A room's card as in HSE App X (D102): what it has, the day's busy times to the minute on a strip, the floor's
+// map, the day's classes.
+const COUNTED = { FACILITY_SOCKET: "socketsN", FACILITY_INTERNET_SOCKET: "netSocketsN", FACILITY_COMPUTER_SEAT: "computersN" };
+const HAD = { FACILITY_PROJECTOR: "hasProjector", FACILITY_WHITEBOARD: "hasWhiteboard", FACILITY_BLACKBOARD: "hasBlackboard",
+  FACILITY_TV_MONITOR: "hasScreen", FACILITY_ADDITIONAL_SCREEN: "hasScreen", FACILITY_INTERACTIVE_SCREEN: "hasScreen",
+  FACILITY_SPEAKER_SOUND_SYSTEM: "hasSound" };
+const minuteOf = (iso) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+
+function Strip({ spans, now }) {
+  const from = 8 * 60, to = 22 * 60;
+  const x = (m) => ((Math.min(Math.max(m, from), to) - from) / (to - from)) * 100;
+  return html`<div class="strip" role="img" aria-label=${spans.map((s) => `${hm(s.start)}–${hm(s.end)}`).join(", ") || t("freeAllDay")}>
+    ${[8, 10, 12, 14, 16, 18, 20].map((h) => html`<span key=${h} class="strip-h" style=${`left:${x(h * 60)}%`}>${h}:00</span>`)}
+    ${spans.map((s, i) => html`<span key=${i} class="strip-b" title=${`${hm(s.start)}–${hm(s.end)} ${s.title}`}
+      style=${`left:${x(minuteOf(s.start))}%;width:${x(minuteOf(s.end)) - x(minuteOf(s.start))}%`}></span>`)}
+    ${now && html`<span class="strip-now" style=${`left:${x(minuteOf(now))}%`}></span>`}
+  </div>`;
+}
+
+// Taken now until the end of the busy times that run on from each other; else free until the next one.
+function roomState(spans, now) {
+  const sorted = [...spans].sort((a, b) => (a.start < b.start ? -1 : 1));
+  const going = sorted.find((s) => s.start <= now && now < s.end);
+  if (going) {
+    let end = going.end;
+    for (const s of sorted) if (s.start <= end && s.end > end) end = s.end;
+    return { free: false, text: t("busyUntil", { at: hm(end) }) };
+  }
+  const next = sorted.find((s) => s.start > now);
+  return { free: true, text: next ? t("freeUntil", { at: hm(next.start) }) : t("freeAllDay") };
+}
+
+export function Room({ id, title, date, onOut }) {
+  const { data: card, error } = useAsk("/find/room?id=" + encodeURIComponent(id || ""), onOut);
+  const [shown, setShown] = useState(date || "");
+  const ttPath = "/find/timetable?" + new URLSearchParams({ kind: "room", id, days: "1", ...(shown ? { start: shown } : {}) })
+    .toString();
+  const { data: tt, error: ttError, busy } = useAsk(ttPath, onOut);
+  const dayISO = tt ? tt.start : shown;
+  const lessons = tt ? tt.days[0].lessons : [];
+  const spans = [...lessons.map((l) => ({ start: l.start, end: l.end, title: l.title })),
+                 ...(card && dayISO ? card.busy.filter((b) => b.start.startsWith(dayISO)) : [])];
+  const today = tt && dayISO === tt.today;
+  const state = today ? roomState(spans, tt.now) : null;
+  const name = card ? card.name : title || id;
+  const item = { kind: "room", id, title: name, subtitle: card ? card.address : "", photo: "" };
+  const chips = card ? [card.seats && t("seatsN", { n: card.seats }),
+    ...card.facilities.filter((f) => COUNTED[f.type] && /^\d+$/.test(f.value)).map((f) => t(COUNTED[f.type], { n: f.value })),
+    ...[...new Set(card.facilities.filter((f) => HAD[f.type]).map((f) => t(HAD[f.type])))]].filter(Boolean) : [];
+  const more = card ? card.facilities.filter((f) => !COUNTED[f.type] && !HAD[f.type] && f.caption) : [];
+
+  return html`<main class="screen">
+    <header class="top">
+      <a class="rb" href=${backTo("#/find")} aria-label=${t("back")}>${icon(ICONS.back)}</a><div></div>
+      <${StarButton} item=${item} onOut=${onOut} />
+    </header>
+    <${Failure} error=${error || ttError} />
+    <div class="stack" style="gap:4px">
+      ${card && card.type && html`<div class="kicker acc">${card.type.toUpperCase()}</div>`}
+      <h1 style="margin:0">${name}</h1>
+      ${card && html`<div class="mut">${[card.address, card.floor && t("floorN", { n: card.floor })].filter(Boolean).join(" · ")}</div>`}
+    </div>
+    ${chips.length > 0 && html`<div class="lenses" style="flex-wrap:wrap;margin-bottom:0">${chips.map((c) => html`<span key=${c}
+      class="chip plain">${c}</span>`)}</div>`}
+    ${more.length > 0 && html`<details class="small"><summary class="mut">${t("allEquipment")}</summary>
+      <ul style="margin:6px 0 0;padding-left:18px">${more.map((f) => html`<li key=${f.type}>${f.caption}${f.value
+        ? `: ${f.value}` : ""}</li>`)}</ul></details>`}
+    ${dayISO && html`<div class="dh">${capital(day(dayISO, { weekday: "long" }))}<span>
+      <button class="linkish" aria-label=${t("prevDay")} onClick=${() => setShown(addDays(dayISO, -1))}>‹</button>
+      ${" " + day(dayISO, { day: "numeric", month: "long" }) + " "}
+      <button class="linkish" aria-label=${t("nextDay")} onClick=${() => setShown(addDays(dayISO, 1))}>›</button>${busy ? " …" : ""}</span></div>`}
+    ${state && html`<div class=${"note" + (state.free ? "" : " mut")}><b>${state.text}</b></div>`}
+    ${tt && html`<${Strip} spans=${spans} now=${today ? tt.now : null} />`}
+    <div class="acts">
+      ${card && card.map && html`<a class="sec" href=${card.map} target="_blank" rel="noopener noreferrer">${icon(ICONS.link, 18)}${t("floorMap")}</a>`}
+      <button class="sec" onClick=${() => go("/find/tt", { kind: "room", id, title: name })}>${mark("Class", 18)}${t("weekWord")}</button>
+    </div>
+    ${tt && (lessons.length === 0 ? html`<div class="empty">${t("noClassesThatDay")}</div>`
+      : html`<div class="feed"><section>${lessons.map((l, i) => html`<${LessonRow} key=${i} lesson=${l} kindOf="room" />`)}</section></div>`)}
   </main>`;
 }
 
@@ -473,8 +561,7 @@ export function Rooms({ onOut }) {
       <span>${hm(sel.from)}–${hm(sel.to)}${dayBusy || ownBusy ? " · …" : ""}</span></div>`}
     ${shown && (shown.length === 0 ? html`<div class="empty">${t("noFreeRooms")}</div>`
       : html`<div class="box list">${shown.map((r) => html`<div key=${r.id} class="row sheetrow">
-        <button class="row plain" onClick=${() => go("/find/tt", { kind: "room", id: r.id, title: r.name, start: date,
-          days: "1" })}>
+        <button class="row plain" onClick=${() => go("/find/room", { id: r.id, title: r.name, date })}>
           <div><b>${r.name}</b><div class="mut small">${day && html`<span class="acc">${freeUntil(r, pairs, sel.to)}</span>
             ${" · "}`}${[r.type, r.seats && t("seatsN", { n: r.seats }), r.floor && t("floorN", { n: r.floor })]
             .filter(Boolean).join(" · ")}</div></div></button>

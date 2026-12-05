@@ -267,3 +267,14 @@ func TestFavouritesWaitForALogin(t *testing.T) {
 		t.Fatal("not brought over after the login")
 	}
 }
+
+func TestRoomCardRoute(t *testing.T) {
+	h, _, token := directoryHarness(t)
+	card := decoded(t, h.call("GET", "/find/room?id=ruz1046", nil, req{token: token}).Body.String())
+	if card["name"] != "R507" || len(card["busy"].([]any)) != 3 {
+		t.Fatal(card)
+	}
+	if r := h.call("GET", "/find/room?id=../me", nil, req{token: token}); r.Code != 400 {
+		t.Fatal(r.Code, r.Body)
+	}
+}

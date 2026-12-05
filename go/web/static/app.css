@@ -458,3 +458,12 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
 .info { display: flex; gap: 10px; align-items: flex-start; }
 .info > .ic { flex: none; color: var(--mut); margin-top: 1px; }
 .field-row { display: flex; flex-direction: column; gap: 2px; }
+
+/* A room's card (D102): the day's busy times on a strip */
+.strip { position: relative; height: 58px; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r); overflow: hidden; }
+.strip-h { position: absolute; top: 5px; font-size: 10px; color: var(--mut); transform: translateX(-50%); }
+.strip-h:first-child { transform: none; margin-left: 4px; }
+.strip-b { position: absolute; top: 22px; bottom: 8px; border-radius: 3px; border: 1px solid var(--mut);
+  background: repeating-linear-gradient(135deg, var(--mut) 0 1.5px, transparent 1.5px 6px); opacity: 0.7; }
+.strip-now { position: absolute; top: 18px; bottom: 0; width: 2px; margin-left: -1px; background: var(--acc); }

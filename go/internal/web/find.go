@@ -23,6 +23,7 @@ type Directory interface {
 	Photo(ctx context.Context, link string) (directory.Photo, error)
 	Teachers(ctx context.Context) ([]directory.Teacher, error)
 	AppFavourites(ctx context.Context) ([]directory.Hit, error)
+	Room(ctx context.Context, id string) (directory.RoomCard, error)
 	Person(ctx context.Context, email string) (directory.Person, error)
 	Lessons(ctx context.Context, kind, id string, start time.Time, days int) ([]directory.Lesson, error)
 	Buildings(ctx context.Context) ([]directory.Building, error)
@@ -38,6 +39,7 @@ func (w *WebApp) findRoutes() []route {
 		{"GET", "/find/person", false, findPerson},
 		{"GET", "/find/timetable", false, findTimetable},
 		{"GET", "/find/photo", false, findPhoto},
+		{"GET", "/find/room", false, findRoom},
 		{"GET", "/find/teachers", false, findTeachers},
 		{"GET", "/find/favourites", false, findFavourites},
 		{"POST", "/find/favourites", false, starFavourite},
@@ -97,6 +99,20 @@ func findAll(c *call) error {
 		return c.lookupError(err)
 	}
 	return c.json(found)
+}
+
+// findRoom is ?id=ruz…: a room's card, with when it is busy today and tomorrow (D102).
+func findRoom(c *call) error {
+	d, err := c.directory()
+	if err != nil {
+		return err
+	}
+	id, _ := c.query("id")
+	card, err := d.Room(c.ctx(), id)
+	if err != nil {
+		return c.lookupError(err)
+	}
+	return c.json(card)
 }
 
 func findPerson(c *call) error {
