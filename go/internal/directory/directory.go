@@ -202,14 +202,60 @@ func personHit(entry any) (Hit, bool) {
 		Role: strings.ToLower(text(item, "type")), Photo: photoOf(item)}, true
 }
 
-// Person is a person's card.
+// Person is a person's card, as HSE App X shows it.
 type Person struct {
-	Email     string `json:"email"`
-	Name      string `json:"name"`
-	Role      string `json:"role"`     // student, staff, …
-	Subtitle  string `json:"subtitle"` // HSE's description: a position, a programme
-	Timetable bool   `json:"timetable"`
-	Photo     string `json:"photo,omitempty"`
+	Email     string      `json:"email"`
+	Name      string      `json:"name"`
+	Role      string      `json:"role"`     // student, staff, …
+	Subtitle  string      `json:"subtitle"` // HSE's description: a position, a programme
+	Timetable bool        `json:"timetable"`
+	Photo     string      `json:"photo,omitempty"`
+	Birthday  string      `json:"birthday,omitempty"` // YYYY-MM-DD, or --MM-DD when HSE hides the year (most do)
+	Mobile    string      `json:"mobile,omitempty"`   // a staff member's mobile, when HSE lists it
+	Portal    string      `json:"portal,omitempty"`   // their page on hse.ru
+	Positions []Position  `json:"positions"`
+	Places    []Place     `json:"places"`
+	Studies   []Education `json:"studies"`
+}
+
+// Position is a staff member's job.
+type Position struct {
+	Title string `json:"title"` // «Доцент»
+	Unit  string `json:"unit"`  // the unit, from the top: «Учебные подразделения → Факультет …»
+	Main  bool   `json:"main"`
+	Chief *Hit   `json:"chief,omitempty"` // the unit's head
+}
+
+// Place is where a staff member works.
+type Place struct {
+	Address string `json:"address"`
+	Room    string `json:"room"`
+	Hours   string `json:"hours"`      // «10:00-18:30»
+	Kind    string `json:"hours_kind"` // «Время работы», «Время консультаций»
+	Phone   string `json:"phone"`      // the internal phone
+	Main    bool   `json:"main"`
+}
+
+// Education is a student's programme.
+type Education struct {
+	Degree  string `json:"degree"` // «Бакалавриат БПМИ261»
+	Faculty string `json:"faculty"`
+	Program string `json:"program"`
+	Group   string `json:"group"`
+	Year    int64  `json:"year"` // the year they started
+}
+
+// birthday is HSE's birth date as the card shows it: the year only when it is not the placeholder HSE puts for
+// others (55 of 60 cards on 05.12.2026 had a year before 1930).
+func birthday(value string) string {
+	at, err := time.Parse(clock.DateLayout, value)
+	if err != nil {
+		return ""
+	}
+	if at.Year() < 1930 || at.Year() > time.Now().Year() {
+		return at.Format("--01-02")
+	}
+	return at.Format(clock.DateLayout)
 }
 
 // Person is the card of a person by their email.
@@ -218,7 +264,14 @@ func (d *Directory) Person(ctx context.Context, email string) (Person, error) {
 	if !strings.Contains(email, "@") || strings.ContainsAny(email, "/?#") {
 		return Person{}, &Refused{"an email expected"}
 	}
+	var link any
+	done := make(chan struct{})
+	go func() { // the page on hse.ru, at once; a failure only leaves it out
+		defer close(done)
+		link, _ = d.API.Call(ctx, "GET", "/v3/dump/email/"+url.PathEscape(email)+"/link", nil)
+	}()
 	answer, err := d.API.Call(ctx, "GET", "/v3/dump/email/"+url.PathEscape(email), nil)
+	<-done
 	if err != nil {
 		return Person{}, err
 	}
@@ -228,11 +281,57 @@ func (d *Directory) Person(ctx context.Context, email string) (Person, error) {
 	}
 	person := Person{Email: text(item, "email"), Name: text(item, "full_name"),
 		Role: strings.ToLower(text(item, "type")), Subtitle: text(item, "description"),
-		Timetable: item["is_timetable_available"] == true, Photo: photoOf(item)}
+		Timetable: item["is_timetable_available"] == true, Photo: photoOf(item),
+		Birthday: birthday(text(item, "birth_date")), Mobile: text(item, "staff_phone_mobile"),
+		Positions: []Position{}, Places: []Place{}, Studies: []Education{}}
 	if person.Email == "" {
 		person.Email = email
 	}
+	if page, _ := link.(map[string]any); strings.HasPrefix(text(page, "url"), "https://www.hse.ru/") {
+		person.Portal = text(page, "url")
+	}
+	for _, entry := range list(item, "staff_positions") {
+		p := Position{Title: text(entry, "position_name"), Unit: text(entry, "unit_name"), Main: entry["is_main"] == true}
+		if chief, ok := entry["chief"].(map[string]any); ok {
+			if hit, ok := personHit(chief); ok && hit.ID != person.Email {
+				p.Chief = &hit
+			}
+		}
+		if p.Title != "" || p.Unit != "" {
+			person.Positions = append(person.Positions, p)
+		}
+	}
+	for _, entry := range list(item, "staff_address") {
+		place := Place{Address: text(entry, "label"), Room: text(entry, "room_code"), Hours: text(entry, "presence_time"),
+			Kind: text(entry, "presence_type"), Phone: text(entry, "phone_internal_full"), Main: entry["is_main"] == true}
+		if place.Phone == "" {
+			place.Phone = text(entry, "phone_internal_ext")
+		}
+		if place.Address != "" || place.Room != "" || place.Hours != "" || place.Phone != "" {
+			person.Places = append(person.Places, place)
+		}
+	}
+	for _, entry := range list(item, "education") {
+		person.Studies = append(person.Studies, Education{Degree: text(entry, "degree"),
+			Faculty: text(entry, "faculty_title"), Program: text(entry, "program_title"),
+			Group: text(entry, "group_title"), Year: number(entry, "start_year")})
+	}
+	// The main ones first
+	sort.SliceStable(person.Positions, func(i, j int) bool { return person.Positions[i].Main && !person.Positions[j].Main })
+	sort.SliceStable(person.Places, func(i, j int) bool { return person.Places[i].Main && !person.Places[j].Main })
 	return person, nil
+}
+
+// list is an item's list of objects.
+func list(item map[string]any, key string) []map[string]any {
+	values, _ := item[key].([]any)
+	out := []map[string]any{}
+	for _, v := range values {
+		if entry, ok := v.(map[string]any); ok {
+			out = append(out, entry)
+		}
+	}
+	return out
 }
 
 // Refused is a request the directory turns down: the text says why.

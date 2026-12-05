@@ -1030,6 +1030,11 @@ opens the search, and the search's first screen has a button to the free rooms:
   «Recent» (cards and timetables opened on the device) and «My teachers»; results are one list, a person with a
   photo or initials, a group or a room with its icon. A star is in a person's card and a group's or a room's
   timetable;
+- `GET /web/api/find/person?email=` (D101) is the whole card: photo, birthday (the year only when HSE gives a real
+  one), a staff member's mobile when listed, the page on hse.ru, the positions with their units and heads, the
+  places with their hours and internal phones, a student's programmes. `#/find/person` shows it as HSE App X does
+  (photo, role, «Write» and «Call», contacts, «About»), and adds where the person is now and their classes of the
+  coming days, with the whole timetable a tap away;
 - `GET /web/api/rooms/day?building=&date=YYYY-MM-DD` (D99): the day's pairs not over yet (the one going on from now)
   with the ids of the rooms free for each, every such room with its seats and facilities, and the numbers of the
   owner's pairs. The server asks HSE App X once per pair, all at once and unfiltered, and keeps a building's day for
@@ -1251,8 +1256,8 @@ own; Claude is an optional door, not the brain (D53).
       timetable of anyone found, and the rooms free for a window, in the web app (the magnifier in the feed's header) and the connector
       (`search_people`, `get_hse_timetable`, `find_free_rooms`).
     - 20.2 the search as in HSE App X (05.12.2026, in progress): the free rooms by pairs with «free until» (D99,
-      done); the search screen with photos, kinds, favourites, my teachers and recently opened (D100, done); next a
-      person's card and a room's card.
+      done); the search screen with photos, kinds, favourites, my teachers and recently opened (D100, done); a person's card
+      (D101, done); next a room's card.
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and

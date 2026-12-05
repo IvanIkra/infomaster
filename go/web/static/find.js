@@ -202,32 +202,96 @@ export function Find({ q, kind: kindParam, onOut }) {
 
 // --- a person ----------------------------------------------------------------------------------------------------
 
+// Where a person is today, from their timetable: in a class until its end, the next one, or none left.
+function whereNow(day, now) {
+  if (!day) return null;
+  const going = day.lessons.find((l) => l.start <= now && now < l.end);
+  const room = (l) => [l.room, far(l.building)].filter(Boolean).join(", ");
+  if (going) return { busy: true, text: t("inClassUntil", { at: hm(going.end), room: room(going) || "—" }), lesson: going };
+  const next = day.lessons.find((l) => l.start > now);
+  if (next) return { busy: false, text: t("nextClassAt", { at: hm(next.start), room: room(next) || "—" }), lesson: next };
+  return { busy: false, text: t(day.lessons.length ? "noMoreClasses" : "noClassesToday") };
+}
+
+const birthText = (b) => (b.startsWith("--") ? day("2000" + b.slice(1), { day: "numeric", month: "long" })
+  : day(b, { day: "numeric", month: "long", year: "numeric" }));
+
+function Info({ ic, children }) {
+  return html`<div class="info">${ic && icon(ic, 18)}<div style="min-width:0">${children}</div></div>`;
+}
+
+function Field({ label, children }) {
+  return html`<div class="field-row"><span class="mut small">${label}</span><div>${children}</div></div>`;
+}
+
 export function Person({ email, onOut }) {
   const { data, error } = useAsk("/find/person?email=" + encodeURIComponent(email || ""), onOut);
+  const ttPath = data && data.timetable ? "/find/timetable?" + new URLSearchParams({ kind: "person", id: data.email,
+    days: "6" }).toString() : null;
+  const { data: tt } = useAsk(ttPath, onOut);
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(data.email); setCopied(true); setTimeout(() => setCopied(false), 1500); }
     catch { /* no clipboard: the address is on screen */ }
   };
+  const item = data && { kind: "person", id: data.email, title: data.name, subtitle: data.subtitle, photo: data.photo || "" };
+  const where = tt ? whereNow(tt.days.find((d) => d.date === tt.today), tt.now) : null;
+  const coming = tt ? tt.days.filter((d) => d.lessons.length) : [];
+  const place = data && data.places[0];
+  const staff = data && (data.positions.length || data.places.length);
+
   return html`<main class="screen">
-    <${Head} kicker=${data ? role(data.role) : "HSE App X"} title=${data ? data.name : "…"}>
-      ${data && html`<${StarButton} item=${{ kind: "person", id: data.email, title: data.name, subtitle: data.subtitle,
-        photo: data.photo || "" }} onOut=${onOut} />`}
-    <//>
+    <header class="top">
+      <a class="rb" href=${backTo("#/find")} aria-label=${t("back")}>${icon(ICONS.back)}</a><div></div>
+      ${item && html`<${StarButton} item=${item} onOut=${onOut} />`}
+    </header>
     <${Failure} error=${error} />
+    ${!data && !error && html`<div class="mut small">…</div>`}
     ${data && html`
-      ${data.subtitle && html`<div class="note">${data.subtitle}</div>`}
-      <div class="box stack" style="gap:8px">
-        <span class="lab">${t("emailWord")}</span>
-        <b style="overflow-wrap:anywhere">${data.email}</b>
-        <div class="acts">
-          <button class="sec" onClick=${copy}>${copied ? t("copied") : t("copy")}</button>
-          <a class="sec" href=${"mailto:" + data.email}>${t("writeMail")}</a>
+      <div class="pcard">
+        <${Avatar} item=${item} size=${96} />
+        <div class="kicker acc">${role(data.role).toUpperCase()}</div>
+        <h1>${data.name}</h1>
+        ${data.subtitle && html`<div class="mut">${data.subtitle}</div>`}
+        <div class="acts" style="justify-content:center;width:100%">
+          <a class="btn" style="flex:1" href=${"mailto:" + data.email}>${t("writeMail")}</a>
+          ${data.mobile && html`<a class="sec" style="flex:1" href=${"tel:" + data.mobile.replace(/[^\d+]/g, "")}>${t("callWord")}</a>`}
         </div>
       </div>
-      ${data.timetable ? html`<button class="btn" onClick=${() => go("/find/tt", { kind: "person", id: data.email,
-          title: data.name })}>${mark("Class", 20)}${t("timetableWord")}</button>`
-        : html`<div class="mut small">${t("noTimetable")}</div>`}`}
+      <div class="box stack" style="gap:12px">
+        <${Info} ic='<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'>
+          <button class="linkish" style="overflow-wrap:anywhere;text-align:left" onClick=${copy}
+            title=${t("copy")}>${data.email}</button>${copied && html` <span class="mut small">${t("copied")}</span>`}<//>
+        ${place && html`<${Info} ic=${ROOM_ICON}>${[place.address, place.room && t("roomN", { n: place.room })]
+          .filter(Boolean).join(", ")}<//>`}
+        ${data.studies.map((e, i) => html`<${Info} key=${i} ic=${GROUP_ICON}>${[e.faculty, e.program,
+          e.group && e.year ? `${e.group} · ${t("sinceYear", { n: e.year })}` : e.group].filter(Boolean).join(" · ")}<//>`)}
+        ${data.portal && html`<${Info} ic=${ICONS.link}><a class="acc" href=${data.portal} target="_blank"
+          rel="noopener noreferrer">${t("portalPage")}</a><//>`}
+      </div>
+      ${where && html`<div class=${"note" + (where.busy ? "" : " mut")}><b>${where.text}</b>${where.lesson
+        && html`<div class="small">${where.lesson.title}</div>`}</div>`}
+      ${coming.length > 0 && html`<div class="feed">${coming.map((d) => html`<section key=${d.date}>
+        <div class="dh">${capital(day(d.date, { weekday: "long" }))}<span>${day(d.date, { day: "numeric", month: "long" })}</span></div>
+        ${d.lessons.map((l, i) => html`<${LessonRow} key=${i} lesson=${l} kindOf="person" />`)}
+      </section>`)}</div>`}
+      ${data.timetable ? html`<button class="sec wide" onClick=${() => go("/find/tt", { kind: "person", id: data.email,
+          title: data.name })}>${mark("Class", 20)}${t("wholeTimetable")}</button>`
+        : html`<div class="mut small">${t("noTimetable")}</div>`}
+      ${(staff || data.birthday) && html`<div class="box stack" style="gap:12px">
+        ${staff && html`<span class="lab">${t("aboutStaff")}</span>`}
+        ${data.places.map((pl, i) => html`<div key=${"p" + i} class="stack" style="gap:8px">
+          ${pl.hours && html`<${Field} label=${pl.hours_kind || t("workHours")}>${pl.hours}<//>`}
+          ${pl.phone && html`<${Field} label=${t("innerPhone")}>${pl.phone}<//>`}
+        </div>`)}
+        ${data.positions.map((p, i) => html`<div key=${"j" + i} class="stack" style="gap:8px">
+          ${p.title && html`<${Field} label=${t("positionWord")}>${p.title}<//>`}
+          ${p.unit && html`<${Field} label=${t("unitWord")}>${p.unit}<//>`}
+          ${p.chief && html`<${Field} label=${t("chiefWord")}><div class="box list" style="padding:0 10px">
+            <${ItemRow} item=${asItem.person(p.chief)} /></div><//>`}
+        </div>`)}
+        ${data.birthday && html`<${Field} label=${t("birthdayWord")}>${birthText(data.birthday)}<//>`}
+      </div>`}`}
   </main>`;
 }
 

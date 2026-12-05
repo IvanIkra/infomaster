@@ -725,6 +725,13 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D101. A person's card as in HSE App X, 05.12.2026.** The card showed a name, an email and a button to the
+  timetable. HSE's card has much more, which App X shows: `staff_positions` (position, unit, its head as a person),
+  `staff_address` (address, room, hours and their kind, internal phone), `staff_phone_mobile` for a few, `education`
+  for students, and `/link` (the page on hse.ru, asked at once with the card; only hse.ru links are shown). The birth
+  date's year is a placeholder for others (55 of 60 cards had one before 1930), so the card says the day and month,
+  as App X does, and the year only when it looks real. Beyond App X the card says where the person is now («In a
+  class until 14:20 · R205», the next class, none left) and lists their classes of the coming days.
 - **D100. The search as in HSE App X, 05.12.2026.** The owner wanted the search to look and work like HSE App X's
   (photos, kinds, favourites) with what App X lacks. Read-only calls on the owner's account showed: `avatar_url` comes
   with about half of the people in the search, a card and a class's lecturers, always on HSE's photo storage, and

@@ -70,9 +70,25 @@ func TestNoLoginComesThrough(t *testing.T) {
 func TestPerson(t *testing.T) {
 	d, _ := newDirectory()
 	person, err := d.Person(ctx, "apetrova@example.edu")
-	if err != nil || person != (Person{Email: "apetrova@example.edu", Name: "Петрова Анна Сергеевна", Role: "staff",
-		Subtitle: "Доцент", Timetable: true}) {
-		t.Fatal(person, err)
+	chief := Hit{Kind: "person", ID: "pivanov@example.edu", Title: "Иванов Пётр Ильич", Subtitle: "Заведующий кафедрой",
+		Role: "staff"}
+	want := Person{Email: "apetrova@example.edu", Name: "Петрова Анна Сергеевна", Role: "staff", Subtitle: "Доцент",
+		Timetable: true, Photo: FakePhoto, Birthday: "--04-12", Portal: "https://www.hse.ru/staff/apetrova",
+		Positions: []Position{ // the main one first
+			{Title: "Доцент", Unit: "Учебные подразделения → Факультет → Кафедра", Main: true, Chief: &chief},
+			{Title: "Ассистент", Unit: "Лаборатория"}},
+		Places: []Place{{Address: "Москва, Покровский б-р, д. 11", Room: "T922", Hours: "10:00-18:30",
+			Kind: "Время работы", Phone: "27294", Main: true}},
+		Studies: []Education{}}
+	if err != nil || !reflect.DeepEqual(person, want) {
+		t.Fatalf("%+v %v", person, err)
+	}
+	// A student: the programme; a real year is kept; a page off hse.ru is left out
+	person, err = d.Person(ctx, "ipetrov@example.edu")
+	if err != nil || person.Birthday != "2007-05-03" || person.Portal != "" || len(person.Studies) != 1 ||
+		person.Studies[0] != (Education{Degree: "Бакалавриат ТСТ101", Faculty: "Факультет тестов",
+			Program: "Тестовая программа", Group: "ТСТ101", Year: 2025}) || len(person.Positions) != 0 {
+		t.Fatalf("%+v %v", person, err)
 	}
 	var refused *Refused
 	if _, err := d.Person(ctx, "../dump/me"); !errors.As(err, &refused) {
