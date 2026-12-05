@@ -218,30 +218,22 @@ const SEATS = [0, 10, 20, 30, 50, 100];
 const FACILITY_WORDS = { FACILITY_PROJECTOR: "projector", FACILITY_COMPUTER_SEAT: "computers",
   FACILITY_WHITEBOARD: "whiteboard", FACILITY_SOCKET: "sockets" };
 
-// The windows to pick from: until the owner's next class, the next hour, and the day's pairs not over yet.
-function windows(state, date) {
-  const list = [];
-  const now = state.now;
-  const today = date === state.today;
-  const c = state.class;
-  if (today && c && c.start > now && c.start >= shift(now, 15)) {
-    list.push({ key: "mine", label: t("untilMyClass", { at: hm(c.start) }), from: now, to: c.start });
-  }
-  if (today) list.push({ key: "hour", label: t("nextHour"), from: now, to: shift(now, 60) });
-  for (const s of state.slots) {
-    const from = `${date}T${s.start}`, to = `${date}T${s.end}`;
-    if (today && to <= now) continue;
-    list.push({ key: s.start, label: `${s.start}–${s.end}`, from: today && from < now ? now : from, to });
-  }
-  return list;
+// The pairs picked: one, or a range by a tap on a second pair; "own" for the owner's own time. The day's map says
+// which rooms are free in each pair (D99), so a pick, a filter and «free until» ask nothing more.
+const within = (pick, n) => pick && pick !== "own" && n >= pick.a && n <= pick.b;
+
+// Until when a room stays free after `to`: the start of the first later pair it is busy in, else the day's end.
+function freeUntil(room, pairs, to) {
+  const busy = pairs.find((p) => p.from >= to && !p.free.includes(room.id));
+  return busy ? t("freeTill", { at: hm(busy.from) }) : t("tillDayEnd");
 }
 
 export function Rooms({ onOut }) {
   const { data: state, error: stateError } = useAsk("/rooms", onOut);
   const [building, setBuilding] = useState(null);
   const [date, setDate] = useState(null);
-  const [win, setWin] = useState(null);   // {key, from, to}; key "own" is the owner's own time, in own
-  const [own, setOwn] = useState(null);   // {from, to}: HH:MM of the chosen day
+  const [pick, setPick] = useState(null);  // {a, b}: the first and last pair numbers; "own"; null: the first pair
+  const [own, setOwn] = useState(null);    // {from, to}: HH:MM of the chosen day
   const [seats, setSeats] = useState(0);
   const [wants, setWants] = useState([]);
 
@@ -250,39 +242,58 @@ export function Rooms({ onOut }) {
     // The building of the class going on or next today; with none left today, the one chosen last time
     setBuilding(state.class ? state.building : stored(BUILDING_KEY, state.building));
     setDate(state.today);
-    setWin(windows(state, state.today)[0] || null);
   }, [state]);
 
-  const choices = state && date ? windows(state, date) : [];
-  const mine = win && win.key === "own" && own;
-  const ownWrong = mine && !(own.from && own.to && own.to > own.from);
-  const chosen = mine ? (ownWrong ? null : { key: "own", from: `${date}T${own.from}`, to: `${date}T${own.to}` })
-    : win && choices.find((w) => w.key === win.key) ? win : choices[0] || null;
-  const query = state && building && chosen ? new URLSearchParams({ building, from: chosen.from, to: chosen.to,
-    ...(seats ? { seats: String(seats) } : {}), ...(wants.length ? { facilities: wants.join(",") } : {}) }).toString() : null;
-  const { data, error, busy } = useAsk(query ? "/rooms/free?" + query : null, onOut);
+  const dayPath = state && building && date ? "/rooms/day?" + new URLSearchParams({ building, date }).toString() : null;
+  const { data: dayData, error: dayError, busy: dayBusy } = useAsk(dayPath, onOut);
+  const day = dayData && dayData.building === building && dayData.date === date ? dayData : null;
+  const pairs = day ? day.pairs : [];
+
+  const ownOn = pick === "own" && own;
+  const ownWrong = ownOn && !(own.from && own.to && own.to > own.from);
+  let sel = null;  // {a, b, from, to}
+  if (ownOn && !ownWrong) sel = { from: `${date}T${own.from}`, to: `${date}T${own.to}` };
+  else if (!ownOn && pairs.length) {
+    const a = pick && pick !== "own" && pairs.some((p) => p.n === pick.a) ? pick.a : pairs[0].n;
+    const b = pick && pick !== "own" && pick.b > a && pairs.some((p) => p.n === pick.b) ? pick.b : a;
+    const chosen = pairs.filter((p) => p.n >= a && p.n <= b);
+    sel = { a, b, from: chosen[0].from, to: chosen[chosen.length - 1].to, pairs: chosen };
+  }
+  const ownPath = ownOn && sel ? "/rooms/free?" + new URLSearchParams({ building, from: sel.from, to: sel.to }).toString()
+    : null;
+  const { data: ownData, error: ownError, busy: ownBusy } = useAsk(ownPath, onOut);
+
+  let found = null;
+  if (sel && sel.pairs && day) {
+    const ids = new Set(sel.pairs[0].free.filter((id) => sel.pairs.every((p) => p.free.includes(id))));
+    found = day.rooms.filter((r) => ids.has(r.id));
+  } else if (sel && ownData && ownData.building === building && ownData.from === sel.from && ownData.to === sel.to) {
+    found = ownData.rooms;
+  }
+  const shown = found && found.filter((r) => (!seats || r.seats >= seats) && wants.every((f) => r.has.includes(f)));
 
   const pickBuilding = (id) => { setBuilding(id); store(BUILDING_KEY, id); };
   const pickDate = (value) => {
     if (!value) return;
     setDate(value);
-    if (!mine) setWin(windows(state, value)[0] || null);
+    if (!ownOn) setPick(null);
   };
-  // Own time starts from the window chosen before, else from the next hour
+  const tap = (n) => {
+    if (!sel || !sel.pairs || sel.a !== sel.b || n === sel.a) setPick({ a: n, b: n });
+    else setPick({ a: Math.min(sel.a, n), b: Math.max(sel.a, n) });
+  };
+  // Own time starts from the pairs picked, else from now
   const pickOwn = () => {
-    if (!own) {
-      const from = chosen ? hm(chosen.from) : hm(state.now);
-      setOwn({ from, to: chosen ? hm(chosen.to) : hm(shift(state.now, 60)) });
-    }
-    setWin({ key: "own" });
+    if (!own) setOwn(sel ? { from: hm(sel.from), to: hm(sel.to) } : { from: hm(state.now), to: hm(shift(state.now, 80)) });
+    setPick("own");
   };
   const toggle = (f) => setWants(wants.includes(f) ? wants.filter((x) => x !== f) : [...wants, f]);
   const clusters = state ? [...new Set(state.buildings.map((b) => b.cluster))] : [];
-  const shown = data && query && data.building === building ? data : null;
+  const mine = day ? day.mine : [];
 
   return html`<main class="screen">
     <${Head} kicker="HSE App X" title=${t("freeRooms")} />
-    <${Failure} error=${stateError || error} />
+    <${Failure} error=${stateError || dayError || ownError} />
     ${state && building && html`<div class="stack" style="gap:10px">
       ${state.class && html`<div class="mut small">${t("yourClass", { at: hm(state.class.start), title: state.class.title })}</div>`}
       <select class="field" value=${building} aria-label=${t("buildingWord")} onChange=${(e) => pickBuilding(e.target.value)}>
@@ -298,28 +309,32 @@ export function Rooms({ onOut }) {
           ${SEATS.map((s) => html`<option key=${s} value=${String(s)}>${s ? t("seatsAtLeast", { n: s }) : t("anySeats")}</option>`)}
         </select>
       </div>
-      <div class="lenses" style="flex-wrap:wrap">${choices.map((w) => html`<button key=${w.key} class="lens"
-        aria-pressed=${!mine && chosen && chosen.key === w.key} onClick=${() => setWin(w)}>${w.label}</button>`)}
-        <button class="lens" aria-pressed=${!!mine} onClick=${pickOwn}>${t("ownTime")}</button></div>
-      ${mine && html`<div class="acts">
+      <div class="lenses" style="flex-wrap:wrap">${pairs.map((p) => html`<button key=${p.n} class="lens"
+        aria-pressed=${!ownOn && sel && within(sel, p.n)} onClick=${() => tap(p.n)}
+        title=${`${p.start}–${p.end}`}>${p.n} · ${p.now ? t("nowWord") : p.start}${mine.includes(p.n)
+          && html`<span class="acc" title=${t("yourPair")} aria-label=${t("yourPair")}>•</span>`}</button>`)}
+        ${(day || ownOn) && html`<button class="lens" aria-pressed=${!!ownOn} onClick=${pickOwn}>${t("ownTime")}</button>`}</div>
+      ${!ownOn && sel && sel.a === sel.b && pairs.length > 1 && html`<div class="mut small">${t("pairsHint")}</div>`}
+      ${ownOn && html`<div class="acts">
         <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.from} aria-label=${t("timeFrom")}
           onInput=${(e) => setOwn({ ...own, from: e.target.value })} />
         <input class="field" style="flex:1 1 100px;width:auto" type="time" value=${own.to} aria-label=${t("timeTo")}
           onInput=${(e) => setOwn({ ...own, to: e.target.value })} />
       </div>`}
       ${ownWrong && html`<div class="err small">${t("endAfterStart")}</div>`}
-      ${!mine && choices.length === 0 && html`<div class="mut small">${t("dayIsOver")}</div>`}
+      ${day && !ownOn && pairs.length === 0 && html`<div class="mut small">${t("dayIsOver")}</div>`}
       <div class="lenses" style="flex-wrap:wrap">${state.facilities.map((f) => html`<button key=${f} class="lens"
         aria-pressed=${wants.includes(f)} onClick=${() => toggle(f)}>${t(FACILITY_WORDS[f] || f)}</button>`)}</div>
     </div>`}
-    ${chosen && html`<div class="dh">${t("freeN", { n: shown ? shown.rooms.length : "…" })}
-      <span>${hm(chosen.from)}–${hm(chosen.to)}${busy ? " · …" : ""}</span></div>`}
-    ${shown && (shown.rooms.length === 0 ? html`<div class="empty">${t("noFreeRooms")}</div>`
-      : html`<div class="box list">${shown.rooms.map((r) => html`<div key=${r.id} class="row sheetrow">
+    ${sel && html`<div class="dh">${t("freeN", { n: shown ? shown.length : "…" })}
+      <span>${hm(sel.from)}–${hm(sel.to)}${dayBusy || ownBusy ? " · …" : ""}</span></div>`}
+    ${shown && (shown.length === 0 ? html`<div class="empty">${t("noFreeRooms")}</div>`
+      : html`<div class="box list">${shown.map((r) => html`<div key=${r.id} class="row sheetrow">
         <button class="row plain" onClick=${() => go("/find/tt", { kind: "room", id: r.id, title: r.name, start: date,
           days: "1" })}>
-          <div><b>${r.name}</b><div class="mut small">${[r.type, r.seats && t("seatsN", { n: r.seats }),
-            r.floor && t("floorN", { n: r.floor })].filter(Boolean).join(" · ")}</div></div></button>
+          <div><b>${r.name}</b><div class="mut small">${day && html`<span class="acc">${freeUntil(r, pairs, sel.to)}</span>
+            ${" · "}`}${[r.type, r.seats && t("seatsN", { n: r.seats }), r.floor && t("floorN", { n: r.floor })]
+            .filter(Boolean).join(" · ")}</div></div></button>
         ${r.map && html`<a class="sec sm" href=${r.map} target="_blank" rel="noopener noreferrer">${t("onMap")}</a>`}
       </div>`)}</div>`)}
   </main>`;

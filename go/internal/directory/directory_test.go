@@ -133,7 +133,7 @@ func TestBuildingsOfTheCampusByAreaKeptForADay(t *testing.T) {
 		t.Fatal(err, fake.Calls)
 	}
 	slots, err := d.Slots(ctx)
-	if err != nil || !reflect.DeepEqual(slots[:2], []Slot{{"09:30", "10:50"}, {"11:10", "12:30"}}) {
+	if err != nil || len(slots) != 7 || !reflect.DeepEqual(slots[:2], []Slot{{1, "09:30", "10:50"}, {2, "11:10", "12:30"}}) {
 		t.Fatal(slots, err)
 	}
 	if len(fake.Requests("GET /v3/dump/me")) != 1 { // the campus is kept too
@@ -149,7 +149,17 @@ func TestAFailureIsNotKept(t *testing.T) {
 		t.Fatal("no error")
 	}
 	fake.Answers["GET /rooms/grid"] = answer
-	if slots, err := d.Slots(ctx); err != nil || len(slots) != 4 {
+	if slots, err := d.Slots(ctx); err != nil || len(slots) != 7 {
+		t.Fatal(slots, err)
+	}
+}
+
+func TestSlotsOfBareStarts(t *testing.T) { // the grid as it was on 02.12.2026: starts only, 80-minute pairs
+	d, fake := newDirectory()
+	fake.Answers["GET /rooms/grid"] = map[string]any{"CAMPUS_MOS": map[string]any{
+		"grid": []any{"09:30", "bad", "13:00"}}}
+	slots, err := d.Slots(ctx)
+	if err != nil || !reflect.DeepEqual(slots, []Slot{{1, "09:30", "10:50"}, {3, "13:00", "14:20"}}) {
 		t.Fatal(slots, err)
 	}
 }
@@ -174,8 +184,8 @@ func TestFreeRooms(t *testing.T) {
 	if !reflect.DeepEqual(names, []string{"D102", "D1010", "R205", "R1010"}) {
 		t.Fatal(names)
 	}
-	if rooms[0] != (Room{ID: "ruz986", Name: "D102", Type: "Семинарская", Seats: 22, Floor: 1,
-		Map: "https://navigation.hse.ru/preview/room/59.png"}) {
+	if !reflect.DeepEqual(rooms[0], Room{ID: "ruz986", Name: "D102", Type: "Семинарская", Seats: 22, Floor: 1,
+		Map: "https://navigation.hse.ru/preview/room/59.png", Has: []string{"FACILITY_PROJECTOR"}}) {
 		t.Fatalf("%+v", rooms[0])
 	}
 	if rooms[1].Map != "" || rooms[2].Seats != 0 { // a picture from elsewhere is not linked
@@ -212,5 +222,91 @@ func TestBuildingForAClassMark(t *testing.T) {
 	around, err := d.Where(ctx) // no timetable: home
 	if err != nil || around.Building != HomeBuilding || around.Class != nil {
 		t.Fatal(around, err)
+	}
+}
+
+func TestPresentFacilities(t *testing.T) { // as the API's own filter counted them on 05.12.2026
+	for _, c := range []struct {
+		facility map[string]any
+		want     bool
+	}{{map[string]any{"boolean_value": true}, true}, {map[string]any{"boolean_value": false}, false},
+		{map[string]any{"string_value": "8"}, true}, {map[string]any{"string_value": "0"}, false},
+		{map[string]any{"string_value": "Две - три штуки"}, true}, {map[string]any{"string_value": nil}, false},
+		{map[string]any{}, false}} {
+		if present(c.facility) != c.want {
+			t.Fatal(c.facility)
+		}
+	}
+}
+
+func TestDayByPairs(t *testing.T) {
+	fake := NewFake()
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, clock.TZ)
+	d := New(fake, nil, func() time.Time { return now })
+	day, err := d.Day(ctx, "58", "2026-10-20")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Pair 1 is over; pair 2 goes on and is asked from now
+	if len(day.Pairs) != 6 || day.Pairs[0].N != 2 || !day.Pairs[0].Now || day.Pairs[0].From != "2026-10-20T12:00" ||
+		day.Pairs[0].To != "2026-10-20T12:30" || day.Pairs[1].Now || day.Pairs[1].From != "2026-10-20T13:00" {
+		t.Fatalf("%+v", day.Pairs)
+	}
+	free := map[int][]string{}
+	for _, p := range day.Pairs {
+		free[p.N] = p.Free
+	}
+	if !reflect.DeepEqual(free[3], []string{"ruz986", "ruz990", "ruz987", "ruz1010"}) ||
+		!reflect.DeepEqual(free[4], []string{"ruz986", "ruz990", "ruz987"}) ||
+		!reflect.DeepEqual(free[5], []string{"ruz990", "ruz987", "ruz1010"}) {
+		t.Fatal(free)
+	}
+	if len(day.Rooms) != 4 || day.Rooms[0].Name != "D102" || len(day.Mine) != 0 {
+		t.Fatalf("%+v", day)
+	}
+	for _, c := range fake.Requests("POST /rooms/free") { // unfiltered
+		if c.Body["capacity_gte"] != 0.0 || len(c.Body["facilities"].([]any)) != 0 {
+			t.Fatal(c.Body)
+		}
+	}
+	// Kept for five minutes
+	asked := len(fake.Requests("POST /rooms/free"))
+	if _, err := d.Day(ctx, "58", "2026-10-20"); err != nil || len(fake.Requests("POST /rooms/free")) != asked {
+		t.Fatal(err, len(fake.Requests("POST /rooms/free")))
+	}
+	now = now.Add(DayKeep)
+	if day, err = d.Day(ctx, "58", "2026-10-20"); err != nil || len(fake.Requests("POST /rooms/free")) != asked+6 ||
+		day.Pairs[0].From != "2026-10-20T12:05" {
+		t.Fatal(err, len(fake.Requests("POST /rooms/free")), day.Pairs[0])
+	}
+	// Another day: all its pairs; a failure is not kept
+	fake.Answers["POST /rooms/free"] = &hseapp.HTTPError{Status: 503, Message: "Service Unavailable"}
+	if _, err := d.Day(ctx, "58", "2026-10-21"); err == nil {
+		t.Fatal("no error")
+	}
+	delete(fake.Answers, "POST /rooms/free")
+	if day, err = d.Day(ctx, "58", "2026-10-21"); err != nil || len(day.Pairs) != 7 || day.Pairs[0].Now {
+		t.Fatal(err, day.Pairs)
+	}
+	var refused *Refused
+	for _, bad := range [][2]string{{"", "2026-10-21"}, {"58", "2026-10-19"}, {"58", "2026-11-20"}, {"58", "21.10"}} {
+		if _, err := d.Day(ctx, bad[0], bad[1]); !errors.As(err, &refused) {
+			t.Fatal(bad, err)
+		}
+	}
+}
+
+func TestDaysKeptAreBounded(t *testing.T) {
+	now := time.Date(2026, 10, 20, 8, 0, 0, 0, clock.TZ)
+	d := New(NewFake(), nil, func() time.Time { return now })
+	for i := 0; i <= MaxDays; i++ {
+		for _, b := range []string{"58", "12"} {
+			if _, err := d.Day(ctx, b, now.AddDate(0, 0, i).Format(clock.DateLayout)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(d.days) != DaysKept {
+		t.Fatal(len(d.days))
 	}
 }

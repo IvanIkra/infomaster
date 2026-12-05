@@ -7,14 +7,19 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/IvanIkra/infomaster/go/internal/clock"
 )
 
 // Fake is HSE App X's API for tests: canned answers by "METHOD path" (the path without its query, or with it when a
 // key has one), shaped as the real API answers, with made-up people. Calls records every request.
 type Fake struct {
 	Answers map[string]any // "GET /v3/dump/search": a decoded JSON value, or an error to fail with
-	mu      sync.Mutex
-	Calls   []FakeCall
+	// Hooks answer by the request's body when Answers has none: "POST /rooms/free" by the window
+	Hooks map[string]func(body map[string]any) any
+	mu    sync.Mutex
+	Calls []FakeCall
 }
 
 // FakeCall is one request the fake got.
@@ -34,6 +39,9 @@ func (f *Fake) Call(_ context.Context, method, path string, body any) (any, erro
 	f.Calls = append(f.Calls, FakeCall{method, path, decoded})
 	f.mu.Unlock()
 	answer, ok := f.Answers[method+" "+path]
+	if hook := f.Hooks[method+" "+path]; hook != nil && !ok {
+		answer, ok = hook(decoded), true
+	}
 	if !ok {
 		bare, _, _ := strings.Cut(path, "?")
 		if answer, ok = f.Answers[method+" "+bare]; !ok {
@@ -67,10 +75,30 @@ func (f *Fake) Requests(prefix string) []FakeCall {
 	return out
 }
 
-// NewFake answers as HSE App X did when D93 and D94 were made, with made-up people and groups.
+// NewFake answers as HSE App X did when D93 and D94 were made (the grid as on 05.12.2026), with made-up people and
+// groups. The free rooms depend on the window: R1010 is busy 14:40–16:00, D102 from 16:20, D1010 9:30–10:50 (Moscow,
+// any day), R205 never.
 func NewFake() *Fake {
 	pokrovka := map[string]any{"id": "pokrovka", "name": "Покровка"}
-	return &Fake{Answers: map[string]any{
+	rooms := []any{
+		room("ruz1010", "R1010", 120, 10, "https://navigation.hse.ru/preview/room/1.png"),
+		room("ruz986", "D102", 22, 1, "https://navigation.hse.ru/preview/room/59.png"),
+		room("ruz990", "D1010", 30, 10, "https://evil.example/x.png"),
+		room("ruz987", "R205", 0, 2, ""),
+	}
+	busy := map[string][2]int{"ruz1010": {14*60 + 40, 16 * 60}, "ruz986": {16*60 + 20, 24 * 60},
+		"ruz990": {9*60 + 30, 10*60 + 50}}
+	return &Fake{Hooks: map[string]func(map[string]any) any{"POST /rooms/free": func(body map[string]any) any {
+		from, to := minuteOfDay(body["date_from"]), minuteOfDay(body["date_to"])
+		free := []any{}
+		for _, r := range rooms {
+			b, ok := busy[r.(map[string]any)["id"].(string)]
+			if !ok || to <= b[0] || from >= b[1] {
+				free = append(free, r)
+			}
+		}
+		return map[string]any{"rooms": free, "filters": map[string]any{"capacity": map[string]any{"max": 240}}}
+	}}, Answers: map[string]any{
 		"GET /v3/dump/search": []any{
 			map[string]any{"id": "lk100", "full_name": "Петрова Анна Сергеевна", "email": "apetrova@example.edu",
 				"has_phone": false, "type": "STAFF", "description": "Доцент"},
@@ -113,16 +141,22 @@ func NewFake() *Fake {
 			}},
 		},
 		"GET /rooms/grid": map[string]any{
-			"CAMPUS_MOS": map[string]any{"timezone_offset": 3, "grid": []any{"09:30", "11:10", "13:00", "14:40"}},
-			"CAMPUS_SPB": map[string]any{"timezone_offset": 3, "grid": []any{"08:00"}},
+			"CAMPUS_MOS": map[string]any{"timezone_offset": 3, "grid": []any{
+				[]any{"09:30", "10:50"}, []any{"11:10", "12:30"}, []any{"13:00", "14:20"}, []any{"14:40", "16:00"},
+				[]any{"16:20", "17:40"}, []any{"18:10", "19:30"}, []any{"19:40", "21:00"}}},
+			"CAMPUS_SPB": map[string]any{"timezone_offset": 3, "grid": []any{[]any{"08:00", "09:20"}}},
 		},
-		"POST /rooms/free": map[string]any{"rooms": []any{
-			room("ruz1010", "R1010", 120, 10, "https://navigation.hse.ru/preview/room/1.png"),
-			room("ruz986", "D102", 22, 1, "https://navigation.hse.ru/preview/room/59.png"),
-			room("ruz990", "D1010", 30, 10, "https://evil.example/x.png"),
-			room("ruz987", "R205", 0, 2, ""),
-		}, "filters": map[string]any{"capacity": map[string]any{"max": 240}}},
 	}}
+}
+
+// minuteOfDay is an ISO UTC time's minute of the Moscow day; -1 for none.
+func minuteOfDay(value any) int {
+	at, err := time.Parse(time.RFC3339, fmt.Sprint(value))
+	if err != nil {
+		return -1
+	}
+	at = at.In(clock.TZ)
+	return at.Hour()*60 + at.Minute()
 }
 
 func lesson(start, end, discipline, kind, room string, roomID int, building string) map[string]any {

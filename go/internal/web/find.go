@@ -25,6 +25,7 @@ type Directory interface {
 	Buildings(ctx context.Context) ([]directory.Building, error)
 	Slots(ctx context.Context) ([]directory.Slot, error)
 	FreeRooms(ctx context.Context, w directory.Wanted) ([]directory.Room, error)
+	Day(ctx context.Context, building, date string) (directory.Day, error)
 	Where(ctx context.Context) (directory.Around, error)
 }
 
@@ -35,6 +36,7 @@ func (w *WebApp) findRoutes() []route {
 		{"GET", "/find/timetable", false, findTimetable},
 		{"GET", "/rooms", false, roomsState},
 		{"GET", "/rooms/free", false, roomsFree},
+		{"GET", "/rooms/day", false, roomsDay},
 	}
 }
 
@@ -177,6 +179,22 @@ func roomsState(c *call) error {
 	return c.json(httpx.Object{{Key: "buildings", Value: buildings}, {Key: "building", Value: around.Building},
 		{Key: "class", Value: around.Class}, {Key: "slots", Value: slots}, {Key: "today", Value: dateOf(now)},
 		{Key: "now", Value: isoMinutes(now)}, {Key: "facilities", Value: directory.Facilities}})
+}
+
+// roomsDay is ?building=&date=YYYY-MM-DD: the rooms free in each pair of the day not over yet, and the owner's
+// pairs (D99).
+func roomsDay(c *call) error {
+	d, err := c.directory()
+	if err != nil {
+		return err
+	}
+	building, _ := c.query("building")
+	date, _ := c.query("date")
+	day, err := d.Day(c.ctx(), building, date)
+	if err != nil {
+		return c.lookupError(err)
+	}
+	return c.json(day)
 }
 
 // roomsFree is ?building=&from=&to= (Moscow local YYYY-MM-DDTHH:MM) [&seats=N][&facilities=A,B]: the rooms free

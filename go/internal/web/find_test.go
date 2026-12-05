@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -90,7 +91,7 @@ func TestRoomsStartFromTheNextClass(t *testing.T) {
 	state := decoded(t, r.Body.String())
 	class := state["class"].(map[string]any)
 	if state["building"] != "58" || class["start"] != "2026-10-20T13:00" || state["now"] != "2026-10-20T12:00" ||
-		len(state["buildings"].([]any)) != 3 || len(state["slots"].([]any)) != 4 {
+		len(state["buildings"].([]any)) != 3 || len(state["slots"].([]any)) != 7 {
 		t.Fatal(state)
 	}
 	// On Friday morning the class is in the other building of Pokrovka
@@ -130,6 +131,30 @@ func TestFreeRooms(t *testing.T) {
 		"building=58&from=2026-10-20T13:00&to=2026-10-20T14:00&seats=-1",
 		"building=58&from=2026-10-20T13:00&to=2026-10-20T14:00&facilities=POOL"} {
 		if r = h.call("GET", "/rooms/free?"+bad, nil, req{token: token}); r.Code != 400 {
+			t.Fatal(bad, r.Code, r.Body)
+		}
+	}
+}
+
+func TestRoomsDay(t *testing.T) {
+	h, fake, token := directoryHarness(t)
+	r := h.call("GET", "/rooms/day?building=58&date=2026-10-20", nil, req{token: token})
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body)
+	}
+	day := decoded(t, r.Body.String())
+	pairs := day["pairs"].([]any)
+	first := pairs[0].(map[string]any)
+	// 12:00: pair 2 goes on; the owner's Algebra is pair 3
+	if len(pairs) != 6 || first["n"] != 2.0 || first["now"] != true || first["from"] != "2026-10-20T12:00" ||
+		len(day["rooms"].([]any)) != 4 || fmt.Sprint(day["mine"]) != "[3]" {
+		t.Fatal(day)
+	}
+	if len(fake.Requests("POST /rooms/free")) != 6 {
+		t.Fatal(fake.Calls)
+	}
+	for _, bad := range []string{"building=58", "building=58&date=2026-10-19", "date=2026-10-20"} {
+		if r = h.call("GET", "/rooms/day?"+bad, nil, req{token: token}); r.Code != 400 {
 			t.Fatal(bad, r.Code, r.Body)
 		}
 	}

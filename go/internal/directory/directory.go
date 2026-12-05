@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,8 +33,10 @@ const (
 	PairLength   = 80 * time.Minute
 	HomeBuilding = "58" // Pokrovsky Boulevard 11: the owner's building, and the one a class without a mark is in (D87)
 	HomeCampus   = "CAMPUS_MOS"
-	KeepFor      = 24 * time.Hour // the buildings, the grid and the campus
-	MinQuery     = 2              // characters a search needs
+	KeepFor      = 24 * time.Hour  // the buildings, the grid and the campus
+	MinQuery     = 2               // characters a search needs
+	DayKeep      = 5 * time.Minute // a day's free rooms by pair
+	DaysKept     = 16              // days of free rooms kept at most
 )
 
 // Caller is HSE App X's API (hseapp.HseApp.Call).
@@ -54,6 +57,7 @@ type Directory struct {
 	buildings kept
 	grid      kept
 	campus    kept
+	days      map[string]kept // a building's day of free rooms by pair, by "building date"
 }
 
 type kept struct {
@@ -370,13 +374,15 @@ func (d *Directory) Campus(ctx context.Context) (string, error) {
 	return value.(string), nil
 }
 
-// Slot is a pair of the grid: Moscow local HH:MM.
+// Slot is a pair of the grid: its number in the day and Moscow local HH:MM.
 type Slot struct {
+	N     int    `json:"n"` // 1 for the first pair, as the timetable numbers its classes
 	Start string `json:"start"`
 	End   string `json:"end"`
 }
 
-// Slots are the pairs of the owner's campus, by their starts in the grid; a pair is 80 minutes.
+// Slots are the pairs of the owner's campus, in the grid's order. The grid gives each pair as [start, end]; a bare
+// start (as it did on 02.12.2026) makes an 80-minute pair.
 func (d *Directory) Slots(ctx context.Context) ([]Slot, error) {
 	value, err := d.cached(ctx, &d.grid, func(ctx context.Context) (any, error) {
 		answer, err := d.API.Call(ctx, "GET", "/rooms/grid", nil)
@@ -391,12 +397,23 @@ func (d *Directory) Slots(ctx context.Context) ([]Slot, error) {
 		grid, _ := grids[campus].(map[string]any)
 		starts, _ := grid["grid"].([]any)
 		slots := []Slot{}
-		for _, s := range starts {
-			begin, err := time.Parse("15:04", fmt.Sprint(s))
+		for i, s := range starts {
+			first, last := fmt.Sprint(s), ""
+			if pair, ok := s.([]any); ok && len(pair) > 0 {
+				first = fmt.Sprint(pair[0])
+				if len(pair) > 1 {
+					last = fmt.Sprint(pair[1])
+				}
+			}
+			begin, err := time.Parse("15:04", first)
 			if err != nil {
 				continue
 			}
-			slots = append(slots, Slot{Start: begin.Format("15:04"), End: begin.Add(PairLength).Format("15:04")})
+			end, err := time.Parse("15:04", last)
+			if err != nil || !end.After(begin) {
+				end = begin.Add(PairLength)
+			}
+			slots = append(slots, Slot{N: i + 1, Start: begin.Format("15:04"), End: end.Format("15:04")})
 		}
 		return slots, nil
 	})
@@ -408,12 +425,13 @@ func (d *Directory) Slots(ctx context.Context) ([]Slot, error) {
 
 // Room is a room free for the whole window.
 type Room struct {
-	ID    string `json:"id"`   // "ruz986": its timetable
-	Name  string `json:"name"` // «D102»
-	Type  string `json:"type"` // «Семинарская»
-	Seats int64  `json:"seats"`
-	Floor int64  `json:"floor"`
-	Map   string `json:"map"` // a picture of where it is on its floor (navigation.hse.ru); "" for none
+	ID    string   `json:"id"`   // "ruz986": its timetable
+	Name  string   `json:"name"` // «D102»
+	Type  string   `json:"type"` // «Семинарская»
+	Seats int64    `json:"seats"`
+	Floor int64    `json:"floor"`
+	Map   string   `json:"map"` // a picture of where it is on its floor (navigation.hse.ru); "" for none
+	Has   []string `json:"has"` // of Facilities, those it has
 }
 
 // Facilities are what a room may be asked to have, by the API's names.
@@ -446,9 +464,15 @@ func (d *Directory) FreeRooms(ctx context.Context, w Wanted) ([]Room, error) {
 		}
 		facilities = append(facilities, f)
 	}
+	return d.free(ctx, w.Building, w.From, w.To, max(w.Seats, 0), facilities)
+}
+
+// free asks HSE App X for the rooms free for the whole of from–to, by name.
+func (d *Directory) free(ctx context.Context, building string, from, to time.Time, seats int64,
+	facilities []string) ([]Room, error) {
 	answer, err := d.API.Call(ctx, "POST", "/rooms/free", map[string]any{
-		"building_id": w.Building, "date_from": w.From.UTC().Format(time.RFC3339),
-		"date_to": w.To.UTC().Format(time.RFC3339), "capacity_gte": max(w.Seats, 0), "facilities": facilities})
+		"building_id": building, "date_from": from.UTC().Format(time.RFC3339),
+		"date_to": to.UTC().Format(time.RFC3339), "capacity_gte": seats, "facilities": facilities})
 	if err != nil {
 		return nil, err
 	}
@@ -469,14 +493,182 @@ func (d *Directory) FreeRooms(ctx context.Context, w Wanted) ([]Room, error) {
 		all, _ := item["facilities"].([]any)
 		for _, f := range all {
 			facility, _ := f.(map[string]any)
-			if text(facility, "type") == "FACILITY_SEAT" {
+			kind := text(facility, "type")
+			if kind == "FACILITY_SEAT" {
 				room.Seats, _ = strconv.ParseInt(strings.TrimSpace(text(facility, "string_value")), 10, 64)
 			}
+			if slices.Contains(Facilities, kind) && present(facility) {
+				room.Has = append(room.Has, kind)
+			}
+		}
+		if room.Has == nil {
+			room.Has = []string{}
 		}
 		rooms = append(rooms, room)
 	}
 	sort.SliceStable(rooms, func(i, j int) bool { return natural(rooms[i].Name, rooms[j].Name) })
 	return rooms, nil
+}
+
+// present: a facility a room has, as /rooms/free filters by it: true, or a value that is not empty or "0" (sockets
+// "8", a whiteboard «Одна штука»). Checked against the API's own filter on 05.12.2026.
+func present(facility map[string]any) bool {
+	if yes, ok := facility["boolean_value"].(bool); ok {
+		return yes
+	}
+	value := strings.TrimSpace(text(facility, "string_value"))
+	return value != "" && value != "0"
+}
+
+// Pair is a pair of a day with the rooms free for all of it.
+type Pair struct {
+	Slot
+	From string   `json:"from"` // the window asked, Moscow local YYYY-MM-DDTHH:MM: the start, now for the pair going on
+	To   string   `json:"to"`
+	Now  bool     `json:"now"`  // going on
+	Free []string `json:"free"` // the ids of the rooms free for all of the window
+}
+
+// Day is a building's day of free rooms by pair: the screen picks pairs, filters and tells until when a room stays
+// free without asking again.
+type Day struct {
+	Building string `json:"building"`
+	Date     string `json:"date"`
+	Pairs    []Pair `json:"pairs"` // the pairs not over yet
+	Rooms    []Room `json:"rooms"` // every room free in one of them, by name
+	Mine     []int  `json:"mine"`  // the numbers of the pairs the owner has a class in
+}
+
+// Day asks HSE App X for the rooms free in each pair of a day not over yet, all pairs at once, unfiltered; a
+// building's day is kept for DayKeep. The date is Moscow's YYYY-MM-DD, from today to MaxDays ahead.
+func (d *Directory) Day(ctx context.Context, building, date string) (Day, error) {
+	if pytext.Strip(building) == "" {
+		return Day{}, &Refused{"building: an id"}
+	}
+	now := d.Now().In(clock.TZ).Truncate(time.Minute)
+	midnight, err := time.ParseInLocation(clock.DateLayout, date, clock.TZ)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, clock.TZ)
+	if err != nil || midnight.Before(today) || midnight.After(today.AddDate(0, 0, MaxDays)) {
+		return Day{}, &Refused{fmt.Sprintf("date: YYYY-MM-DD, today to %d days ahead", MaxDays)}
+	}
+	slots, err := d.Slots(ctx)
+	if err != nil {
+		return Day{}, err
+	}
+	key := building + " " + date
+	d.mu.Lock()
+	held, ok := d.days[key]
+	d.mu.Unlock()
+	var day Day
+	if ok && now.Sub(held.at) < DayKeep {
+		day = held.value.(Day)
+	} else {
+		if day, err = d.askDay(ctx, building, midnight, now, slots); err != nil {
+			return Day{}, err
+		}
+		d.keepDay(key, day, now)
+	}
+	day.Mine = d.mine(midnight, slots)
+	return day, nil
+}
+
+func (d *Directory) askDay(ctx context.Context, building string, midnight, now time.Time, slots []Slot) (Day, error) {
+	day := Day{Building: building, Date: midnight.Format(clock.DateLayout), Pairs: []Pair{}, Rooms: []Room{}}
+	at := func(hm string) time.Time {
+		t, _ := time.Parse("15:04", hm)
+		return midnight.Add(time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute)
+	}
+	for _, s := range slots {
+		from, to := at(s.Start), at(s.End)
+		if !to.After(now) {
+			continue
+		}
+		pair := Pair{Slot: s, To: to.Format(minuteLayout)}
+		if from.Before(now) {
+			from, pair.Now = now, true
+		}
+		pair.From = from.Format(minuteLayout)
+		day.Pairs = append(day.Pairs, pair)
+	}
+	lists := make([][]Room, len(day.Pairs))
+	errs := make([]error, len(day.Pairs))
+	var wg sync.WaitGroup
+	for i, p := range day.Pairs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			from, _ := time.ParseInLocation(minuteLayout, p.From, clock.TZ)
+			to, _ := time.ParseInLocation(minuteLayout, p.To, clock.TZ)
+			lists[i], errs[i] = d.free(ctx, building, from, to, 0, []string{})
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return Day{}, err
+		}
+	}
+	byID := map[string]Room{}
+	for i, list := range lists {
+		day.Pairs[i].Free = []string{}
+		for _, r := range list {
+			day.Pairs[i].Free = append(day.Pairs[i].Free, r.ID)
+			byID[r.ID] = r
+		}
+	}
+	for _, r := range byID {
+		day.Rooms = append(day.Rooms, r)
+	}
+	sort.SliceStable(day.Rooms, func(i, j int) bool { return natural(day.Rooms[i].Name, day.Rooms[j].Name) })
+	return day, nil
+}
+
+// keepDay keeps a day for DayKeep, DaysKept days at most: the stale go first, else the oldest.
+func (d *Directory) keepDay(key string, day Day, now time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.days == nil {
+		d.days = map[string]kept{}
+	}
+	for k, v := range d.days {
+		if now.Sub(v.at) >= DayKeep {
+			delete(d.days, k)
+		}
+	}
+	for len(d.days) >= DaysKept {
+		oldest := ""
+		for k, v := range d.days {
+			if oldest == "" || v.at.Before(d.days[oldest].at) {
+				oldest = k
+			}
+		}
+		delete(d.days, oldest)
+	}
+	d.days[key] = kept{value: day, at: now}
+}
+
+// mine are the numbers of a day's pairs the owner has a class in (not cancelled), from the timetable.
+func (d *Directory) mine(midnight time.Time, slots []Slot) []int {
+	numbers := []int{}
+	if d.Schedule == nil {
+		return numbers
+	}
+	entries, err := d.Schedule.ClassEntries()
+	if err != nil {
+		return numbers
+	}
+	date := midnight.Format(clock.DateLayout)
+	for _, s := range slots {
+		begin, _ := time.ParseInLocation(minuteLayout, date+"T"+s.Start, clock.TZ)
+		end, _ := time.ParseInLocation(minuteLayout, date+"T"+s.End, clock.TZ)
+		for _, e := range entries {
+			if !e.Cancelled && !e.AllDay && e.Start.Before(end) && e.End.After(begin) {
+				numbers = append(numbers, s.N)
+				break
+			}
+		}
+	}
+	return numbers
 }
 
 // Around is where the free rooms start: the building of the class going on or the next one today, else home.

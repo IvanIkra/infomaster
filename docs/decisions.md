@@ -725,6 +725,18 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D99. Free rooms by pairs, 05.12.2026.** D94 asked HSE App X once per window, and a window was a ready one
+  («Until my class», «Next hour», a pair) or the owner's own time; the screen never said until when a room stays
+  free. Besides, `GET /rooms/grid` now gives each pair as `[start, end]`, so the bare starts D94 read gave no pairs
+  at all. Now the grid is read either way and its pairs are numbered as the timetable numbers classes (1 is 9:30 in
+  Moscow). Opening a day asks `POST /rooms/free` once for each pair not over yet (from now for the one going on),
+  all at once and with no filter, and keeps the answer for 5 minutes; nothing runs in the background or is stored.
+  The screen picks a pair or a range of pairs (the rooms free in all of them), filters by seats and facilities on
+  the device (a facility counts when it is true or its value is not empty or "0", which matched the API's own
+  filter on all 28 rooms tried) and says «free until» the start of the first later pair the room is busy in, else
+  the end of the day. The cost is a pair's precision: a booking only in a break is missed (a room's card, with its
+  exact busy times, is next). «Own time» stays, last, with its own request; «Until my class» and «Next hour» go.
+  The connector's `find_free_rooms` keeps its window.
 - **D98. The Even Hub plugin's package, 05.12.2026.** The other half of D97: `evenhub/`, a Vite and TypeScript page
   with the SDK 0.0.16 packed by the CLI into one `.ehpk` (Even app 2.5.0 or later; `min_app_version` says so, since
   the CLI would stamp only the SDK's own floor, 2.2.10). Three parts, one package:
@@ -819,7 +831,7 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   is left out), with their seats, type, floor and a picture of where they are. The window starts from the owner's
   day: «Until my class at …» from now to the next class, «Next hour», and the pairs of the campus's grid
   (`GET /rooms/grid`, 80 minutes each) not over yet; another day lists its pairs. «Own time» (05.12.2026) takes any
-  window of the day, from and to, when a ready one doesn't fit: a few pairs in a row, an evening. The building is
+  window of the day, from and to, when a ready one doesn't fit; the windows are pairs since D99. The building is
   the one of the class going on or next today, found by D87's mark in the buildings' names (Pokrovka without one),
   else the one the device chose last. Only the buildings of an area are listed: the campus's list has partners'
   offices and institutes too. A room's timetable says until when it stays free. The connector's `find_free_rooms`

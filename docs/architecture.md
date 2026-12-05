@@ -1017,13 +1017,20 @@ opens the search, and the search's first screen has a button to the free rooms:
   N days (up to 14) from `start`, every day listed; `#/find/tt` turns the weeks (or days) and names the lecturers as
   links to their cards. A room's timetable says whether it is free now and until when;
 - `GET /web/api/rooms`: the buildings of the owner's campus by area (Покровка, Мясницкая…: partners' offices left
-  out), the pairs of the grid (80 minutes from each start), and where to start: the building of the class going on or
-  next today (D87's mark, Pokrovka without one), else home, or on the device the one chosen last;
+  out), the pairs of the grid (numbered, as the grid gives their start and end), and where to start: the building of
+  the class going on or next today (D87's mark, Pokrovka without one), else home, or on the device the one chosen
+  last;
+- `GET /web/api/rooms/day?building=&date=YYYY-MM-DD` (D99): the day's pairs not over yet (the one going on from now)
+  with the ids of the rooms free for each, every such room with its seats and facilities, and the numbers of the
+  owner's pairs. The server asks HSE App X once per pair, all at once and unfiltered, and keeps a building's day for
+  5 minutes (16 days at most);
 - `GET /web/api/rooms/free?building=&from=&to=[&seats=N][&facilities=A,B]`: the rooms free for the whole window
   (Moscow local `YYYY-MM-DDTHH:MM`, 16 hours at most) with their type, seats, floor and the picture of their place on
-  the floor (a link to `navigation.hse.ru`, which the CSP keeps out of the page). `#/rooms` offers «Until my class at
-  …», «Next hour», the day's pairs not over yet and «Own time» (from and to, any hours of the day), another day,
-  the size and a projector, computers, a whiteboard or sockets; a room opens its timetable for that day.
+  the floor (a link to `navigation.hse.ru`, which the CSP keeps out of the page). `#/rooms` offers the day's pairs
+  («2 · now», a dot on the owner's) and «Own time» (from and to, any hours of the day), another day, the size and a
+  projector, computers, a whiteboard or sockets. A tap picks a pair, a tap on another one the pairs between; the
+  rooms free in all of them, filtered on the device, each with «free until» the start of the first later pair it is
+  busy in. Only «Own time» asks `rooms/free`. A room opens its timetable for that day.
 
 Without a login of HSE App X these answer 409 with a way to «Machine → HSE App X»; an error of HSE App X is a 502.
 
@@ -1233,6 +1240,9 @@ own; Claude is an optional door, not the brain (D53).
     - 20.1 people, groups, rooms and free rooms (done, D93, D94): a search of HSE App X's directory with the
       timetable of anyone found, and the rooms free for a window, in the web app (the magnifier in the feed's header) and the connector
       (`search_people`, `get_hse_timetable`, `find_free_rooms`).
+    - 20.2 the search as in HSE App X (05.12.2026, in progress): the free rooms by pairs with «free until» (D99,
+      done); next the search screen with photos, kinds, favourites, my teachers and recently opened, a person's card
+      and a room's card.
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and
