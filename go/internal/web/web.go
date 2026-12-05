@@ -66,10 +66,11 @@ type WebApp struct {
 	Quick *Quick // with Data
 	// Connector is the service's connector: the owner's changes are its tools, journaled with undo. Set it before
 	// Attach.
-	Connector *connector.Connector
-	Auth      *Auth
-	Push      *Push
-	Notifier  *Notifier
+	Connector  *connector.Connector
+	Favourites *Favourites // the search's stars (D100)
+	Auth       *Auth
+	Push       *Push
+	Notifier   *Notifier
 	// Parts are the services «Machine» and the shelves read; set them before the port serves.
 	Parts Parts
 
@@ -111,6 +112,9 @@ func New(env config.Env, s *store.Store, sendCode func(context.Context, string) 
 		return nil, err
 	}
 	if w.Push, err = NewPush(s, env.PublicURL, seconds); err != nil {
+		return nil, err
+	}
+	if w.Favourites, err = NewFavourites(s); err != nil {
 		return nil, err
 	}
 	w.Notifier = NewNotifier(w.Push, lang)
@@ -434,6 +438,17 @@ func (w *WebApp) Attach(mux *http.ServeMux) {
 	routes = append(routes, w.findRoutes()...)
 	for _, rt := range routes {
 		mux.Handle(rt.method+" /web/api"+rt.path, wrap(w.guarded(rt)))
+	}
+	if w.Connector != nil && w.Favourites != nil {
+		w.Connector.Registry.Op("_star", func(_ *tools.Context, args map[string]any) (tools.Output, error) {
+			v, err := favouriteOf(args)
+			if err != nil {
+				return tools.Output{}, err
+			}
+			on, _ := args["on"].(bool)
+			_, err = w.Favourites.star(v, on)
+			return tools.Output{}, err
+		})
 	}
 	if w.Connector != nil && w.Check != nil {
 		w.Connector.Registry.Op("_ask_again", func(_ *tools.Context, args map[string]any) (tools.Output, error) {

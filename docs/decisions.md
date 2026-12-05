@@ -725,6 +725,20 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D100. The search as in HSE App X, 05.12.2026.** The owner wanted the search to look and work like HSE App X's
+  (photos, kinds, favourites) with what App X lacks. Read-only calls on the owner's account showed: `avatar_url` comes
+  with about half of the people in the search, a card and a class's lecturers, always on HSE's photo storage, and
+  the storage sends pictures as octet-stream; the search takes `type=STUDENT|STAFF`; App X's favourites
+  (`/v3/dump/favourites/me`) are people only, and its «recent» is kept on the phone. So:
+  - Photos come through the server, from that storage only, typed by their bytes, held in memory: the CSP stays
+    `img-src 'self'`, and the phone asks nothing of other hosts.
+  - The chips narrow the search to students, staff, groups or rooms, as in App X.
+  - The favourites are infomaster's own (people, groups and rooms), in `web_favourites`; a star and its removal go
+    into the connector's journal with their undo, as the app's other changes. App X's are brought over once, the
+    first time it answers (until then nothing is marked done); they are not kept in step afterwards.
+  - «Recent» is what was opened, on the device, as in App X; the search's typed texts are no longer kept.
+  - «My teachers», which App X has not: the lecturers of the owner's classes a week back and a week ahead, read with
+    the owner's email from `/v3/dump/me`, kept for a day.
 - **D99. Free rooms by pairs, 05.12.2026.** D94 asked HSE App X once per window, and a window was a ready one
   («Until my class», «Next hour», a pair) or the owner's own time; the screen never said until when a room stays
   free. Besides, `GET /rooms/grid` now gives each pair as `[start, end]`, so the bare starts D94 read gave no pairs

@@ -19,7 +19,10 @@ import (
 
 // Directory is HSE App X's search, timetables and rooms (directory.Directory).
 type Directory interface {
-	Search(ctx context.Context, query string) (directory.Found, error)
+	SearchKind(ctx context.Context, query, kind string) (directory.Found, error)
+	Photo(ctx context.Context, link string) (directory.Photo, error)
+	Teachers(ctx context.Context) ([]directory.Teacher, error)
+	AppFavourites(ctx context.Context) ([]directory.Hit, error)
 	Person(ctx context.Context, email string) (directory.Person, error)
 	Lessons(ctx context.Context, kind, id string, start time.Time, days int) ([]directory.Lesson, error)
 	Buildings(ctx context.Context) ([]directory.Building, error)
@@ -34,6 +37,10 @@ func (w *WebApp) findRoutes() []route {
 		{"GET", "/find", false, findAll},
 		{"GET", "/find/person", false, findPerson},
 		{"GET", "/find/timetable", false, findTimetable},
+		{"GET", "/find/photo", false, findPhoto},
+		{"GET", "/find/teachers", false, findTeachers},
+		{"GET", "/find/favourites", false, findFavourites},
+		{"POST", "/find/favourites", false, starFavourite},
 		{"GET", "/rooms", false, roomsState},
 		{"GET", "/rooms/free", false, roomsFree},
 		{"GET", "/rooms/day", false, roomsDay},
@@ -84,7 +91,8 @@ func findAll(c *call) error {
 		return err
 	}
 	query, _ := c.query("q")
-	found, err := d.Search(c.ctx(), query)
+	kind, _ := c.query("kind")
+	found, err := d.SearchKind(c.ctx(), query, kind)
 	if err != nil {
 		return c.lookupError(err)
 	}

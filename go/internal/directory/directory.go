@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"sort"
@@ -52,12 +53,16 @@ type Directory struct {
 	API      Caller
 	Schedule *schedule.Schedule // the owner's classes: where the free rooms start; nil: from home
 	Now      func() time.Time
+	HTTP     *http.Client // fetches photos; nil: public addresses only (net.Client)
 
 	mu        sync.Mutex
 	buildings kept
 	grid      kept
 	campus    kept
+	me        kept // the owner's email
+	teachers  kept
 	days      map[string]kept // a building's day of free rooms by pair, by "building date"
+	photos    photos
 }
 
 type kept struct {
@@ -84,6 +89,7 @@ type Hit struct {
 	Role     string `json:"role,omitempty"`   // a person: student, staff, …
 	Course   int64  `json:"course,omitempty"` // a group's year
 	Type     string `json:"type,omitempty"`   // a room's type: «Семинарская»
+	Photo    string `json:"photo,omitempty"`  // a person's photo (PhotoPrefix); "" for none
 }
 
 // Found is a search's results by kind.
@@ -94,14 +100,29 @@ type Found struct {
 	Rooms  []Hit  `json:"rooms"`
 }
 
+// SearchKinds are the kinds a search may be narrowed to, by the API's type: people of one role, groups or rooms.
+var SearchKinds = map[string]string{"student": "STUDENT", "staff": "STAFF", "group": "GROUP", "room": "AUDITORIUM"}
+
 // Search asks HSE App X for people, groups and rooms at once. A query under two characters finds nothing.
 func (d *Directory) Search(ctx context.Context, query string) (Found, error) {
+	return d.SearchKind(ctx, query, "")
+}
+
+// SearchKind is Search narrowed to one of SearchKinds; "" for all.
+func (d *Directory) SearchKind(ctx context.Context, query, kind string) (Found, error) {
 	query = pytext.Strip(query)
 	found := Found{Query: query, People: []Hit{}, Groups: []Hit{}, Rooms: []Hit{}}
+	kinds := []string{"", "GROUP", "AUDITORIUM"}
+	if kind != "" {
+		only, ok := SearchKinds[kind]
+		if !ok {
+			return Found{}, &Refused{"kind: student, staff, group or room"}
+		}
+		kinds = []string{only}
+	}
 	if pytext.Len(query) < MinQuery {
 		return found, nil
 	}
-	kinds := []string{"", "GROUP", "AUDITORIUM"}
 	lists := make([][]any, len(kinds))
 	errs := make([]error, len(kinds))
 	var wg sync.WaitGroup
@@ -126,30 +147,49 @@ func (d *Directory) Search(ctx context.Context, query string) (Found, error) {
 			return Found{}, err
 		}
 	}
-	for _, entry := range lists[0] {
-		if hit, ok := personHit(entry); ok && len(found.People) < MaxPeople {
-			found.People = append(found.People, hit)
-		}
-	}
-	for _, entry := range lists[1] {
-		item, _ := entry.(map[string]any)
-		if id := text(item, "id"); id != "" && text(item, "label") != "" {
-			hit := Hit{Kind: "group", ID: id, Title: text(item, "label"), Subtitle: text(item, "program_name")}
-			if hit.Subtitle == "" {
-				hit.Subtitle = text(item, "description")
+	for i, kind := range kinds {
+		for _, entry := range lists[i] {
+			switch kind {
+			case "", "STUDENT", "STAFF":
+				if hit, ok := personHit(entry); ok && len(found.People) < MaxPeople {
+					found.People = append(found.People, hit)
+				}
+			case "GROUP":
+				if hit, ok := groupHit(entry); ok {
+					found.Groups = append(found.Groups, hit)
+				}
+			case "AUDITORIUM":
+				if hit, ok := roomHit(entry); ok {
+					found.Rooms = append(found.Rooms, hit)
+				}
 			}
-			hit.Course = number(item, "course")
-			found.Groups = append(found.Groups, hit)
-		}
-	}
-	for _, entry := range lists[2] {
-		item, _ := entry.(map[string]any)
-		if id := text(item, "id"); id != "" && text(item, "room") != "" {
-			found.Rooms = append(found.Rooms, Hit{Kind: "room", ID: id, Title: text(item, "room"),
-				Subtitle: text(item, "description"), Type: text(item, "auditorium_type")})
 		}
 	}
 	return found, nil
+}
+
+func groupHit(entry any) (Hit, bool) {
+	item, _ := entry.(map[string]any)
+	id := text(item, "id")
+	if id == "" || text(item, "label") == "" {
+		return Hit{}, false
+	}
+	hit := Hit{Kind: "group", ID: id, Title: text(item, "label"), Subtitle: text(item, "program_name")}
+	if hit.Subtitle == "" {
+		hit.Subtitle = text(item, "description")
+	}
+	hit.Course = number(item, "course")
+	return hit, true
+}
+
+func roomHit(entry any) (Hit, bool) {
+	item, _ := entry.(map[string]any)
+	id := text(item, "id")
+	if id == "" || text(item, "room") == "" {
+		return Hit{}, false
+	}
+	return Hit{Kind: "room", ID: id, Title: text(item, "room"), Subtitle: text(item, "description"),
+		Type: text(item, "auditorium_type")}, true
 }
 
 func personHit(entry any) (Hit, bool) {
@@ -159,7 +199,7 @@ func personHit(entry any) (Hit, bool) {
 		return Hit{}, false
 	}
 	return Hit{Kind: "person", ID: email, Title: name, Subtitle: text(item, "description"),
-		Role: strings.ToLower(text(item, "type"))}, true
+		Role: strings.ToLower(text(item, "type")), Photo: photoOf(item)}, true
 }
 
 // Person is a person's card.
@@ -169,6 +209,7 @@ type Person struct {
 	Role      string `json:"role"`     // student, staff, …
 	Subtitle  string `json:"subtitle"` // HSE's description: a position, a programme
 	Timetable bool   `json:"timetable"`
+	Photo     string `json:"photo,omitempty"`
 }
 
 // Person is the card of a person by their email.
@@ -187,7 +228,7 @@ func (d *Directory) Person(ctx context.Context, email string) (Person, error) {
 	}
 	person := Person{Email: text(item, "email"), Name: text(item, "full_name"),
 		Role: strings.ToLower(text(item, "type")), Subtitle: text(item, "description"),
-		Timetable: item["is_timetable_available"] == true}
+		Timetable: item["is_timetable_available"] == true, Photo: photoOf(item)}
 	if person.Email == "" {
 		person.Email = email
 	}
@@ -216,8 +257,10 @@ type Lesson struct {
 
 // Lecturer is who gives a class.
 type Lecturer struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Subtitle string `json:"subtitle,omitempty"` // their position: «Доцент»
+	Photo    string `json:"photo,omitempty"`
 }
 
 // Kinds are the timetables there are, by the API's parameter.
@@ -269,7 +312,8 @@ func (d *Directory) Lessons(ctx context.Context, kind, id string, start time.Tim
 		for _, p := range profiles {
 			profile, _ := p.(map[string]any)
 			if name := text(profile, "full_name"); name != "" {
-				lesson.Lecturers = append(lesson.Lecturers, Lecturer{Name: name, Email: text(profile, "email")})
+				lesson.Lecturers = append(lesson.Lecturers, Lecturer{Name: name, Email: text(profile, "email"),
+					Subtitle: text(profile, "description"), Photo: photoOf(profile)})
 			}
 		}
 		lessons = append(lessons, lesson)

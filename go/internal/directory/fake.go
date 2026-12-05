@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -101,9 +103,9 @@ func NewFake() *Fake {
 	}}, Answers: map[string]any{
 		"GET /v3/dump/search": []any{
 			map[string]any{"id": "lk100", "full_name": "Петрова Анна Сергеевна", "email": "apetrova@example.edu",
-				"has_phone": false, "type": "STAFF", "description": "Доцент"},
+				"has_phone": false, "type": "STAFF", "description": "Доцент", "avatar_url": FakePhoto},
 			map[string]any{"id": "lk101", "full_name": "Петров Иван", "email": "ipetrov@example.edu",
-				"type": "STUDENT", "description": "Бакалавриат ТСТ101"},
+				"type": "STUDENT", "description": "Бакалавриат ТСТ101", "avatar_url": "https://evil.example/p.jpeg"},
 			map[string]any{"id": "lk102", "full_name": "Без почты", "type": "STUDENT"},
 		},
 		"GET /v3/dump/search?q=%D0%9F%D0%B5%D1%82&type=GROUP": []any{
@@ -126,7 +128,12 @@ func NewFake() *Fake {
 				"Б. Трехсвятительский пер., д. 3"),
 			map[string]any{"date_start": "broken", "date_end": "2026-10-21T07:50:00Z", "discipline": "Bad"},
 		},
-		"GET /v3/dump/me": map[string]any{"id": "lk1", "education": []any{map[string]any{"campus": "CAMPUS_MOS"}}},
+		"GET /v3/dump/me": map[string]any{"id": "lk1", "email": "owner@example.edu",
+			"education": []any{map[string]any{"campus": "CAMPUS_MOS"}}},
+		"GET /v3/dump/favourites/me": []any{
+			map[string]any{"id": "lk103", "full_name": "Сидорова Мария", "email": "msidorova@example.edu",
+				"type": "STUDENT", "description": "Бакалавриат ТСТ102", "avatar_url": FakePhoto},
+		},
 		"POST /v3/dump/buildings/groups": []any{
 			map[string]any{"campus": "CAMPUS_PERM", "buildings": []any{map[string]any{"id": "29", "name": "П Б.Гагарина 37",
 				"address": "Пермь", "cluster": nil}}},
@@ -163,7 +170,8 @@ func lesson(start, end, discipline, kind, room string, roomID int, building stri
 	return map[string]any{"id": "1", "date_start": start, "date_end": end, "discipline": discipline, "type": kind,
 		"kindOfWork": kind, "auditorium": room, "auditorium_id": roomID, "building": building,
 		"stream": "26_27_ТСТ_1#Г#" + discipline, "lecturer_profiles": []any{
-			map[string]any{"full_name": "Петрова Анна Сергеевна", "email": "apetrova@example.edu", "type": "STAFF"},
+			map[string]any{"full_name": "Петрова Анна Сергеевна", "email": "apetrova@example.edu", "type": "STAFF",
+				"description": "Доцент", "avatar_url": FakePhoto},
 		}}
 }
 
@@ -176,3 +184,24 @@ func room(id, name string, seats, floor int, preview string) map[string]any {
 	return map[string]any{"type": "AUDITORIUM", "id": id, "room": name, "auditorium_type": "Семинарская",
 		"navigation": map[string]any{"room": 59, "floor": floor, "preview_url": preview}, "facilities": facilities}
 }
+
+// FakePhoto is a photo link of the fake's people; FakePhotos serves it.
+const FakePhoto = PhotoPrefix + "user/fake.png"
+
+// FakePhotos is an HTTP client that answers any photo with a tiny PNG, as HSE's storage does: as octet-stream.
+func FakePhotos() *http.Client {
+	return &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00" +
+			"\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d" +
+			"\x00\x00\x00\x00IEND\xaeB`\x82")
+		if !strings.HasPrefix(r.URL.String(), PhotoPrefix) {
+			return &http.Response{StatusCode: 404, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/octet-stream"}},
+			Body: io.NopCloser(bytes.NewReader(png)), Request: r}, nil
+	})}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

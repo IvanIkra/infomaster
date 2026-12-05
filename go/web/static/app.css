@@ -436,3 +436,17 @@ a.btn { text-decoration: none; }
 input[type="search"].field { -webkit-appearance: none; appearance: none; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .grid3 .tile { min-height: 76px; padding: 10px; font-size: 13px; overflow-wrap: anywhere; }
+
+/* The search as in HSE App X (D100): photos or initials, the favourites' row */
+.ava { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%;
+  object-fit: cover; background: var(--line); color: var(--acc); font-weight: 800; letter-spacing: 0.02em; }
+.ava.ic-ava { color: var(--mut); }
+.row.pick .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.stars { display: flex; gap: 12px; overflow-x: auto; margin: 4px -18px 4px; padding: 2px 18px; scrollbar-width: none; }
+.stars::-webkit-scrollbar { display: none; }
+.star { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; flex: none; border: 0;
+  background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
+.star span { font-size: 12px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.rb.starred { color: var(--acc); }
+.rb.starred svg path { fill: currentColor; }

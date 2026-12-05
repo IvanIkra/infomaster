@@ -1020,6 +1020,16 @@ opens the search, and the search's first screen has a button to the free rooms:
   out), the pairs of the grid (numbered, as the grid gives their start and end), and where to start: the building of
   the class going on or next today (D87's mark, Pokrovka without one), else home, or on the device the one chosen
   last;
+- the search as in HSE App X (D100): `GET /web/api/find?q=[&kind=student|staff|group|room]` narrows it to a kind;
+  people come with their photo's link, and `GET /web/api/find/photo?u=` serves it through the server (links of HSE's
+  photo storage only, pictures only by their bytes, 2 MB at most, 200 kept in memory for a day). `GET
+  /web/api/find/teachers` is who gives the owner's classes of a week back and a week ahead, with the courses.
+  `GET /web/api/find/favourites` and `POST /web/api/find/favourites {on, kind, id, title, subtitle?, photo?}` are the
+  stars (`web_favourites`, 100 at most), journaled with their undo; the people starred in HSE App X are brought over
+  the first time it answers. `#/find` has the kinds' chips, the favourites as a row of photos, «Free rooms»,
+  «Recent» (cards and timetables opened on the device) and «My teachers»; results are one list, a person with a
+  photo or initials, a group or a room with its icon. A star is in a person's card and a group's or a room's
+  timetable;
 - `GET /web/api/rooms/day?building=&date=YYYY-MM-DD` (D99): the day's pairs not over yet (the one going on from now)
   with the ids of the rooms free for each, every such room with its seats and facilities, and the numbers of the
   owner's pairs. The server asks HSE App X once per pair, all at once and unfiltered, and keeps a building's day for
@@ -1241,8 +1251,8 @@ own; Claude is an optional door, not the brain (D53).
       timetable of anyone found, and the rooms free for a window, in the web app (the magnifier in the feed's header) and the connector
       (`search_people`, `get_hse_timetable`, `find_free_rooms`).
     - 20.2 the search as in HSE App X (05.12.2026, in progress): the free rooms by pairs with «free until» (D99,
-      done); next the search screen with photos, kinds, favourites, my teachers and recently opened, a person's card
-      and a room's card.
+      done); the search screen with photos, kinds, favourites, my teachers and recently opened (D100, done); next a
+      person's card and a room's card.
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and

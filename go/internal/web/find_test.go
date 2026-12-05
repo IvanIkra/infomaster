@@ -179,3 +179,91 @@ func TestDirectoryFailures(t *testing.T) {
 		t.Fatal(r.Code, r.Body)
 	}
 }
+
+func TestFindOneKind(t *testing.T) {
+	h, fake, token := directoryHarness(t)
+	r := h.call("GET", "/find?q=Пет&kind=student", nil, req{token: token})
+	if r.Code != 200 || !strings.HasSuffix(fake.Calls[len(fake.Calls)-1].Path, "&type=STUDENT") {
+		t.Fatal(r.Code, r.Body, fake.Calls)
+	}
+	if r = h.call("GET", "/find?q=Пет&kind=pool", nil, req{token: token}); r.Code != 400 {
+		t.Fatal(r.Code, r.Body)
+	}
+}
+
+func TestPhotoAndTeachers(t *testing.T) {
+	h := newHarness(t, options{screens: true})
+	d := directory.New(directory.NewFake(), h.sch, h.clock.now)
+	d.HTTP = directory.FakePhotos()
+	h.app.Parts.Directory = d
+	h.serve()
+	token := h.logIn(iphone)
+	r := h.call("GET", "/find/photo?u="+url.QueryEscape(directory.FakePhoto), nil, req{token: token})
+	if r.Code != 200 || r.Header().Get("Content-Type") != "image/png" ||
+		r.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(r.Body.String(), "\x89PNG") {
+		t.Fatal(r.Code, r.Header(), r.Body)
+	}
+	if r = h.call("GET", "/find/photo?u="+url.QueryEscape("http://127.0.0.1/x.png"), nil, req{token: token}); r.Code != 400 {
+		t.Fatal(r.Code, r.Body)
+	}
+	if r = h.call("GET", "/find/photo?u="+url.QueryEscape(directory.FakePhoto), nil, req{}); r.Code != 401 {
+		t.Fatal("a photo without a session:", r.Code)
+	}
+	teachers := decoded(t, h.call("GET", "/find/teachers", nil, req{token: token}).Body.String())["teachers"].([]any)
+	if len(teachers) != 1 || teachers[0].(map[string]any)["email"] != "apetrova@example.edu" {
+		t.Fatal(teachers)
+	}
+}
+
+func TestFavourites(t *testing.T) {
+	h := newHarness(t, options{screens: true, connector: true})
+	fake := directory.NewFake()
+	h.app.Parts.Directory = directory.New(fake, h.sch, h.clock.now)
+	h.serve().in()
+	// HSE App X's are brought over once
+	favourites := list(h.read("/find/favourites")["favourites"])
+	if len(favourites) != 1 || obj(favourites[0])["id"] != "msidorova@example.edu" ||
+		obj(favourites[0])["photo"] != directory.FakePhoto {
+		t.Fatal(favourites)
+	}
+	fake.Answers["GET /v3/dump/favourites/me"] = []any{}
+	h.ask("POST", "/find/favourites", map[string]any{"on": false, "kind": "person", "id": "msidorova@example.edu",
+		"title": "Сидорова Мария"}, 200)
+	if len(list(h.read("/find/favourites")["favourites"])) != 0 || len(fake.Requests("GET /v3/dump/favourites")) != 1 {
+		t.Fatal("brought over again")
+	}
+	// A star, journaled; its undo takes it away
+	star := h.ask("POST", "/find/favourites", map[string]any{"on": true, "kind": "room", "id": "ruz1046",
+		"title": "R507", "subtitle": "Покровский б-р, д.11", "photo": "https://evil.example/x.png"}, 200)
+	if obj(star["change"])["summary"] != "Starred R507" {
+		t.Fatal(star)
+	}
+	favourites = list(h.read("/find/favourites")["favourites"])
+	if len(favourites) != 1 || obj(favourites[0])["kind"] != "room" || obj(favourites[0])["photo"] != nil {
+		t.Fatal(favourites)
+	}
+	h.undo(star["change"])
+	if len(list(h.read("/find/favourites")["favourites"])) != 0 {
+		t.Fatal("not undone")
+	}
+	for _, bad := range []map[string]any{{"on": true, "kind": "pool", "id": "x", "title": "x"},
+		{"on": true, "kind": "room", "id": "", "title": "x"}} {
+		h.ask("POST", "/find/favourites", bad, 400)
+	}
+}
+
+func TestFavouritesWaitForALogin(t *testing.T) {
+	h := newHarness(t, options{screens: true, connector: true})
+	fake := directory.NewFake()
+	fake.Answers["GET /v3/dump/favourites/me"] = appx.ErrNoLogin
+	h.app.Parts.Directory = directory.New(fake, h.sch, h.clock.now)
+	h.serve().in()
+	if len(list(h.read("/find/favourites")["favourites"])) != 0 {
+		t.Fatal("favourites")
+	}
+	delete(fake.Answers, "GET /v3/dump/favourites/me")
+	fake.Answers["GET /v3/dump/favourites/me"] = directory.NewFake().Answers["GET /v3/dump/favourites/me"]
+	if len(list(h.read("/find/favourites")["favourites"])) != 1 {
+		t.Fatal("not brought over after the login")
+	}
+}

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, ICONS, api, backTo, go, html, icon, mark } from "./common.js";
 import { day, kind, t } from "./i18n.js";
 
-const RECENT_KEY = "infomaster.find.recent";   // the last searches, on this device
 const BUILDING_KEY = "infomaster.rooms.building";  // the last building chosen for the free rooms
 const ROOM_ICON = '<path d="M5 21V4h10v17M15 6h4v15M3 21h18M12 12v1"/>';
 
@@ -62,67 +61,142 @@ const role = (r) => (ROLES[r] ? t(ROLES[r]) : r);
 
 // --- the search ------------------------------------------------------------------------------------------------
 
-export function Find({ q, onOut }) {
+// The search as in HSE App X (D100): kinds, favourites, recently opened, the owner's teachers; photos come through
+// the server.
+const OPENED_KEY = "infomaster.find.opened";  // the cards and timetables opened last, on this device
+const GROUP_ICON = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.9.3 5 2.7 5 5.8"/>';
+const STAR_ICON = '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>';
+const KINDS = [["", "allWord"], ["student", "studentsWord"], ["staff", "staffWord"], ["group", "groups"],
+               ["room", "roomsWord"]];
+const HINTS = { "": "findHint", student: "findStudents", staff: "findStaff", group: "findGroups", room: "findRooms" };
+
+const photoSrc = (link) => "/web/api/find/photo?u=" + encodeURIComponent(link);
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+
+// A person's photo, else their initials; a group's or a room's icon.
+export function Avatar({ item, size = 40 }) {
+  const [broken, setBroken] = useState(false);
+  const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.36)}px`;
+  if (item.kind === "person" && item.photo && !broken) {
+    return html`<img class="ava" style=${style} src=${photoSrc(item.photo)} alt="" loading="lazy"
+      onError=${() => setBroken(true)} />`;
+  }
+  if (item.kind === "person") return html`<span class="ava" style=${style} aria-hidden="true">${initials(item.title)}</span>`;
+  return html`<span class="ava ic-ava" style=${style} aria-hidden="true">${icon(item.kind === "room" ? ROOM_ICON : GROUP_ICON,
+    Math.round(size * 0.5))}</span>`;
+}
+
+// An item of the search's lists: {kind, id, title, subtitle, photo}.
+const asItem = {
+  person: (p) => ({ kind: "person", id: p.id, title: p.title, subtitle: p.subtitle, photo: p.photo || "" }),
+  group: (g) => ({ kind: "group", id: g.id, title: g.title, subtitle: [g.subtitle, g.course && t("yearN", { n: g.course })]
+    .filter(Boolean).join(" · "), photo: "" }),
+  room: (r) => ({ kind: "room", id: r.id, title: r.title, subtitle: [r.type, r.subtitle].filter(Boolean).join(" · "), photo: "" }),
+};
+
+function remember(item) {
+  const list = [item, ...stored(OPENED_KEY, []).filter((x) => !(x.kind === item.kind && x.id === item.id))].slice(0, 15);
+  store(OPENED_KEY, list);
+}
+
+export function openItem(item) {
+  remember(item);
+  if (item.kind === "person") go("/find/person", { email: item.id });
+  else go("/find/tt", { kind: item.kind, id: item.id, title: item.title });
+}
+
+function ItemRow({ item }) {
+  return html`<button class="row pick" onClick=${() => openItem(item)}>
+    <span class="who"><${Avatar} item=${item} />
+      <span style="min-width:0"><b>${item.title}</b>${item.subtitle && html`<div class="mut small">${item.subtitle}</div>`}</span>
+    </span></button>`;
+}
+
+// The favourites: who and what is starred, and a star to put or take away.
+export function useStar(item, onOut) {
+  const [list, setList] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api("GET", "/find/favourites").then((d) => setList(d.favourites), (e) => {
+      if (e instanceof ApiError && e.status === 401) onOut();
+    });
+  }, []);
+  const on = !!(list && item && list.some((f) => f.kind === item.kind && f.id === item.id));
+  const toggle = async () => {
+    if (!item || busy) return;
+    setBusy(true);
+    try {
+      await api("POST", "/find/favourites", { on: !on, ...item });
+      setList(on ? list.filter((f) => !(f.kind === item.kind && f.id === item.id)) : [item, ...(list || [])]);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onOut();
+    } finally { setBusy(false); }
+  };
+  return [list === null ? null : on, toggle];
+}
+
+export function StarButton({ item, onOut }) {
+  const [on, toggle] = useStar(item, onOut);
+  if (on === null) return null;
+  return html`<button class=${"rb" + (on ? " starred" : "")} aria-pressed=${on} aria-label=${t(on ? "unstar" : "star")}
+    onClick=${toggle}>${icon(STAR_ICON)}</button>`;
+}
+
+export function Find({ q, kind: kindParam, onOut }) {
   const [typed, setTyped] = useState(q || "");
   const [query, setQuery] = useState((q || "").trim());
-  const [recent, setRecent] = useState(() => stored(RECENT_KEY, []));
+  const [kind, setKind] = useState(KINDS.some(([k]) => k === kindParam) ? kindParam || "" : "");
+  const [opened, setOpened] = useState(() => stored(OPENED_KEY, []));
   const timer = useRef(null);
   const enough = query.length >= 2;
-  const { data, error, busy } = useAsk(enough ? "/find?q=" + encodeURIComponent(query) : null, onOut);
+  const path = enough ? "/find?" + new URLSearchParams({ q: query, ...(kind ? { kind } : {}) }).toString() : null;
+  const { data, error, busy } = useAsk(path, onOut);
+  const { data: stars } = useAsk(enough ? null : "/find/favourites", onOut);
+  const { data: mine, error: mineError } = useAsk(enough ? null : "/find/teachers", onOut);
 
+  const place = (value, k) => history.replaceState(null, "", "#/find" + (value || k ? "?" + new URLSearchParams({
+    ...(value ? { q: value } : {}), ...(k ? { kind: k } : {}) }).toString() : ""));
   const type = (value) => {
     setTyped(value);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const next = value.trim();
-      setQuery(next);
-      history.replaceState(null, "", "#/find" + (next ? "?q=" + encodeURIComponent(next) : ""));
-    }, 350);
+    timer.current = setTimeout(() => { const next = value.trim(); setQuery(next); place(next, kind); }, 350);
   };
+  const pickKind = (k) => { setKind(k); place(query, k); };
   useEffect(() => () => clearTimeout(timer.current), []);
-  const open = (path, params) => {
-    const list = [query, ...recent.filter((r) => r !== query)].slice(0, 8);
-    store(RECENT_KEY, list); setRecent(list);
-    go(path, params);
-  };
-  const forget = () => { store(RECENT_KEY, []); setRecent([]); };
+  const forget = () => { store(OPENED_KEY, []); setOpened([]); };
   const shown = data && data.query === query ? data : null;
-  const none = shown && !shown.people.length && !shown.groups.length && !shown.rooms.length;
+  const items = shown ? [...shown.people.map(asItem.person), ...shown.groups.map(asItem.group),
+                         ...shown.rooms.map(asItem.room)] : [];
+  const favourites = stars ? stars.favourites : [];
+  const teachers = mine ? mine.teachers : [];
 
   return html`<main class="screen">
     <${Head} kicker="HSE App X" title=${t("findTitle")} />
     <input class="field" type="search" enterkeyhint="search" autofocus value=${typed} maxlength="100"
-      placeholder=${t("findHint")} aria-label=${t("findHint")} onInput=${(e) => type(e.target.value)} />
+      placeholder=${t(HINTS[kind])} aria-label=${t(HINTS[kind])} onInput=${(e) => type(e.target.value)} />
+    <div class="lenses" style="margin-bottom:4px">${KINDS.map(([k, word]) => html`<button key=${k} class="lens"
+      aria-pressed=${kind === k} onClick=${() => pickKind(k)}>${t(word)}</button>`)}</div>
     <${Failure} error=${error} />
+    ${!enough && favourites.length > 0 && html`<div class="stars">${favourites.map((f) => html`<button
+      key=${f.kind + f.id} class="star" onClick=${() => openItem(f)}><${Avatar} item=${f} size=${56} />
+      <span>${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>`}
     ${!enough && html`<a class="sec wide" href="#/rooms">${icon(ROOM_ICON, 18)}${t("freeRooms")}</a>`}
-    ${!enough && recent.length > 0 && html`<div class="stack" style="gap:6px">
+    ${!enough && opened.length > 0 && html`<div class="stack" style="gap:6px">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="lab">${t("recentSearches")}</span>
-        <button class="linkish mut small" onClick=${forget}>${t("clear")}</button></div>
-      <div class="lenses" style="flex-wrap:wrap">${recent.map((r) => html`<button key=${r} class="lens"
-        onClick=${() => { setTyped(r); setQuery(r); }}>${r}</button>`)}</div>
+        <button class="linkish acc small" onClick=${forget}>${t("clear")}</button></div>
+      <div class="box list">${opened.map((it) => html`<${ItemRow} key=${it.kind + it.id} item=${it} />`)}</div>
     </div>`}
-    ${!enough && !recent.length && html`<div class="mut small">${t("findAbout")}</div>`}
+    ${!enough && teachers.length > 0 && html`<div class="stack" style="gap:6px">
+      <span class="lab">${t("myTeachers")}</span>
+      <div class="box list">${teachers.map((p) => html`<${ItemRow} key=${p.email} item=${{ kind: "person", id: p.email,
+        title: p.name, subtitle: [p.subtitle, p.courses.join(", ")].filter(Boolean).join(" · "), photo: p.photo || "" }} />`)}</div>
+    </div>`}
+    ${!enough && !opened.length && !favourites.length && !teachers.length && html`<div class="mut small">${t("findAbout")}</div>`}
+    ${!enough && mineError && mineError.status === 409 && html`<${Failure} error=${mineError} />`}
     ${busy && !shown && html`<div class="mut small">${t("searching")}</div>`}
-    ${none && html`<div class="empty">${t("nothingFound")}</div>`}
-    ${shown && shown.people.length > 0 && html`<h2>${t("people")}</h2><div class="box list">
-      ${shown.people.map((p) => html`<button key=${p.id} class="row pick"
-        onClick=${() => open("/find/person", { email: p.id })}>
-        <span style="min-width:0"><b>${p.title}</b><div class="mut small">${p.subtitle}</div></span>
-        ${p.role && html`<span class="chip">${role(p.role)}</span>`}</button>`)}
-    </div>`}
-    ${shown && shown.groups.length > 0 && html`<h2>${t("groups")}</h2><div class="box list">
-      ${shown.groups.map((g) => html`<button key=${g.id} class="row pick"
-        onClick=${() => open("/find/tt", { kind: "group", id: g.id, title: g.title })}>
-        <span style="min-width:0"><b>${g.title}</b><div class="mut small">${[g.subtitle,
-          g.course && t("yearN", { n: g.course })].filter(Boolean).join(" · ")}</div></span>
-        ${icon(ICONS.next, 18)}</button>`)}
-    </div>`}
-    ${shown && shown.rooms.length > 0 && html`<h2>${t("roomsWord")}</h2><div class="box list">
-      ${shown.rooms.map((r) => html`<button key=${r.id} class="row pick"
-        onClick=${() => open("/find/tt", { kind: "room", id: r.id, title: r.title })}>
-        <span style="min-width:0"><b>${r.title}</b><div class="mut small">${[r.type, r.subtitle].filter(Boolean)
-          .join(" · ")}</div></span>${icon(ICONS.next, 18)}</button>`)}
-    </div>`}
+    ${shown && items.length === 0 && html`<div class="empty">${t("nothingFound")}</div>`}
+    ${items.length > 0 && html`<span class="lab">${t("resultsWord")}</span><div class="box list">
+      ${items.map((it) => html`<${ItemRow} key=${it.kind + it.id} item=${it} />`)}</div>`}
   </main>`;
 }
 
@@ -136,7 +210,10 @@ export function Person({ email, onOut }) {
     catch { /* no clipboard: the address is on screen */ }
   };
   return html`<main class="screen">
-    <${Head} kicker=${data ? role(data.role) : "HSE App X"} title=${data ? data.name : "…"} />
+    <${Head} kicker=${data ? role(data.role) : "HSE App X"} title=${data ? data.name : "…"}>
+      ${data && html`<${StarButton} item=${{ kind: "person", id: data.email, title: data.name, subtitle: data.subtitle,
+        photo: data.photo || "" }} onOut=${onOut} />`}
+    <//>
     <${Failure} error=${error} />
     ${data && html`
       ${data.subtitle && html`<div class="note">${data.subtitle}</div>`}
@@ -198,6 +275,8 @@ export function Timetable({ kind: kindOf, id, title, start, days, onOut }) {
   const filled = data ? data.days.filter((d) => d.lessons.length) : [];
   return html`<main class="screen">
     <${Head} kicker=${t(KICKERS[kindOf] || "timetableWord")} title=${title || id}>
+      ${kindOf !== "person" && html`<${StarButton} item=${{ kind: kindOf, id, title: title || id, subtitle: "", photo: "" }}
+        onOut=${onOut} />`}
       ${data && html`<button class="rb" aria-label=${t(n === 7 ? "prevWeek" : "prevDay")} onClick=${() => move(-1)}>${icon(ICONS.back)}</button>
         <button class="rb" aria-label=${t(n === 7 ? "nextWeek" : "nextDay")} onClick=${() => move(1)}>${icon(ICONS.next)}</button>`}
     <//>

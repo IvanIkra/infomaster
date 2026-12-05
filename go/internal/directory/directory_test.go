@@ -3,6 +3,9 @@ package directory
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -30,7 +33,9 @@ func TestSearchAsksForAllThreeAndKeepsWhatItCanOpen(t *testing.T) {
 		t.Fatal(fake.Calls)
 	}
 	want := []Hit{
-		{Kind: "person", ID: "apetrova@example.edu", Title: "Петрова Анна Сергеевна", Subtitle: "Доцент", Role: "staff"},
+		{Kind: "person", ID: "apetrova@example.edu", Title: "Петрова Анна Сергеевна", Subtitle: "Доцент", Role: "staff",
+			Photo: FakePhoto},
+		// a photo from elsewhere is left out
 		{Kind: "person", ID: "ipetrov@example.edu", Title: "Петров Иван", Subtitle: "Бакалавриат ТСТ101", Role: "student"},
 	}
 	if found.Query != "Пет" || !reflect.DeepEqual(found.People, want) {
@@ -91,7 +96,8 @@ func TestLessonsInMoscowTimeAndOrder(t *testing.T) {
 	first := lessons[0]
 	want := Lesson{Start: "2026-10-20T09:30", End: "2026-10-20T10:50", Title: "Алгебра (рус)", Type: "Lecture",
 		Room: "R507", RoomID: "ruz1046", Building: "Покровский б-р, д.11",
-		Lecturers: []Lecturer{{Name: "Петрова Анна Сергеевна", Email: "apetrova@example.edu"}}, Groups: "26_27_ТСТ_1"}
+		Lecturers: []Lecturer{{Name: "Петрова Анна Сергеевна", Email: "apetrova@example.edu", Subtitle: "Доцент",
+			Photo: FakePhoto}}, Groups: "26_27_ТСТ_1"}
 	if !reflect.DeepEqual(first, want) {
 		t.Fatalf("%+v", first)
 	}
@@ -308,5 +314,95 @@ func TestDaysKeptAreBounded(t *testing.T) {
 	}
 	if len(d.days) != DaysKept {
 		t.Fatal(len(d.days))
+	}
+}
+
+func TestSearchOfOneKind(t *testing.T) {
+	d, fake := newDirectory()
+	found, err := d.SearchKind(ctx, "Пет", "staff")
+	if err != nil || len(fake.Calls) != 1 || fake.Calls[0].Path != "/v3/dump/search?q=%D0%9F%D0%B5%D1%82&type=STAFF" ||
+		len(found.People) != 2 || len(found.Groups) != 0 || len(found.Rooms) != 0 {
+		t.Fatal(err, fake.Calls, found)
+	}
+	if found, err = d.SearchKind(ctx, "Пет", "room"); err != nil || len(found.Rooms) != 1 || len(found.People) != 0 {
+		t.Fatal(err, found)
+	}
+	var refused *Refused
+	if _, err := d.SearchKind(ctx, "Пет", "pool"); !errors.As(err, &refused) {
+		t.Fatal(err)
+	}
+}
+
+func TestPhotoThroughTheServer(t *testing.T) {
+	d, _ := newDirectory()
+	d.HTTP = FakePhotos()
+	photo, err := d.Photo(ctx, FakePhoto)
+	if err != nil || photo.Type != "image/png" || len(photo.Data) < 8 {
+		t.Fatal(err, photo.Type)
+	}
+	// Kept: the storage is not asked again
+	d.HTTP = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return nil, io.EOF })}
+	if again, err := d.Photo(ctx, FakePhoto); err != nil || len(again.Data) != len(photo.Data) {
+		t.Fatal(err)
+	}
+	var refused *Refused
+	for _, bad := range []string{"https://evil.example/p.png", PhotoPrefix + "../x", "http://elk.obs.ru-moscow-1.hc.sbercloud.ru/img/x"} {
+		if _, err := d.Photo(ctx, bad); !errors.As(err, &refused) {
+			t.Fatal(bad, err)
+		}
+	}
+	// Not a picture: refused, and not kept
+	d.HTTP = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("<html>")), Request: r}, nil
+	})}
+	if _, err := d.Photo(ctx, PhotoPrefix+"user/page.png"); !errors.As(err, &refused) {
+		t.Fatal(err)
+	}
+}
+
+func TestPhotosKeptAreBounded(t *testing.T) {
+	var k photos
+	now := time.Now()
+	for i := 0; i < PhotosKept+10; i++ {
+		k.keep(fmt.Sprint(i), Photo{Data: make([]byte, 10), at: now.Add(time.Duration(i) * time.Second)},
+			now.Add(time.Duration(i)*time.Second))
+	}
+	if len(k.kept) != PhotosKept || k.bytes != 10*PhotosKept {
+		t.Fatal(len(k.kept), k.bytes)
+	}
+	if _, ok := k.kept["0"]; ok { // the oldest went
+		t.Fatal("kept the oldest")
+	}
+	k.keep("big", Photo{Data: make([]byte, PhotosBytes-5), at: now.Add(time.Hour)}, now.Add(time.Hour))
+	if k.bytes > PhotosBytes {
+		t.Fatal(k.bytes)
+	}
+}
+
+func TestTeachersOfTheOwnersClasses(t *testing.T) {
+	d, fake := newDirectory()
+	teachers, err := d.Teachers(ctx)
+	if err != nil || len(teachers) != 1 {
+		t.Fatal(err, teachers)
+	}
+	want := Teacher{Email: "apetrova@example.edu", Name: "Петрова Анна Сергеевна", Subtitle: "Доцент", Photo: FakePhoto,
+		Courses: []string{"Алгебра (рус)", "Экономика"}}
+	if !reflect.DeepEqual(teachers[0], want) {
+		t.Fatalf("%+v", teachers[0])
+	}
+	calls := fake.Requests("GET /v3/ruz/lessons")
+	if len(calls) != 1 || !strings.Contains(calls[0].Path, "email=owner%40example.edu") {
+		t.Fatal(calls)
+	}
+	if _, err := d.Teachers(ctx); err != nil || len(fake.Requests("GET /v3/ruz/lessons")) != 1 { // kept
+		t.Fatal(err)
+	}
+}
+
+func TestAppFavourites(t *testing.T) {
+	d, _ := newDirectory()
+	hits, err := d.AppFavourites(ctx)
+	if err != nil || len(hits) != 1 || hits[0].ID != "msidorova@example.edu" || hits[0].Photo != FakePhoto {
+		t.Fatal(err, hits)
 	}
 }
