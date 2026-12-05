@@ -446,8 +446,18 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
 .stars::-webkit-scrollbar { display: none; }
 .star { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; flex: none; border: 0;
   background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
-.star span { font-size: 12px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box;
+.star-name { font-size: 12px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ava { line-height: 1; }
+.sect { display: flex; flex-direction: column; gap: 8px; }
+.sech { display: flex; justify-content: space-between; align-items: center; min-height: 24px; }
+.sech .linkish { min-height: 24px; }
+/* The search's screens: one step between their blocks, so none keeps a margin of its own */
+.screen.flow { gap: 14px; }
+.screen.flow > .top { margin-bottom: 0; }
+.screen.flow .lenses, .screen.flow > .stars { margin-top: 0; margin-bottom: 0; }
+.screen.flow > .dh { margin: 0; }
+.screen.flow .feed { padding-bottom: 0; }
 .rb.starred { color: var(--acc); }
 .rb.starred svg path { fill: currentColor; }
 
@@ -458,6 +468,7 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
 .info { display: flex; gap: 10px; align-items: flex-start; }
 .info > .ic { flex: none; color: var(--mut); margin-top: 1px; }
 .field-row { display: flex; flex-direction: column; gap: 2px; }
+.parted { border-top: 1px solid var(--line); padding-top: 12px; }
 
 /* A room's card (D102): the day's busy times on a strip */
 .strip { position: relative; height: 58px; background: var(--card); border: 1px solid var(--line);

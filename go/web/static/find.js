@@ -171,33 +171,33 @@ export function Find({ q, kind: kindParam, onOut }) {
   const favourites = stars ? stars.favourites : [];
   const teachers = mine ? mine.teachers : [];
 
-  return html`<main class="screen">
+  return html`<main class="screen flow">
     <${Head} kicker="HSE App X" title=${t("findTitle")} />
     <input class="field" type="search" enterkeyhint="search" autofocus value=${typed} maxlength="100"
       placeholder=${t(HINTS[kind])} aria-label=${t(HINTS[kind])} onInput=${(e) => type(e.target.value)} />
-    <div class="lenses" style="margin-bottom:4px">${KINDS.map(([k, word]) => html`<button key=${k} class="lens"
+    <div class="lenses">${KINDS.map(([k, word]) => html`<button key=${k} class="lens"
       aria-pressed=${kind === k} onClick=${() => pickKind(k)}>${t(word)}</button>`)}</div>
     <${Failure} error=${error} />
     ${!enough && favourites.length > 0 && html`<div class="stars">${favourites.map((f) => html`<button
       key=${f.kind + f.id} class="star" onClick=${() => openItem(f)}><${Avatar} item=${f} size=${56} />
-      <span>${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>`}
+      <span class="star-name">${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>`}
     ${!enough && html`<a class="sec wide" href="#/rooms">${icon(ROOM_ICON, 18)}${t("freeRooms")}</a>`}
-    ${!enough && opened.length > 0 && html`<div class="stack" style="gap:6px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="lab">${t("recentSearches")}</span>
+    ${!enough && opened.length > 0 && html`<section class="sect">
+      <div class="sech"><span class="lab">${t("recentSearches")}</span>
         <button class="linkish acc small" onClick=${forget}>${t("clear")}</button></div>
       <div class="box list">${opened.map((it) => html`<${ItemRow} key=${it.kind + it.id} item=${it} />`)}</div>
-    </div>`}
-    ${!enough && teachers.length > 0 && html`<div class="stack" style="gap:6px">
-      <span class="lab">${t("myTeachers")}</span>
+    </section>`}
+    ${!enough && teachers.length > 0 && html`<section class="sect">
+      <div class="sech"><span class="lab">${t("myTeachers")}</span></div>
       <div class="box list">${teachers.map((p) => html`<${ItemRow} key=${p.email} item=${{ kind: "person", id: p.email,
         title: p.name, subtitle: [p.subtitle, p.courses.join(", ")].filter(Boolean).join(" · "), photo: p.photo || "" }} />`)}</div>
-    </div>`}
+    </section>`}
     ${!enough && !opened.length && !favourites.length && !teachers.length && html`<div class="mut small">${t("findAbout")}</div>`}
     ${!enough && mineError && mineError.status === 409 && html`<${Failure} error=${mineError} />`}
     ${busy && !shown && html`<div class="mut small">${t("searching")}</div>`}
     ${shown && items.length === 0 && html`<div class="empty">${t("nothingFound")}</div>`}
-    ${items.length > 0 && html`<span class="lab">${t("resultsWord")}</span><div class="box list">
-      ${items.map((it) => html`<${ItemRow} key=${it.kind + it.id} item=${it} />`)}</div>`}
+    ${items.length > 0 && html`<section class="sect"><div class="sech"><span class="lab">${t("resultsWord")}</span></div>
+      <div class="box list">${items.map((it) => html`<${ItemRow} key=${it.kind + it.id} item=${it} />`)}</div></section>`}
   </main>`;
 }
 
@@ -241,7 +241,7 @@ export function Person({ email, onOut }) {
   const place = data && data.places[0];
   const staff = data && (data.positions.length || data.places.length);
 
-  return html`<main class="screen">
+  return html`<main class="screen flow">
     <header class="top">
       <a class="rb" href=${backTo("#/find")} aria-label=${t("back")}>${icon(ICONS.back)}</a><div></div>
       ${item && html`<${StarButton} item=${item} onOut=${onOut} />`}
@@ -281,11 +281,11 @@ export function Person({ email, onOut }) {
         : html`<div class="mut small">${t("noTimetable")}</div>`}
       ${(staff || data.birthday) && html`<div class="box stack" style="gap:12px">
         ${staff && html`<span class="lab">${t("aboutStaff")}</span>`}
-        ${data.places.map((pl, i) => html`<div key=${"p" + i} class="stack" style="gap:8px">
+        ${data.places.map((pl, i) => html`<div key=${"p" + i} class="stack">
           ${pl.hours && html`<${Field} label=${pl.hours_kind || t("workHours")}>${pl.hours}<//>`}
           ${pl.phone && html`<${Field} label=${t("innerPhone")}>${pl.phone}<//>`}
         </div>`)}
-        ${data.positions.map((p, i) => html`<div key=${"j" + i} class="stack" style="gap:8px">
+        ${data.positions.map((p, i) => html`<div key=${"j" + i} class=${"stack" + (i > 0 ? " parted" : "")}>
           ${p.title && html`<${Field} label=${t("positionWord")}>${p.title}<//>`}
           ${p.unit && html`<${Field} label=${t("unitWord")}>${p.unit}<//>`}
           ${p.chief && html`<${Field} label=${t("chiefWord")}><div class="box list" style="padding:0 10px">
@@ -341,7 +341,7 @@ export function Timetable({ kind: kindOf, id, title, start, days, onOut }) {
   const today = data && data.days.find((d) => d.date === data.today);
   const state = kindOf === "room" && today ? roomNow(today, data.now) : null;
   const filled = data ? data.days.filter((d) => d.lessons.length) : [];
-  return html`<main class="screen">
+  return html`<main class="screen flow">
     <${Head} kicker=${t(KICKERS[kindOf] || "timetableWord")} title=${title || id}>
       ${kindOf !== "person" && html`<${StarButton} item=${{ kind: kindOf, id, title: title || id, subtitle: "", photo: "" }}
         onOut=${onOut} />`}
@@ -412,7 +412,7 @@ export function Room({ id, title, date, onOut }) {
     ...[...new Set(card.facilities.filter((f) => HAD[f.type]).map((f) => t(HAD[f.type])))]].filter(Boolean) : [];
   const more = card ? card.facilities.filter((f) => !COUNTED[f.type] && !HAD[f.type] && f.caption) : [];
 
-  return html`<main class="screen">
+  return html`<main class="screen flow">
     <header class="top">
       <a class="rb" href=${backTo("#/find")} aria-label=${t("back")}>${icon(ICONS.back)}</a><div></div>
       <${StarButton} item=${item} onOut=${onOut} />
@@ -522,7 +522,7 @@ export function Rooms({ onOut }) {
   const clusters = state ? [...new Set(state.buildings.map((b) => b.cluster))] : [];
   const mine = day ? day.mine : [];
 
-  return html`<main class="screen">
+  return html`<main class="screen flow">
     <${Head} kicker="HSE App X" title=${t("freeRooms")} />
     <${Failure} error=${stateError || dayError || ownError} />
     ${state && building && html`<div class="stack" style="gap:10px">
