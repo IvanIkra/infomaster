@@ -39,6 +39,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/IvanIkra/infomaster/go/internal/clock"
+	"github.com/IvanIkra/infomaster/go/internal/places"
 	"github.com/IvanIkra/infomaster/go/internal/processing/schedule"
 )
 
@@ -185,7 +186,7 @@ func Build(entries []schedule.Entry, feed string, stamp time.Time, editLink func
 		if entry.Location != "" {
 			location := entry.Location
 			if entry.Building != "" && feed != "tablo" { // Tablo's room stays as it was (§4.2)
-				location += ", " + entry.Building
+				location += ", " + places.English(entry.Building) // the feed is in English
 			}
 			w.line("LOCATION:" + escape(location))
 		}

@@ -24,6 +24,7 @@ import (
 
 	"github.com/IvanIkra/infomaster/go/internal/clock"
 	"github.com/IvanIkra/infomaster/go/internal/directory"
+	"github.com/IvanIkra/infomaster/go/internal/places"
 )
 
 // Work is a graded work of a course; Value nil while it is not graded (Pending).
@@ -191,7 +192,7 @@ func (h *Hub) rooms(ctx context.Context, lang string) (roomsOut, error) {
 	out := roomsOut{Building: around.Building, Items: []roomOut{}}
 	for _, b := range buildings {
 		if b.ID == around.Building {
-			out.Building = b.Name
+			out.Building = places.Name(b.Name, lang)
 		}
 	}
 	day, err := h.Rooms.Day(ctx, around.Building, h.Now().In(clock.TZ).Format(clock.DateLayout))

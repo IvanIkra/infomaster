@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	appx "github.com/IvanIkra/infomaster/go/internal/collectors/hseapp"
 	"github.com/IvanIkra/infomaster/go/internal/directory"
 	"github.com/IvanIkra/infomaster/go/internal/httpx"
+	"github.com/IvanIkra/infomaster/go/internal/places"
 )
 
 // Directory is HSE App X's search, timetables and rooms (directory.Directory).
@@ -98,6 +100,9 @@ func findAll(c *call) error {
 	if err != nil {
 		return c.lookupError(err)
 	}
+	for i := range found.Rooms { // a room's subtitle is its building's address (D111)
+		found.Rooms[i].Subtitle = places.Name(found.Rooms[i].Subtitle, c.app.Lang())
+	}
 	return c.json(found)
 }
 
@@ -112,6 +117,7 @@ func findRoom(c *call) error {
 	if err != nil {
 		return c.lookupError(err)
 	}
+	card.Address = places.Name(card.Address, c.app.Lang())
 	return c.json(card)
 }
 
@@ -168,7 +174,9 @@ func findTimetable(c *call) error {
 	for i := range list {
 		list[i] = lessonDay{Date: start.AddDate(0, 0, i).Format(clock.DateLayout), Lessons: []directory.Lesson{}}
 	}
+	lang := c.app.Lang()
 	for _, lesson := range lessons {
+		lesson.Building = places.Name(lesson.Building, lang)
 		for i := range list {
 			if strings.HasPrefix(lesson.Start, list[i].Date) {
 				list[i].Lessons = append(list[i].Lessons, lesson)
@@ -199,10 +207,36 @@ func roomsState(c *call) error {
 	if err != nil {
 		return c.lookupError(err)
 	}
+	buildings = namedBuildings(buildings, c.app.Lang())
+	if around.Class != nil {
+		class := *around.Class
+		class.Building = places.Name(class.Building, c.app.Lang())
+		around.Class = &class
+	}
 	now := c.moscow()
 	return c.json(httpx.Object{{Key: "buildings", Value: buildings}, {Key: "building", Value: around.Building},
 		{Key: "class", Value: around.Class}, {Key: "slots", Value: slots}, {Key: "today", Value: dateOf(now)},
 		{Key: "now", Value: isoMinutes(now)}, {Key: "facilities", Value: directory.Facilities}})
+}
+
+// namedBuildings are the buildings with their names, addresses and areas in the language (D111), by area and name
+// as the language writes them; a copy, the directory's cache keeps the Russian.
+func namedBuildings(buildings []directory.Building, lang string) []directory.Building {
+	if lang == "ru" {
+		return buildings
+	}
+	out := make([]directory.Building, len(buildings))
+	for i, b := range buildings {
+		out[i] = directory.Building{ID: b.ID, Name: places.Name(b.Name, lang), Address: places.Name(b.Address, lang),
+			Cluster: places.Name(b.Cluster, lang)}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Cluster != out[j].Cluster {
+			return out[i].Cluster < out[j].Cluster
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }
 
 // roomsDay is ?building=&date=YYYY-MM-DD: the rooms free in each pair of the day not over yet, and the owner's

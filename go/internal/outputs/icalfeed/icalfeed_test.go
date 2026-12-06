@@ -407,7 +407,7 @@ func TestBuildingInLocation(t *testing.T) {
 		}
 	}
 	must(feed.Schedule.(*schedule.Schedule).Ruz.Sync(classes, false))
-	if mine := byKey(t, render(t, feed, "main"), "UID")["2000001@ruz.hse.ru"]; mine["LOCATION"] != "D208, Трёхсвят" {
+	if mine := byKey(t, render(t, feed, "main"), "UID")["2000001@ruz.hse.ru"]; mine["LOCATION"] != "D208, Trekhsvyat" { // in English, as the feed (D111)
 		t.Fatal(mine["LOCATION"])
 	}
 	if tablo := byKey(t, render(t, feed, "tablo"), "UID")["2000001@ruz.hse.ru"]; tablo["LOCATION"] != "D208" {

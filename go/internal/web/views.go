@@ -24,6 +24,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/i18n"
 	"github.com/IvanIkra/infomaster/go/internal/library"
 	"github.com/IvanIkra/infomaster/go/internal/library/links"
+	"github.com/IvanIkra/infomaster/go/internal/places"
 	"github.com/IvanIkra/infomaster/go/internal/processing/deadlines"
 	"github.com/IvanIkra/infomaster/go/internal/processing/events"
 	"github.com/IvanIkra/infomaster/go/internal/processing/grades"
@@ -387,7 +388,7 @@ func (d *Data) ClassItem(entry schedule.Entry, key string, now time.Time) *Class
 		notes = []string{}
 	}
 	return &ClassItem{Kind: "class", UID: entry.UID, Title: entry.Title, Type: entry.Type, Start: isoLocal(entry.Start),
-		End: isoLocal(entry.End), AllDay: entry.AllDay, Place: entry.Location, Building: entry.Building,
+		End: isoLocal(entry.End), AllDay: entry.AllDay, Place: entry.Location, Building: places.Name(entry.Building, d.lang()),
 		Online: strings.HasPrefix(entry.Location, "http"), Cancelled: entry.Cancelled, OfClass: entry.OfClass,
 		Notes: notes, Course: nullable(key), Past: !entry.End.After(now), Due: []DueRef{}}
 }

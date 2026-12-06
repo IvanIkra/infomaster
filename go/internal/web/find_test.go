@@ -39,7 +39,8 @@ func TestFindPeopleGroupsAndRooms(t *testing.T) {
 	found := decoded(t, r.Body.String())
 	people := found["people"].([]any)
 	if len(people) != 2 || people[0].(map[string]any)["id"] != "apetrova@example.edu" ||
-		len(found["groups"].([]any)) != 1 || len(found["rooms"].([]any)) != 1 {
+		len(found["groups"].([]any)) != 1 || len(found["rooms"].([]any)) != 1 ||
+		cyrillicIn(found["rooms"].([]any)[0].(map[string]any)["subtitle"].(string)) {
 		t.Fatal(found)
 	}
 	r = h.call("GET", "/find/person?email=apetrova%40example.edu", nil, req{token: token})
@@ -99,9 +100,21 @@ func TestRoomsStartFromTheNextClass(t *testing.T) {
 	h.clock.at = time.Date(2026, 10, 23, 8, 0, 0, 0, clock.TZ).UTC()
 	h.clock.mu.Unlock()
 	state = decoded(t, h.call("GET", "/rooms", nil, req{token: token}).Body.String())
-	if state["building"] != "12" || state["class"].(map[string]any)["building"] != "Трёхсвят" {
+	if state["building"] != "12" || state["class"].(map[string]any)["building"] != "Trekhsvyat" {
 		t.Fatal(state)
 	}
+	// The buildings in English (D111), by area and name; in Russian as HSE App X names them
+	first := state["buildings"].([]any)[0].(map[string]any)
+	if first["name"] != "Myasnitskaya St, 11" || first["cluster"] != "Myasnitskaya" {
+		t.Fatal(state["buildings"])
+	}
+	h.app.Lang = func() string { return "ru" }
+	state = decoded(t, h.call("GET", "/rooms", nil, req{token: token}).Body.String())
+	if state["class"].(map[string]any)["building"] != "Трёхсвят" ||
+		state["buildings"].([]any)[0].(map[string]any)["cluster"] != "Мясницкая" {
+		t.Fatal(state)
+	}
+	h.app.Lang = func() string { return "en" }
 	// In the evening no class is left: home
 	h.clock.mu.Lock()
 	h.clock.at = time.Date(2026, 10, 23, 20, 0, 0, 0, clock.TZ).UTC()
@@ -271,10 +284,19 @@ func TestFavouritesWaitForALogin(t *testing.T) {
 func TestRoomCardRoute(t *testing.T) {
 	h, _, token := directoryHarness(t)
 	card := decoded(t, h.call("GET", "/find/room?id=ruz1046", nil, req{token: token}).Body.String())
-	if card["name"] != "R507" || len(card["busy"].([]any)) != 3 {
+	if card["name"] != "R507" || len(card["busy"].([]any)) != 3 || card["address"] != "Pokrovsky Blvd, 11" {
 		t.Fatal(card)
 	}
 	if r := h.call("GET", "/find/room?id=../me", nil, req{token: token}); r.Code != 400 {
 		t.Fatal(r.Code, r.Body)
 	}
+}
+
+func cyrillicIn(text string) bool {
+	for _, r := range text {
+		if r >= 'А' && r <= 'я' || r == 'ё' || r == 'Ё' {
+			return true
+		}
+	}
+	return false
 }

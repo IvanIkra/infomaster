@@ -310,8 +310,8 @@ function roomNow(today, now) {
   return { free: true, text: next ? t("freeUntil", { at: hm(next.start) }) : t("freeAllDay") };
 }
 
-// A building other than Pokrovka is named (D87); the room's own timetable leaves the room out.
-const far = (building) => (building && !/Покровский б-р/.test(building) ? building : "");
+// A building other than Pokrovka is named (D87), in either language (D111); the room's own timetable leaves the room out.
+const far = (building) => (building && !/Покровский б-р|Pokrovsky Blvd/.test(building) ? building : "");
 
 function LessonRow({ lesson, kindOf }) {
   const room = kindOf !== "room" && lesson.room && (lesson.room_id
