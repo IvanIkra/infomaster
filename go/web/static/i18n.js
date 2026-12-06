@@ -42,6 +42,7 @@ const TEXTS = {
   cancelled: ["The passkey request was cancelled.", "Запрос ключа отменён."],
   offline: ["No connection to infomaster.", "Нет связи с infomaster."],
   search: ["Search", "Поиск"],
+  menu: ["Menu", "Меню"],
   all: ["All", "Всё"],
   courses: ["Courses", "Курсы"],
   allCourses: ["All courses", "Все курсы"],

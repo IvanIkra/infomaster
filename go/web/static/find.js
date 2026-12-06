@@ -174,6 +174,7 @@ export function Find({ q, kind: kindParam, onOut }) {
 
   return html`<main class="screen flow">
     <${Head} kicker="HSE App X" title=${t("findTitle")} />
+    <div class="panes"><div class="pane-a">
     <input class="field" type="search" enterkeyhint="search" autofocus value=${typed} maxlength="100"
       placeholder=${t(HINTS[kind])} aria-label=${t(HINTS[kind])} onInput=${(e) => type(e.target.value)} />
     <div class="lenses">${KINDS.map(([k, word]) => html`<button key=${k} class="lens"
@@ -183,6 +184,7 @@ export function Find({ q, kind: kindParam, onOut }) {
       key=${f.kind + f.id} class="star" onClick=${() => openItem(f)}><${Avatar} item=${f} size=${56} />
       <span class="star-name">${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>`}
     ${!enough && html`<a class="sec wide" href="#/rooms">${icon(ROOM_ICON, 18)}${t("freeRooms")}</a>`}
+    </div><div class="pane-b">
     ${!enough && opened.length > 0 && html`<section class="sect">
       <div class="sech"><span class="lab">${t("recentSearches")}</span>
         <button class="linkish acc small" onClick=${forget}>${t("clear")}</button></div>
@@ -199,6 +201,7 @@ export function Find({ q, kind: kindParam, onOut }) {
     ${shown && items.length === 0 && html`<div class="empty">${t("nothingFound")}</div>`}
     ${items.length > 0 && html`<section class="sect"><div class="sech"><span class="lab">${t("resultsWord")}</span></div>
       <div class="box list">${items.map((it) => html`<${ItemRow} key=${it.kind + it.id} item=${it} />`)}</div></section>`}
+    </div></div>
   </main>`;
 }
 
@@ -574,6 +577,7 @@ export function Rooms({ onOut }) {
   return html`<main class="screen flow">
     <${Head} kicker="HSE App X" title=${t("freeRooms")} />
     <${Failure} error=${stateError || dayError || ownError} />
+    <div class="panes"><div class="pane-a">
     ${state && building && html`
       <div class="box list">
         <label class="row pick over"><span>${place || t("buildingWord")}</span>${icon(ICONS.next, 16)}
@@ -613,6 +617,7 @@ export function Rooms({ onOut }) {
         </div>`}
         ${ownWrong && html`<div class="err small">${t("endAfterStart")}</div>`}
       </div>`}
+    </div><div class="pane-b">
     ${sel && html`<div class="dh">${t("freeN", { n: shown ? shown.length : "…" })}
       <span>${dayBusy || ownBusy ? "…" : ""}</span></div>`}
     ${shown && shown.length === 0 && html`<div class="empty">${t("noFreeRooms")}</div>`}
@@ -628,5 +633,6 @@ export function Rooms({ onOut }) {
           title=${t("onMap")}>${icon(MAP_ICON, 20)}</a>`}
       </div>`)}</div>
     </section>`)}
+    </div></div>
   </main>`;
 }

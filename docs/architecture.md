@@ -750,12 +750,17 @@ update shows on the next start and the app opens without a connection; `/web/api
 makes it installable; on iOS, notifications need the app on the Home Screen, and the app says so (an iPad, which
 calls itself a Mac, too).
 
-**iPad and laptop** (D111). The phone's layout up to 767 px wide; from 768 px the screens are wider (760 px, the feed
-and the week 1180 px), chip rows wrap instead of scrolling, the tiles take four columns, the week's hours are taller
-with the classes' names readable, and a card opens in the middle of the screen instead of from below (Esc closes it).
-From 1100 px the feed is two columns: what is now, late and to check (or a course's lens) beside the days. A mouse
-gets hover on rows and buttons; the iPad's touch does not. The widths are two variables of `app.css`, `--w` and
-`--pad`, which the screen, the bar, the toast and the chip rows share.
+**iPad and laptop** (D111, D112). The phone's layout up to 767 px wide. From 768 px (an iPad upright) the screens
+are wider, chip rows wrap instead of scrolling, the tiles take four columns, the week's hours are taller with the
+classes' names readable, and a card opens in the middle of the screen (Esc closes it). From 1024 px (an iPad on its
+side, a laptop) a sidebar on the left (`side.js`) takes the place of the views bar, the courses' chips and the header's
+buttons: «Add», List, Week, News, the courses (keeping the view on screen; the archived folded), the search, the free
+rooms, the shelves with the inbox's count and «Machine» with its dot; the screen takes the rest of the width. From
+1180 px a card is docked on the right instead of over the screen, which stays, scrolls and opens the next card in its
+place; the feed is two columns (what is now, late and to check, or a course's lens, beside the days) while no card is
+docked, and from 1600 px always; the search and the free rooms are two panes (what is asked, what is found), and
+«Machine», the news, a timetable and the lists of found rooms and people flow in columns. A mouse gets hover on rows
+and buttons; the iPad's touch does not. The widths are variables of `app.css` (`--w`, `--pad`, `--side`, `--dock`).
 
 **Login** (`web/auth.py`). Only the owner:
 
@@ -1284,6 +1289,8 @@ own; Claude is an optional door, not the brain (D53).
       (D103, done).
     - 20.3 the iPad and the laptop, buildings in English (06.12.2026, D111): wider screens, the feed in two columns,
       cards in the middle; the buildings of RUZ and HSE App X in Latin letters in the English app.
+    - 20.4 the iPad on its side and the laptop as a three-pane app (06.12.2026, D112): a sidebar, the screen, a card
+      docked on the right; the search and the free rooms in two panes, «Machine» and the news in columns.
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and

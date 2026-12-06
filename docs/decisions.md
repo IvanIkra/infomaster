@@ -725,6 +725,15 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D112. The iPad on its side and the laptop use the whole width, 06.12.2026.** D111 only made the phone's column
+  wider, and the owner pointed at the empty space on both sides. From 1024 px the app is laid out as a tablet's or a
+  desktop's: a sidebar on the left (the views, the courses, the tools, «Add») instead of the phone's bar, chips and
+  header buttons; from 1180 px a card is docked on the right, so the list stays beside it and a click on another row
+  opens that one in its place; the feed, the search, the free rooms, «Machine», the news and a timetable lay their
+  parts side by side or in columns. The sidebar is rendered only when it shows, so the phone neither draws it nor
+  asks for its data; the feed's and the screens' parts are `display: contents` below the breakpoints, so the phone's
+  layout is the same DOM in the same order. An iPad upright (768–1023 px) keeps the phone's bar with the D111 width,
+  since a sidebar would leave the screen a phone's width.
 - **D111. The web app on an iPad and a laptop; the buildings in English, 06.12.2026.** The owner opens the app on a
   laptop and an iPad too, where it was a 560 px phone column, and reads it in English while the buildings came in
   Russian. From 768 px the screens are wider, a card is a dialog in the middle (not moved by `transform`, which the

@@ -24,13 +24,13 @@ export function NewsList({ course, onOut }) {
   return html`<main class="screen">
     <header class="top">
       <div><div class="kicker">${data ? t("newsLive", { n: data.ttl_hours }) : ""}</div><h1>${t("newsTitle")}</h1></div>
-      <a class="rb" href="#/shelf" aria-label=${t("shelves")}>${icon(ICONS.shelf)}</a>
+      <a class="rb navbtn" href="#/shelf" aria-label=${t("shelves")}>${icon(ICONS.shelf)}</a>
       <${MachineDot} data=${data} error=${error} />
     </header>
     <div class="err" role="alert">${error}</div>
     ${data && html`<div class="feed">
       ${data.items.length === 0 ? html`<div class="empty">${t("noNews")}</div>`
-        : html`<div>${data.items.map((item) => html`<${NewsRow} key=${item.id} item=${item} />`)}</div>`}
+        : html`<div class="news-list">${data.items.map((item) => html`<${NewsRow} key=${item.id} item=${item} />`)}</div>`}
     </div>`}
     <${Bar} view="news" course=${course} />
   </main>`;

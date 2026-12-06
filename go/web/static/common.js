@@ -1,5 +1,6 @@
 // What every screen uses: the API, icons, the hash routes.
 import { h } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import htm from "htm";
 import { t } from "./i18n.js";
 
@@ -51,6 +52,11 @@ export const ICONS = {
   sheet: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 14l2 2 4-4"/>',
   video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
   slides: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/>',
+  door: '<path d="M4 21h16M7 21V4h10v17M14 12h.01"/>',
+  machine: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 };
 
 // The mark of an item's kind in a row (D73): a class by its type, a deadline, a library item by its kind.
@@ -130,3 +136,21 @@ export async function act(action, data, text, before) {
   toast(text, answer.change.undo ? answer.change.id : null);
   return answer;
 }
+
+// useMedia is whether the media query matches now, following it as the window changes.
+export function useMedia(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = () => setMatches(list.matches);
+    change();
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, [query]);
+  return matches;
+}
+
+// The breakpoints of app.css (D111, D112): an iPad or a laptop; the sidebar; a card docked on the right.
+export const WIDE = "(min-width: 768px)";
+export const SIDEBAR = "(min-width: 1024px)";
+export const DOCK = "(min-width: 1180px)";

@@ -2,7 +2,8 @@
 // to the screens (screens.js).
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ApiError, CHANGED, ICONS, TOAST, api, backTo, closeTo, go, html, icon, route } from "./common.js";
+import { ApiError, CHANGED, DOCK, ICONS, SIDEBAR, TOAST, api, backTo, closeTo, go, html, icon, route, useMedia } from "./common.js";
+import { Sidebar } from "./side.js";
 import { getLang, setLang, t, when } from "./i18n.js";
 import * as passkey from "./passkey.js";
 import { Card, CheckQueue, Feed, Week } from "./screens.js";
@@ -268,6 +269,16 @@ function findScreen(at, out) {
 
 let base = { path: "/", params: new URLSearchParams() };  // the screen under a card
 
+// The frame of a logged-in screen: on an iPad on its side or a laptop, the sidebar on its left (D112); the phone's
+// screen as it was.
+function Shell({ at, onOut, children }) {
+  const side = useMedia(SIDEBAR);
+  return html`<div class=${"shell" + (side ? " menu" : "")}>
+    ${side && html`<${Sidebar} at=${at} onOut=${onOut} />`}
+    <div class="shell-main">${children}</div>
+  </div>`;
+}
+
 function App() {
   const [me, setMe] = useState(undefined);   // undefined: asking; null: logged out
   const [offer, setOffer] = useState(false); // a passkey to offer after a login by code
@@ -296,9 +307,9 @@ function App() {
   if (offer) return html`<${OfferPasskey} onDone=${() => { setOffer(false); load(); }} />`;
   const out = () => { setMe(null); location.hash = ""; };
   const machine = machineScreen(at, out, load);
-  if (machine) return html`${machine}<${Toast} />`;
+  if (machine) return html`<${Shell} at=${at} onOut=${out}>${machine}<//><${Toast} />`;
   const found = findScreen(at, out);
-  if (found) return html`${found}<${Toast} />`;
+  if (found) return html`<${Shell} at=${at} onOut=${out}>${found}<//><${Toast} />`;
 
   const card = at.path === "/d" || at.path === "/c";
   const newsCard = at.path === "/n";
@@ -319,7 +330,7 @@ function App() {
   const screen = shelf ? shelf : base.path === "/news" ? html`<${NewsList} course=${base.params.get("course")} onOut=${out} />` : base.path === "/week"
     ? html`<${Week} start=${base.params.get("start")} course=${base.params.get("course")} onOut=${out} />`
     : html`<${Feed} course=${base.path === "/course" ? base.params.get("key") : null} push=${me.push} onOut=${out} />`;
-  return html`${screen}${card && html`<${Card} key=${at.params.get("uid")} kind=${at.path.slice(1)}
+  return html`<${Shell} at=${base} onOut=${out}>${screen}${card && html`<${Card} key=${at.params.get("uid")} kind=${at.path.slice(1)}
     uid=${at.params.get("uid")} onClose=${close} onOut=${out} />`}
     ${newsCard && html`<${NewsCard} key=${at.params.get("id")} id=${at.params.get("id")} onClose=${close}
       onOut=${out} />`}
@@ -330,15 +341,16 @@ function App() {
     ${check && html`<${CheckQueue} start=${at.params.get("id")} course=${at.params.get("course")} onClose=${close}
       onOut=${out} />`}
     ${adding && html`<${AddSheet} shared=${at.params.get("shared")} course=${at.params.get("course")} onClose=${close} onOut=${out} />`}
-    <${Toast} />`;
+    <//><${Toast} />`;
 }
 
 // A card over the screen (.sheet after its .scrim) closes when pulled down from its top, as its scrim's tap does.
 // Pulled up, or when it is scrolled, it scrolls as usual; the screen behind never scrolls (app.css).
 function pullToClose() {
   let pull = null;
+  const docked = window.matchMedia(DOCK);
   document.addEventListener("touchstart", (e) => {
-    const sheet = e.target.closest(".sheet");
+    const sheet = docked.matches ? null : e.target.closest(".sheet");  // a card docked on the right stays
     pull = sheet && sheet.scrollTop <= 0 && !e.target.closest("input, textarea, select")
       ? { sheet, y: e.touches[0].clientY, at: Date.now(), dy: 0 } : null;
   }, { passive: true });

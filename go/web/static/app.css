@@ -67,6 +67,8 @@ h2 { margin: 0; font: 600 18px/1.3 var(--fh); }
   cursor: pointer; white-space: nowrap;
 }
 .sec.wide { width: 100%; }
+.sec.courselink { min-width: 0; max-width: 100%; flex-shrink: 1; }  /* a long course name is cut, not out of the card */
+.sec.courselink > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 a.submit { text-decoration: none; color: var(--acc); }
 a.submit .host { font-weight: 600; color: var(--mut); font-size: 12px; }
 .sec.danger { color: var(--bad); }
@@ -554,13 +556,73 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   .wk-class.far { padding-left: 10px; }
 }
 
-/* A laptop or an iPad on its side: the feed in two columns, what is now and late beside the days */
-@media (min-width: 1100px) {
-  .feed:has(> .side > *) { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
-  .feed:has(> .side > *) > .side { display: flex; flex-direction: column; gap: 14px; }
-  .feed:has(> .side > *) > .main { display: flex; flex-direction: column; gap: 14px; }
-  .feed:not(:has(> .side > *)) { max-width: 760px; width: 100%; margin: 0 auto; }
-  .feed:has(> .side > *) .shelves { grid-template-columns: 1fr 1fr; }
+/* An iPad on its side and a laptop (D112): a sidebar on the left in place of the bar, the screen over the rest of the
+   width, a card docked on the right; the screens use the width: two columns, panes, lists in columns */
+.panes, .pane-a, .pane-b { display: contents; }  /* the phone's one column */
+@media (min-width: 1024px) {
+  :root { --side: 248px; --dock: 400px; }
+  .shell.menu .shell-main { margin-left: var(--side); }
+  .shell.menu .screen { --w: 1480px; --pad: 40px; padding-top: calc(env(safe-area-inset-top) + 28px); }
+  .shell.menu .bar, .shell.menu .navbtn, .shell.menu .lenses.courses { display: none; }
+  .shell.menu .feed { padding-bottom: 40px; }
+  .shell.menu .wk { margin-bottom: 40px; }
+  :root:has(.shell.menu) .toast { left: var(--side); }
+  .sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 5; width: var(--side); overflow-y: auto;
+    display: flex; flex-direction: column; gap: 20px; padding: calc(env(safe-area-inset-top) + 22px) 14px 20px;
+    background: var(--card); border-right: 1px solid var(--line); scrollbar-width: thin;
+  }
+  .side-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 600 21px var(--fh); }
+  .side-brand img { width: 32px; height: 32px; border-radius: 9px; box-shadow: 0 0 0 1px var(--line); }
+  .side-add { min-height: 44px; font-size: 15px; border-radius: 14px; flex-shrink: 0; }
+  .side-group { display: flex; flex-direction: column; gap: 2px; }
+  .side-group .lab { padding: 0 10px 6px; }
+  .side-link { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 10px;
+    font: 700 14px var(--fb); color: var(--mut); cursor: pointer; flex-shrink: 0; }
+  .side-link > span:first-of-type:not(.count):not(.dot) { flex: 1; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .side-link[aria-current="page"] { background: var(--chip-bg); color: var(--chip-fg); }
+  .side-course[aria-current="page"] { background: var(--today); color: var(--acc); }
+  .side-course { min-height: 34px; font-weight: 600; font-size: 13.5px; color: var(--fg); }
+  .side-course.dim { color: var(--mut); }
+  .side-archive summary { list-style: none; color: var(--mut); }
+  .side-archive summary::-webkit-details-marker { display: none; }
+  .side-archive summary::after { content: "▾"; font-size: 11px; }
+  .side-tools { margin-top: auto; }
+  .side-tools .dot { flex-shrink: 0; }
+}
+@media (min-width: 1180px) {
+  /* a card on the right; the screen beside it stays, scrolls and opens the next card in its place */
+  .shell.menu .scrim { display: none; }
+  html:has(.shell.menu .sheet), html:has(.shell.menu .sheet) body { overflow: auto; }
+  .shell.menu .sheet {
+    inset: 0 0 0 auto; margin: 0; width: var(--dock); height: auto; max-height: none; border-radius: 0; z-index: 6;
+    border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(28, 25, 23, 0.08);
+    padding: calc(env(safe-area-inset-top) + 28px) 26px 28px; overflow-x: hidden;
+  }
+  .shell.menu:has(.sheet) .shell-main { margin-right: var(--dock); }
+  .shell.menu:has(.sheet) .screen { --pad: 28px; }
+  /* the feed: what is now, late and to check (or a course's lens) beside the days */
+  .shell.menu:not(:has(.sheet)) .feed:has(> .side > *) { display: grid; grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); gap: 32px;
+    align-items: start; }
+  .feed:has(> .side > *) > .side, .feed:has(> .side > *) > .main { display: flex; flex-direction: column; gap: 14px; }
+  /* the search and the free rooms: what is asked on the left, what is found on the right */
+  .shell.menu .panes { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 32px;
+    align-items: start; }
+  .shell.menu .pane-a, .shell.menu .pane-b { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .shell.menu .pane-b .box.list { columns: 300px 3; column-gap: 28px; }
+  .shell.menu .pane-b .box.list > * { break-inside: avoid; }
+  /* «Machine», the news, a timetable: in columns as wide as the phone's */
+  .shell.menu .mach { display: block; columns: 400px 3; column-gap: 28px; }
+  .shell.menu .mach > * { break-inside: avoid; margin-bottom: 22px; }
+  .shell.menu .news-list { columns: 420px 3; column-gap: 32px; }
+  .shell.menu .news-list > * { break-inside: avoid; }
+  .shell.menu .screen.flow .feed { display: block; columns: 360px 3; column-gap: 28px; }
+  .shell.menu .screen.flow .feed > * { break-inside: avoid; margin-bottom: 14px; }
+}
+@media (min-width: 1600px) {
+  .shell.menu .feed:has(> .side > *) { display: grid; grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); gap: 32px;
+    align-items: start; }
 }
 
 /* A mouse: rows and buttons answer the pointer (the iPad's touch does not hover) */
@@ -571,4 +633,5 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   .wk-class:hover { border-color: var(--mut); }
   .btn:hover, .plus:hover { filter: brightness(1.08); }
   .views button:not([aria-selected="true"]):not([aria-checked="true"]):hover { color: var(--fg); }
+  .side-link:not([aria-current="page"]):hover { background: var(--today); color: var(--fg); }
 }

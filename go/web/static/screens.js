@@ -1,7 +1,7 @@
 // The screens (stages 16.2, 16.3): the feed with its lenses and the «Check» questions, a course's lens, the week, an
 // item's card with its actions, and the «Check» queue one question at a time.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ApiError, CHANGED, ICONS, act, api, changed, go, html, icon, mark, toast } from "./common.js";
+import { ApiError, CHANGED, ICONS, WIDE, act, api, changed, go, html, icon, mark, toast, useMedia } from "./common.js";
 import { day, kind, moscowToday, t, today } from "./i18n.js";
 import { EntryFix } from "./fixes.js";
 
@@ -118,7 +118,7 @@ function Lenses({ courses, archived = [], active, onPick }) {
   const [open, setOpen] = useState(false);
   const chosen = courses.find((c) => c.key === active) || archived.find((c) => c.key === active);
   const pick = (key) => { setOpen(false); if (key !== (active || null)) onPick(key); };
-  return html`<div class="lenses">
+  return html`<div class="lenses courses">
     <button class="lens" aria-pressed=${!active} onClick=${() => pick(null)}>${t("all")}</button>
     <button class="lens" aria-pressed=${!!active} aria-haspopup="dialog" onClick=${() => setOpen(true)}>
       ${chosen ? chosen.title : t("courses")}<span class="caret" aria-hidden="true">▾</span></button>
@@ -148,7 +148,7 @@ export function MachineDot({ data, error }) {
   const state = error || !data ? "off" : data.problems ? "bad" : "ok";
   const label = state === "off" ? t(error ? "machineOff" : "machineWait")
     : state === "bad" ? t("machineBad", { n: data.problems }) : t("machineOk");
-  return html`<a class="rb" href="#/machine" aria-label=${label} title=${label}><span class=${"dot " + state}></span></a>`;
+  return html`<a class="rb navbtn" href="#/machine" aria-label=${label} title=${label}><span class=${"dot " + state}></span></a>`;
 }
 
 export function Bar({ view, course }) {
@@ -197,9 +197,9 @@ export function Feed({ course, push, onOut }) {
   return html`<main class="screen wide">
     <header class="top">
       ${header}
-      ${!course && html`<a class="rb" href="#/find" aria-label=${t("findTitle")} title=${t("findTitle")}>
+      ${!course && html`<a class="rb navbtn" href="#/find" aria-label=${t("findTitle")} title=${t("findTitle")}>
         ${icon(ICONS.search)}</a>`}
-      <a class="rb" href=${data && data.inbox > 0 ? "#/inbox" : "#/shelf"} aria-label=${t("shelves")}>${icon(ICONS.shelf)}
+      <a class="rb navbtn" href=${data && data.inbox > 0 ? "#/inbox" : "#/shelf"} aria-label=${t("shelves")}>${icon(ICONS.shelf)}
         ${data && data.inbox > 0 && html`<span class="count">${data.inbox}</span>`}</a>
       <${MachineDot} data=${data} error=${error} />
     </header>
@@ -290,19 +290,6 @@ export const getDecimal = () => (document.documentElement.lang === "ru" ? "," : 
 
 const PPM = 0.62;       // pixels a minute in the week's grid
 const PPM_WIDE = 0.95;  // on an iPad or a laptop (D111), where the classes' names get room
-const WIDE = "(min-width: 768px)";  // app.css's breakpoint of an iPad and a laptop
-
-// useMedia is whether the media query matches now, following it as the window changes.
-function useMedia(query) {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const list = window.matchMedia(query);
-    const change = () => setMatches(list.matches);
-    list.addEventListener("change", change);
-    return () => list.removeEventListener("change", change);
-  }, [query]);
-  return matches;
-}
 
 // lanes places a day's classes that overlap side by side: uid → {lane, of}, `of` the lanes of its group of classes
 // that overlap one another.
@@ -433,8 +420,8 @@ export function useAct(after) {
 
 function CourseLink({ course, title }) {
   if (!course) return null;
-  return html`<button class="sec" style="min-height:40px" onClick=${() => go("/course", { key: course })}>
-    ${title || course}${icon(ICONS.next, 16)}</button>`;
+  return html`<button class="sec courselink" style="min-height:40px" onClick=${() => go("/course", { key: course })}>
+    <span>${title || course}</span>${icon(ICONS.next, 16)}</button>`;
 }
 
 export function Quote({ quote, link, from }) {
