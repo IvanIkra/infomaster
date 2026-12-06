@@ -1277,7 +1277,7 @@ own; Claude is an optional door, not the brain (D53).
       widget's manifest and layout (the manifest and `app.json` built from `.env`), a CI job that tests, builds and
       packs it (`evenhub pack`, nothing uploaded).
     - 21.3 installing it and trying it on the glasses (done 06.12.2026, D104): created as a Private build (`evenhub
-      create`, `dev.ivanikra.infomaster`) and installed from the Even app; the widget (Card and Expanded) and the
+      create`, the package id from `.env`) and installed from the Even app; the widget (Card and Expanded) and the
       list on the glasses work, the Cyrillic letters and the cut of the long lines are right. The notifications are
       built but their permission stays off: Web Push reaches the glasses through the iPhone's forwarding, so they
       would be duplicates; the poll was never tried on the glasses.

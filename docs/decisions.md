@@ -726,7 +726,7 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
 - **D104. The plugin on the glasses, notifications left off, 06.12.2026.** The Even Hub plugin (D97, D98) was created
-  in Even Hub as a Private build 0.1.0 (`evenhub create`, the app's id is `dev.ivanikra.infomaster`, name
+  in Even Hub as a Private build 0.1.0 (`evenhub create`, the package id is set in `.env`, name
   `infomaster`, a monochrome «i» of 24×24 in 2×2 blocks of `#F4F4F4` as the icon, which the CLI's checks require)
   and installed from the developer section of the Even app. The owner saw the widget (Card and Expanded) and the list
   on the glasses working, with the Cyrillic letters and the cut of the long lines right, so the table of the glasses'
