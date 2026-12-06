@@ -157,7 +157,7 @@ func (h *Hub) list(w http.ResponseWriter, r *http.Request) {
 func (h *Hub) preflight(w http.ResponseWriter, r *http.Request) {
 	header := w.Header()
 	header.Set("Access-Control-Allow-Origin", "*")
-	header.Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+	header.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 	header.Set("Access-Control-Allow-Headers", "Accept, Content-Type, X-EvenHub-Plugin-Version, X-EvenHub-Device-SN")
 	header.Set("Access-Control-Max-Age", "600")
 	w.WriteHeader(http.StatusNoContent)

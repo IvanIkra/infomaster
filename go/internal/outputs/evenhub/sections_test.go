@@ -193,3 +193,15 @@ func TestDone(t *testing.T) {
 		t.Errorf("GET done: %d", rec.Code)
 	}
 }
+
+func TestSectionsPreflight(t *testing.T) {
+	r := newRig(t)
+	for _, path := range []string{"/evenhub/home", "/evenhub/grades", "/evenhub/news", "/evenhub/rooms", "/evenhub/done"} {
+		rec := r.do("OPTIONS", path, "", "")
+		if rec.Code != 204 || rec.Header().Get("Access-Control-Allow-Origin") != "*" ||
+			!strings.Contains(rec.Header().Get("Access-Control-Allow-Methods"), "POST") ||
+			!strings.Contains(rec.Header().Get("Access-Control-Allow-Headers"), "X-EvenHub-Device-SN") {
+			t.Errorf("%s: %d %v", path, rec.Code, rec.Header())
+		}
+	}
+}

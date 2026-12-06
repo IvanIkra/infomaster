@@ -25,7 +25,7 @@ export interface GlassesDeps {
 export function moment(ms: number, lang: Lang): { date: string; clock: string } {
   const at = new Date(ms)
   const date = new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' }).format(at)
-  const clock = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Moscow' }).format(at)
+  const clock = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Moscow' }).format(at)
   return { date: date.charAt(0).toUpperCase() + date.slice(1), clock }
 }
 

@@ -268,6 +268,11 @@ func (h *Hub) sectionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /evenhub/news", h.newsList)
 	mux.HandleFunc("GET /evenhub/rooms", h.roomsNow)
 	mux.HandleFunc("POST /evenhub/done", h.done)
+	// The Even app may add its own headers to the page's requests, and then the browser asks first: every route
+	// answers the preflight, as /evenhub/deadlines does.
+	for _, path := range []string{"/evenhub/home", "/evenhub/grades", "/evenhub/news", "/evenhub/rooms", "/evenhub/done"} {
+		mux.HandleFunc("OPTIONS "+path, h.preflight)
+	}
 }
 
 // answer writes a section's value, a refusal as {"error"} with 400, any other failure as it would be written.
