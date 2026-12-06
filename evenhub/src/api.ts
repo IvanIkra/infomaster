@@ -66,7 +66,8 @@ export class Api {
   constructor(
     private origin: string,
     private key: string,
-    private fetcher: typeof fetch = fetch,
+    // a bare fetch kept as a field would be called on this object, which a browser refuses (Illegal invocation)
+    private fetcher: typeof fetch = (input, init) => fetch(input, init),
     private lang = '',
   ) {}
 

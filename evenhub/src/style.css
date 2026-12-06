@@ -1,76 +1,87 @@
-/* The Even app's own look (its design guidelines for the phone side of a plugin): white or near-black pages, grey
-   cards, the brand yellow only on the main button. */
+/* The Even app's own screens, as its settings and home look: a dark charcoal page, cards one shade lighter with small
+   round corners, rows of a thin pixel icon, a label and a thin chevron with no lines between them, the section names
+   small and grey above the cards, a pixel icon beside the page's title. Dark always, as the app is. */
 :root {
-  --text: #232323;
-  --text-dim: #7b7b7b;
-  --bg: #ffffff;
-  --surface: #eeeeee;
-  --input: rgba(35, 35, 35, 0.08);
-  --accent: #fef991;
-  --on-accent: #232323;
-  --bad: #c0392b;
-  --good: #2e7d4f;
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #ffffff;
-    --text-dim: #8a8a8a;
-    --bg: #111111;
-    --surface: #1a1a1a;
-    --input: rgba(255, 255, 255, 0.08);
-    --bad: #ff8a73;
-    --good: #7fd6a0;
-  }
+  --page: #232323;
+  --card: #2e2e2e;
+  --raised: #3a3a3a;
+  --text: #ffffff;
+  --dim: #9b9b9b;
+  --faint: #5c5c5c;
+  --bad: #ff7a6b;
+  --good: #8fd6a2;
+  --radius: 10px;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--page);
   color: var(--text);
-  font: 400 16px/1.45 'FK Grotesk Neue', system-ui, -apple-system, sans-serif;
-  letter-spacing: -0.01em;
+  font: 400 17px/1.3 'FK Grotesk Neue', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
-main { max-width: 32rem; margin: 0 auto; padding: 24px 20px 48px; }
-h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; margin: 8px 0 8px; }
-.lead { color: var(--text-dim); margin: 0 0 24px; }
-.card { background: var(--surface); border-radius: 16px; padding: 16px; margin: 0 0 16px; }
-.card h2 {
-  font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase;
-  color: var(--text-dim); margin: 0 0 12px;
+main { max-width: 32rem; margin: 0 auto; padding: 20px 12px 40px; }
+
+header { display: flex; align-items: center; gap: 12px; padding: 8px 8px 20px; }
+header .icon { width: 28px; height: 28px; }
+header .icon svg { width: 28px; height: 28px; }
+h1 { font-size: 26px; font-weight: 400; letter-spacing: -0.5px; margin: 0; }
+h2 { font-size: 15px; font-weight: 400; color: var(--dim); margin: 28px 8px 10px; }
+
+.card { background: var(--card); border-radius: var(--radius); padding: 6px 0; }
+.card.status { padding: 18px 20px; }
+.state { display: flex; align-items: center; gap: 14px; font-size: 17px; }
+.square { width: 14px; height: 14px; border-radius: 3px; background: var(--faint); flex: none; }
+.square.on { background: var(--good); }
+.card.status .note { margin: 14px 0 0; }
+
+.row {
+  display: flex; align-items: center; gap: 16px; width: 100%;
+  min-height: 56px; padding: 12px 20px;
+  font: inherit; color: var(--text); text-align: left; text-decoration: none;
+  background: none; border: 0;
 }
-label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+a.row, button.row { cursor: pointer; }
+.row:active { background: var(--raised); }
+div.row:active { background: none; }
+.row.disabled { opacity: 0.4; pointer-events: none; }
+.row.danger { color: var(--bad); }
+.icon { display: inline-flex; width: 24px; height: 24px; flex: none; color: currentColor; }
+.label { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.sub { font-size: 14px; color: var(--dim); }
+.chevron {
+  width: 10px; height: 10px; flex: none; margin-right: 4px;
+  border: solid var(--text); border-width: 1.2px 1.2px 0 0; transform: rotate(45deg);
+}
+.row.open .chevron { transform: rotate(135deg); }
+
+.panel { display: grid; gap: 10px; padding: 4px 20px 14px 60px; }
 input {
-  width: 100%;
-  padding: 12px 14px;
-  font: inherit;
-  color: inherit;
-  background: var(--input);
-  border: 0;
-  border-radius: 12px;
+  width: 100%; min-height: 48px; padding: 12px 14px;
+  font: inherit; color: inherit;
+  background: var(--raised); border: 0; border-radius: 8px; outline: none;
 }
-.hint { font-size: 13px; color: var(--text-dim); margin: 8px 0 16px; }
-.row { display: flex; gap: 8px; flex-wrap: wrap; }
-button {
-  flex: 1 1 8rem;
-  min-height: 48px;
-  padding: 12px 16px;
-  font: inherit;
-  font-weight: 500;
-  color: var(--text);
-  background: var(--input);
-  border: 0;
-  border-radius: 999px;
+input::placeholder { color: var(--faint); }
+input.code { text-align: center; letter-spacing: 0.45em; font-variant-numeric: tabular-nums; }
+.button {
+  min-height: 48px; padding: 12px 16px;
+  font: inherit; color: #232323; background: var(--text);
+  border: 0; border-radius: 8px;
 }
-button.primary { color: var(--on-accent); background: var(--accent); }
-button:disabled { opacity: 0.5; }
-.status { min-height: 1.45em; margin: 12px 0 0; font-size: 15px; }
-.status.ok { color: var(--good); }
-.status.bad { color: var(--bad); }
-ol, dl { margin: 0; }
-ol { padding-left: 1.25rem; }
-li { margin-bottom: 6px; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
-dt { font-weight: 500; }
-dd { margin: 0; color: var(--text-dim); }
-.status:empty { min-height: 0; margin: 0; }
+.button:disabled { opacity: 0.4; }
+
+.note { margin: 0; padding: 0 20px 12px 60px; font-size: 15px; color: var(--dim); overflow-wrap: anywhere; }
+.note:empty { display: none; }
+.note.ok { color: var(--good); }
+.note.bad { color: var(--bad); }
+.card.status .note { padding: 0; }
+.note-line { display: flex; align-items: baseline; gap: 12px; padding: 0 20px 10px 60px; }
+.note-line .note { flex: 1; padding: 0; }
+.link {
+  margin-left: auto; padding: 0; font: inherit; font-size: 15px; color: var(--dim);
+  background: none; border: 0; text-decoration: underline; text-underline-offset: 4px;
+}
+.banner { background: var(--card); border-radius: var(--radius); padding: 14px 20px; margin: 0 0 8px; color: var(--bad); font-size: 15px; }

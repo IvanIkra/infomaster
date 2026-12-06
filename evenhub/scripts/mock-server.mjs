@@ -48,6 +48,31 @@ const home = {
 // The widget's answer: the fixture's (public/widget/fixture.json), the same made-up table the dev page draws.
 const widget = JSON.parse(readFileSync(new URL('../public/widget/fixture.json', import.meta.url), 'utf8')).response
 
+// The sign-in (D108), faked: the code is 123456; a link is "started in the bot" 8 seconds after it is made.
+const SESSION = 'mock-session-token-0123456789'
+let linkMade = 0
+const login = (req, url, json, refuse) => {
+  if (url.pathname === '/evenhub/login/send') return json({ sent: true })
+  if (url.pathname === '/evenhub/login/code') {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      const code = (() => { try { return JSON.parse(body).code } catch { return '' } })()
+      code === '123456' ? json({ key: SESSION }) : refuse(400, 'Wrong code.')
+    })
+    return true
+  }
+  if (url.pathname === '/evenhub/login/link') {
+    linkMade = Date.now()
+    return json({ url: 'https://t.me/example_bot?start=g2-mocklink', wait: 'mock-wait' })
+  }
+  if (url.pathname === '/evenhub/login/wait') {
+    if (url.searchParams.get('wait') !== 'mock-wait' || !linkMade) return json({ state: 'expired' })
+    return json(Date.now() - linkMade > 8000 ? { state: 'done', key: SESSION } : { state: 'waiting' })
+  }
+  return false
+}
+
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost')
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -57,6 +82,8 @@ createServer((req, res) => {
   console.log(req.method, url.pathname, key ? 'with a key' : 'no key')
   const json = (body) => res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(body))
   const keyed = /^[A-Za-z0-9_-]{16,}$/.test(key)
+  const refuse = (status, error) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error }))
+  if (url.pathname.startsWith('/evenhub/login/') && login(req, url, json, refuse)) return
   if (keyed && req.method === 'GET' && url.pathname === '/evenhub/deadlines') {
     json({ items })
   } else if (keyed && req.method === 'GET' && url.pathname === '/evenhub/home') {

@@ -37,6 +37,7 @@ if (bridge) {
 mountPhone(root, {
   t,
   origin,
+  lang,
   hasBridge: bridge !== null,
   hasKey: bridge ? (await loadKey(bridge)) !== '' : false,
   load: () => (bridge ? loadKey(bridge) : Promise.resolve('')),
@@ -45,7 +46,7 @@ mountPhone(root, {
     const r = await saveKey(bridge, key)
     if (r === 'ok') {
       void glasses?.refresh()
-      return { ok: true, message: t.phone.saved }
+      return { ok: true, message: key ? t.phone.saved : '' }
     }
     return { ok: false, message: r === 'not-saved' ? t.phone.saveFailed : t.phone.readBackFailed }
   },
