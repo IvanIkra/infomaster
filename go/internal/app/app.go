@@ -311,6 +311,9 @@ func (s *Service) build(options Options) error {
 	s.EvenHub = evenhub.New(env.EvenHubKey, s.Merged)
 	s.EvenHub.Lang = s.language
 	s.EvenHub.Skip = func(d todo.Deadline) bool { archived, err := data.ArchivedDeadline(d); return err == nil && archived }
+	// Its other sections (D106): the lenses' grades, the live news, HSE App X's free rooms, and «Done».
+	s.EvenHub.Grades, s.EvenHub.News, s.EvenHub.Rooms = data.GlassesGrades, data.GlassesNews, s.Directory
+	s.EvenHub.Done = s.glassesDone
 	s.Inbox.Wake = s.Batches.Wake
 	s.Batches.Publish = s.publish
 	s.Batches.Notify = s.toSystem

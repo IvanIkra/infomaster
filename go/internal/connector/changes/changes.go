@@ -47,10 +47,11 @@ const (
 	ArgumentsChars = 4000
 )
 
-// Via of a change: through the connector, or the owner in the web app.
+// Via of a change: through the connector, the owner in the web app, or the owner on the glasses.
 const (
-	ViaClaude = "claude"
-	ViaWeb    = "web"
+	ViaClaude  = "claude"
+	ViaWeb     = "web"
+	ViaGlasses = "glasses" // «Done» on the Even Hub plugin's screen (D106)
 )
 
 // Change is a row of the journal. Arguments are the decoded JSON, or {"cut": text} when the stored text was cut at
@@ -124,7 +125,7 @@ func asString(value any) string {
 	return ""
 }
 
-// Record journals a change; it returns its id. Only the newest Keep changes stay. via is ViaClaude or ViaWeb.
+// Record journals a change; it returns its id. Only the newest Keep changes stay. via is ViaClaude, ViaWeb or ViaGlasses.
 func (c *Changes) Record(grantID *int64, tool string, arguments map[string]any, summary string, undo []tools.Step,
 	note, via string) (int64, error) {
 	if arguments == nil {

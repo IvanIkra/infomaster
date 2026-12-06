@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/IvanIkra/infomaster/go/internal/httpx"
@@ -131,6 +132,18 @@ func TestGradesWithTheirParts(t *testing.T) {
 		order = append(order, obj(w)["label"].(string))
 	}
 	sameJSON(t, "order", order, []string{"DM HW 1", "HW 2", "DM Sem 1", "Sem 2", "DM Sem 3"})
+	// the glasses read the same lens (D106): a work's value, or pending while it has none
+	glasses := must(glassesCourse("DM", must(h.app.Data.courseGrades("DM", nil))))
+	shown := []string{}
+	for _, w := range glasses.Works {
+		value := "pending"
+		if w.Value != nil {
+			value = strconv.FormatFloat(*w.Value, 'f', -1, 64)
+		}
+		shown = append(shown, w.Label+"="+value)
+	}
+	sameJSON(t, "the glasses' works", shown, []string{"DM HW 1=7.5", "HW 2=pending", "DM Sem 1=8", "Sem 2=pending",
+		"DM Sem 3=6"})
 	sameJSON(t, "parts", works["DM HW 1"]["parts"], []any{map[string]any{"header": "1a", "value": "1", "note": nil},
 		map[string]any{"header": "1b", "value": "0.5", "note": nil}})
 	if works["DM HW 1"]["value"] != 7.5 || works["DM HW 1"]["bonus"] != "0" || works["DM HW 1"]["pending"] != false {

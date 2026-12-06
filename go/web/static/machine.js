@@ -45,6 +45,7 @@ const TEXTS = {
   noChanges: ["No changes yet.", "Изменений пока нет."],
   viaWeb: ["you", "вы"],
   viaClaude: ["Claude", "Claude"],
+  viaGlasses: ["you, on the glasses", "вы, с очков"],
   undo: ["Undo", "Отменить"],
   undone: ["undone", "отменено"],
   undoneNote: ["Undone", "Отменено"],
@@ -436,7 +437,7 @@ export function Journal({ onOut }) {
       : html`<div class="box list">${data.changes.map((c) => html`<div class="row" key=${c.id}>
           <div>
             <div class=${c.undone_at ? "mut" : ""}>${c.undone_at ? html`<s>${c.summary}</s>` : c.summary}</div>
-            <div class="mut small">${fresh(c.at)} · ${c.via === "claude" ? m("viaClaude") : m("viaWeb")}
+            <div class="mut small">${fresh(c.at)} · ${c.via === "claude" ? m("viaClaude") : c.via === "glasses" ? m("viaGlasses") : m("viaWeb")}
               ${c.undone_at ? ` · ${m("undone")} ${fresh(c.undone_at)}` : !c.undo ? ` · ${m("cannotUndo")}` : ""}</div>
             ${c.note && html`<div class="mut small">${c.note}</div>`}
             ${c.undo_error && !c.undone_at && html`<div class="err small">${c.undo_error}</div>`}

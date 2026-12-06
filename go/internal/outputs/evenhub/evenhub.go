@@ -1,16 +1,18 @@
 // Package evenhub is infomaster's side of the Even Hub plugin (stage 21, D97): what the glasses' dashboard widget
 // reads, and the plugin's own screen.
 //
-// Two routes on the public port, none of them the web app's (it has its session; the Even app has no way to log in):
+// Routes on the public port, none of them the web app's (it has its session; the Even app has no way to log in):
 //
 //	GET  /evenhub/widget?key=…        the widget's lines, cut to the pixel (widget.go)
 //	GET  /evenhub/deadlines?key=…     the full list for the plugin's screen on the glasses
+//	…                                 the plugin's other sections and «Done» (sections.go)
 //
 // The key (`EVENHUB_KEY`) is typed once into the plugin's page and goes in the widget's request. The plugin has no
 // notifications of its own (D105): the web app's Web Push reaches the glasses through the phone.
 package evenhub
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
@@ -37,6 +39,13 @@ type Hub struct {
 	Skip func(todo.Deadline) bool
 	Lang func() string
 	Now  func() time.Time
+
+	// The plugin's other sections (sections.go, D106); nil leaves a section empty.
+	Grades func() ([]Course, error)
+	News   func() ([]News, error)
+	Rooms  Rooms
+	// Done hides a deadline of the list as handed in (source is its Item's), journaled; a *Refusal is shown as it is.
+	Done func(ctx context.Context, uid, source string) error
 }
 
 // New is the hub of the merged list.
@@ -61,6 +70,7 @@ func (h *Hub) Routes(mux *http.ServeMux) {
 		mux.HandleFunc("GET /evenhub/widget", h.widget)
 		mux.HandleFunc("GET /evenhub/deadlines", h.list)
 		mux.HandleFunc("OPTIONS /evenhub/deadlines", h.preflight)
+		h.sectionRoutes(mux)
 	}
 }
 

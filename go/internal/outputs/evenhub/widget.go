@@ -60,11 +60,19 @@ type Widget struct {
 type words struct {
 	deadlines, none, today, tomorrow, more string
 	weekdays                               [7]string
+	// the plugin's sections (sections.go)
+	yesterday, mail, noLogin, noAnswer, gone string
 }
 
 var dictionary = map[string]words{
-	"ru": {"Сроки", "Сроков нет", "сегодня", "завтра", "ещё", [7]string{"пн", "вт", "ср", "чт", "пт", "сб", "вс"}},
-	"en": {"Deadlines", "No deadlines", "today", "tomorrow", "more", [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}},
+	"ru": {deadlines: "Сроки", none: "Сроков нет", today: "сегодня", tomorrow: "завтра", more: "ещё",
+		weekdays: [7]string{"пн", "вт", "ср", "чт", "пт", "сб", "вс"}, yesterday: "вчера", mail: "почта",
+		noLogin: "Войдите в HSE App X в «Машине» веб-приложения", noAnswer: "HSE App X не отвечает: попробуйте ещё раз",
+		gone: "Этого срока уже нет в списке"},
+	"en": {deadlines: "Deadlines", none: "No deadlines", today: "today", tomorrow: "tomorrow", more: "more",
+		weekdays: [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}, yesterday: "yesterday", mail: "mail",
+		noLogin: "Log in to HSE App X in the web app's «Machine»", noAnswer: "HSE App X is not answering: try again",
+		gone: "This deadline is off the list already"},
 }
 
 func wordsOf(lang string) words {

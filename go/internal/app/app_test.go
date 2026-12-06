@@ -702,7 +702,36 @@ func TestEvenHub(t *testing.T) {
 		t.Fatalf("deadlines: %d %s", rec.Code, rec.Body)
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/evenhub/hub-secret-0123456789/notify", strings.NewReader("{}"))
+	// «Done» on the glasses: an own deadline is deleted through the connector, journaled `via` glasses (D106)
+	var listed struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(get("/evenhub/deadlines?key="+e.EvenHubKey, "").Body.Bytes(), &listed); err != nil ||
+		len(listed.Items) != 1 {
+		t.Fatalf("deadlines: %v %+v", err, listed)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/evenhub/done?key="+e.EvenHubKey+"&id="+listed.Items[0].ID, nil)
+	rec = httptest.NewRecorder()
+	s.PublicHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("done: %d %s", rec.Code, rec.Body)
+	}
+	if body := get("/evenhub/deadlines?key="+e.EvenHubKey, "").Body.String(); body != `{"items":[]}` {
+		t.Fatalf("after done: %s", body)
+	}
+	journal, err := s.Connector.Changes.Recent(5, "")
+	if err != nil || len(journal) == 0 || journal[0].Via != "glasses" || journal[0].Tool != "delete_deadline" {
+		t.Fatalf("the journal: %v %+v", err, journal)
+	}
+	for _, path := range []string{"/evenhub/home", "/evenhub/grades", "/evenhub/news"} {
+		if rec := get(path+"?key="+e.EvenHubKey, ""); rec.Code != http.StatusOK {
+			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+
+	req = httptest.NewRequest(http.MethodPost, "/evenhub/hub-secret-0123456789/notify", strings.NewReader("{}"))
 	req.Header.Set("X-EvenHub-Device-SN", "SN-FAKE-0001")
 	rec = httptest.NewRecorder()
 	s.PublicHandler().ServeHTTP(rec, req)
