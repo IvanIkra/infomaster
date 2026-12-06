@@ -89,6 +89,10 @@ func TestWidgetDefaultPictures(t *testing.T) {
 	if w, h, _ := decodePNG(t, manifest.DefaultData.Response["icon"]); w != IconSize || h != IconSize {
 		t.Errorf("icon %dx%d", w, h)
 	}
+	// the icon shown before the first answer is the one the server draws, so the widget does not change its look
+	if manifest.DefaultData.Response["icon"] != CalendarIcon() {
+		t.Error("the default icon is not CalendarIcon(): put the server's picture into the template")
+	}
 	if w, h, _ := decodePNG(t, manifest.DefaultData.Response["week"]); w != WeekW || h != WeekH {
 		t.Errorf("week %dx%d", w, h)
 	}
