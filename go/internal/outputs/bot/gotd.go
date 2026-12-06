@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
+	"log/slog"
 
 	"github.com/gotd/td/telegram/bot"
 	"github.com/gotd/td/telegram/message/markup"
@@ -15,7 +16,10 @@ import (
 
 // The gotd side of the bot: nothing in it runs in the tests.
 
-type gotdBot struct{ b *bot.Bot }
+type gotdBot struct {
+	b        *bot.Bot
+	username string
+}
 
 // ConnectGotd logs the bot in from TG_BOT_TOKEN, keeping its session in sessionPath, and passes the private messages
 // to handle. The update state is in memory, as Telethon's was.
@@ -36,7 +40,45 @@ func ConnectGotd(ctx context.Context, env config.Env, sessionPath string,
 	if err := b.Start(ctx); err != nil {
 		return nil, err
 	}
-	return &gotdBot{b: b}, nil
+	return &gotdBot{b: b, username: ownName(ctx, b)}, nil
+}
+
+// ownName is the bot's @name: from the user the login gave, else asked of Telegram, since a session restored from
+// the file may give a user without it (the plugin's sign-in link was "bot not running" so, D108).
+func ownName(ctx context.Context, b *bot.Bot) string {
+	if name := nameOf(b.Self()); name != "" {
+		return name
+	}
+	users, err := b.API().UsersGetUsers(ctx, []tg.InputUserClass{&tg.InputUserSelf{}})
+	if err != nil {
+		slog.Info("the bot's own name not read", "err", err)
+		return ""
+	}
+	for _, u := range users {
+		if user, ok := u.(*tg.User); ok {
+			if name := nameOf(user); name != "" {
+				return name
+			}
+		}
+	}
+	slog.Info("the bot has no name of its own")
+	return ""
+}
+
+// nameOf is a user's username, or its first active one of several (Fragment's collectible names).
+func nameOf(u *tg.User) string {
+	if u == nil {
+		return ""
+	}
+	if u.Username != "" {
+		return u.Username
+	}
+	for _, name := range u.Usernames {
+		if name.Active {
+			return name.Username
+		}
+	}
+	return ""
 }
 
 func (g *gotdBot) inputUser(ctx context.Context, userID int64) (tg.InputPeerClass, tg.InputUserClass) {
@@ -86,12 +128,7 @@ func (g *gotdBot) Download(ctx context.Context, m *tg.Message, path string) (boo
 	return telegram.DownloadMedia(ctx, g.b.Client(), m, path)
 }
 
-func (g *gotdBot) Username() string {
-	if self := g.b.Self(); self != nil {
-		return self.Username
-	}
-	return ""
-}
+func (g *gotdBot) Username() string { return g.username }
 
 func (g *gotdBot) Done() <-chan struct{} { return g.b.Done() }
 
