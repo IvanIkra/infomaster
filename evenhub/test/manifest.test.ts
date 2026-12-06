@@ -42,8 +42,9 @@ describe('widget manifest', () => {
 
   it('maps the fields of the server\'s answer (widget.go) and binds one container to each', () => {
     const go = readFileSync(join(root, '..', 'go', 'internal', 'outputs', 'evenhub', 'widget.go'), 'utf8')
-    const tags = new Set(Array.from(go.matchAll(/json:"([a-z_]+)"/g), (m) => m[1]))
-    const names = ['sum', 'exp_sum', 'when', 'what', 'course', 'titles', 'icon', 'week']
+    const tags = new Set(Array.from(go.matchAll(/json:"([a-z0-9_]+)"/g), (m) => m[1]))
+    // "what" is still in the answer, for a 0.3.0 build that may be installed; no container of 0.4.0 shows it
+    const names = ['sum', 'exp_sum', 'when', 'course', 'titles', 'icon', 'week', 't1', 'm1', 't2', 'm2', 't3', 'm3']
     expect(Object.keys(widget.data.responseMap)).toEqual(names)
     for (const n of names) {
       expect(tags.has(n)).toBe(true)
@@ -64,8 +65,16 @@ describe('widget manifest', () => {
 describe('layout', () => {
   const views = { card: layout.card, expanded: layout.expanded }
 
-  it('lays each view out as a head row (icon, summary, the week) over a table', () => {
-    expect(layout.card.textObject.map((o: any) => o.containerName)).toEqual(['sum', 'rule', 'when', 'what'])
+  it('lays the card out as a head row over three deadlines with room between, the expanded view over a table', () => {
+    expect(layout.card.textObject.map((o: any) => o.containerName)).toEqual(['sum', 'rule', 't1', 'm1', 't2', 'm2', 't3', 'm3'])
+    // a title bright over its line of when and the course, dim; a gap between one deadline and the next
+    const rows = layout.card.textObject.slice(2)
+    for (let i = 0; i < rows.length; i += 2) {
+      expect(rows[i].textColor).toBeUndefined()
+      expect(rows[i + 1].textColor).toBe(2)
+      expect(rows[i + 1].yPosition).toBe(rows[i].yPosition + 28)
+      if (i > 0) expect(rows[i].yPosition - (rows[i - 1].yPosition + 28)).toBeGreaterThanOrEqual(16)
+    }
     expect(layout.expanded.textObject.map((o: any) => o.containerName)).toEqual(['exp_sum', 'rule', 'when', 'course', 'titles'])
     for (const view of [layout.card, layout.expanded]) expect(view.imageObject.map((o: any) => o.containerName)).toEqual(['icon', 'week'])
   })

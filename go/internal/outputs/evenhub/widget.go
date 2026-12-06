@@ -48,6 +48,15 @@ const (
 	ExpTitleX, ExpTitleW   = 308, 244
 )
 
+// The card with room (plugin 0.4.0, D109): under the head row, the next three deadlines, each a bright title over a dim
+// line of when and the course, with a gap between them, as sparse as the Even app's own dashboard widgets. The
+// expanded view keeps the table.
+const (
+	CardItems   = 3
+	CardItemY   = 66 // the first title; 66 + 2×72 + 56 = 266 of the 288
+	CardItemGap = 72 // from a title to the next
+)
+
 // MaxItems is the most deadlines of the plugin's list.
 const MaxItems = 50
 
@@ -79,6 +88,32 @@ type Widget struct {
 	Titles string `json:"titles"`  // and titles
 	Icon   string `json:"icon"`    // a PNG, base64
 	Week   string `json:"week"`    // a PNG, base64
+
+	// The card of 0.4.0: three deadlines, a title (t) over a line of when and the course (m) each.
+	T1 string `json:"t1"`
+	M1 string `json:"m1"`
+	T2 string `json:"t2"`
+	M2 string `json:"m2"`
+	T3 string `json:"t3"`
+	M3 string `json:"m3"`
+}
+
+// card fills the card's three deadlines: the title, and under it when ("overdue · " first for one past its date) and
+// the course.
+func (wd *Widget) card(items []Item, w words) {
+	cut := func(text string) string { return Truncate(text, CardWidth-Margin, "…") }
+	titles := []*string{&wd.T1, &wd.T2, &wd.T3}
+	metas := []*string{&wd.M1, &wd.M2, &wd.M3}
+	for i, item := range items[:min(len(items), CardItems)] {
+		meta := item.DueText
+		if item.Overdue {
+			meta = w.overdue + " · " + meta
+		}
+		if item.Course != "" {
+			meta += " · " + item.Course
+		}
+		*titles[i], *metas[i] = cut(item.Title), cut(meta)
+	}
 }
 
 type words struct {
@@ -244,6 +279,7 @@ func Build(items []Item, now time.Time, lang string) Widget {
 	icon, bars := CalendarIcon(), Week(week(items, now))
 	stamp := now.In(clock.TZ).Format("15:04")
 	if len(items) == 0 {
+		// the card's head says there are none; its rows stay empty
 		return Widget{CardHead: w.deadlines, CardBody: w.none, ExpHead: w.deadlines, ExpBody: w.none,
 			Sum: w.none, ExpSum: Truncate(w.none+" · "+stamp, ExpSumW-Margin, "…"), Icon: icon, Week: bars}
 	}
@@ -284,10 +320,12 @@ func Build(items []Item, now time.Time, lang string) Widget {
 		func(it Item) string { return cut(it.Course, ExpCourseW) },
 		func(it Item) string { return cut(it.Title, ExpTitleW) },
 	)
-	return Widget{
+	out := Widget{
 		CardHead: Truncate(head, CardWidth-Margin, "…"), CardBody: body(CardWidth),
 		ExpHead: Truncate(head+" · "+stamp, ExpandedWidth-Margin, "…"), ExpBody: body(ExpandedWidth),
 		Sum: cut(sum, CardSumW), ExpSum: cut(sum+" · "+stamp, ExpSumW),
 		When: cols[0], What: cols[1], Course: cols[2], Titles: cols[3], Icon: icon, Week: bars,
 	}
+	out.card(items, w)
+	return out
 }

@@ -38,11 +38,16 @@
       "sum": "$.sum",
       "exp_sum": "$.exp_sum",
       "when": "$.when",
-      "what": "$.what",
       "course": "$.course",
       "titles": "$.titles",
       "icon": "$.icon",
-      "week": "$.week"
+      "week": "$.week",
+      "t1": "$.t1",
+      "m1": "$.m1",
+      "t2": "$.t2",
+      "m2": "$.m2",
+      "t3": "$.t3",
+      "m3": "$.m3"
     }
   },
   "defaultData": {
@@ -54,11 +59,16 @@
       "sum": "Deadlines",
       "exp_sum": "Deadlines",
       "when": "",
-      "what": "Open infomaster on the phone and enter the key.",
       "course": "",
-      "titles": "Open infomaster on the phone and enter the key.",
+      "titles": "Open infomaster on the phone and sign in.",
       "icon": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAAAAABXZoBIAAAAaElEQVR4nKyRUQ6AMAhDwXD/K9fsZ4MyqzHrl8nzrQQuE/kGgf514NldfJQ8EWnG9Gvw2hnrv56znXN/GwjRCTEQ0gh8ssyyCWYL+iCVJdPZK8+68TrytM6rCjNyG/xzFRlp3gEAAP//uAoWOZPXUScAAAAASUVORK5CYII=",
-      "week": "iVBORw0KGgoAAAANSUhEUgAAAFIAAAAcCAAAAADXFbdbAAAAL0lEQVR4nGJioDoYNXLUyFEjR40cNXLUyFEjR41EAiwucOYeBuqwaeBKQAAAAP//KIQGf3ut7kMAAAAASUVORK5CYII="
+      "week": "iVBORw0KGgoAAAANSUhEUgAAAFIAAAAcCAAAAADXFbdbAAAAL0lEQVR4nGJioDoYNXLUyFEjR40cNXLUyFEjR41EAiwucOYeBuqwaeBKQAAAAP//KIQGf3ut7kMAAAAASUVORK5CYII=",
+      "t1": "Not signed in",
+      "m1": "Open infomaster on the phone",
+      "t2": "",
+      "m2": "",
+      "t3": "",
+      "m3": ""
     }
   },
   "bindings": {
@@ -71,9 +81,6 @@
     "when": {
       "from": "data.when"
     },
-    "what": {
-      "from": "data.what"
-    },
     "course": {
       "from": "data.course"
     },
@@ -85,6 +92,24 @@
     },
     "week": {
       "from": "data.week"
+    },
+    "t1": {
+      "from": "data.t1"
+    },
+    "m1": {
+      "from": "data.m1"
+    },
+    "t2": {
+      "from": "data.t2"
+    },
+    "m2": {
+      "from": "data.m2"
+    },
+    "t3": {
+      "from": "data.t3"
+    },
+    "m3": {
+      "from": "data.m3"
     }
   }
 }

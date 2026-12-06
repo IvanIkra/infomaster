@@ -113,7 +113,7 @@ func TestBuildShort(t *testing.T) {
 func TestBuildEmpty(t *testing.T) {
 	w := Build(nil, time.Now(), "ru")
 	if w.CardHead != "Сроки" || w.CardBody != "Сроков нет" || w.ExpHead != "Сроки" || w.ExpBody != "Сроков нет" ||
-		w.Sum != "Сроков нет" || w.When != "" || w.What != "" || w.Icon == "" || w.Week == "" {
+		w.Sum != "Сроков нет" || w.When != "" || w.What != "" || w.Icon == "" || w.Week == "" || w.T1 != "" || w.M1 != "" {
 		t.Errorf("%+v", w)
 	}
 	if en := Build(nil, time.Now(), "en"); en.CardBody != "No deadlines" {
@@ -223,6 +223,34 @@ func TestBuildEnglishTable(t *testing.T) {
 	if w.When != "! Sat 05.12\ntoday\ntomorrow" || w.What != "Worksheet 6 · Calculus\nProblem set 3 · Linear…\nEssay" ||
 		w.Course != "Calculus\nLinear Algebra\n" || w.Titles != "Worksheet 6\nProblem set 3\nEssay" {
 		t.Errorf("when %q what %q course %q titles %q", w.When, w.What, w.Course, w.Titles)
+	}
+}
+
+// The card of 0.4.0: three deadlines at most, the title bright over when and the course, each within the card.
+func TestBuildCard(t *testing.T) {
+	items := Items([]todo.Deadline{deadline("Linear Algebra", "Problem set 3", 0), deadline("", "Essay", 1),
+		deadline("Calculus", "Worksheet 6", -2), deadline("Physics", "Lab report", 3)}, today, "en", courseOf)
+	w := Build(items, time.Date(2026, 12, 7, 11, 5, 0, 0, time.UTC), "en")
+	got := [][2]string{{w.T1, w.M1}, {w.T2, w.M2}, {w.T3, w.M3}}
+	want := [][2]string{{"Worksheet 6", "overdue · Sat 05.12 · Calculus"}, {"Problem set 3", "today · Linear Algebra"},
+		{"Essay", "tomorrow"}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("card %q", got)
+	}
+	if w.Sum != "4 open · 1 overdue" {
+		t.Errorf("sum %q", w.Sum)
+	}
+	var long []todo.Deadline
+	for i := 0; i < 5; i++ {
+		long = append(long, deadline("Дискретная математика и математическая логика",
+			fmt.Sprintf("Домашнее задание номер %d по комбинаторике и теории графов", i), i))
+	}
+	w = Build(Items(long, today, "ru", courseOf), time.Now(), "ru")
+	for _, text := range []string{w.T1, w.M1, w.T2, w.M2, w.T3, w.M3} {
+		check(t, "card row", text, CardWidth)
+		if text == "" || strings.Contains(text, "\n") || !strings.HasSuffix(text, "…") {
+			t.Errorf("row %q", text)
+		}
 	}
 }
 
