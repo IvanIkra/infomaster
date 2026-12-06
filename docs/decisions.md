@@ -725,6 +725,27 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D106. The plugin grows sections and a look of its own, 06.12.2026.** The plugin on the glasses was a bare list of
+  deadlines. The owner asked for more, and for it to look designed rather than be plain text. Now it opens on a main
+  screen: the date and a clock in a header, then four tiles in rounded frames (Deadlines, Grades, News, Rooms), each
+  with its name and two short lines of what is there. A swipe moves the mark ▶ and the brightness from tile to tile
+  in place (`textContainerUpgrade`, no flicker; a text container behind the tiles takes the gestures, since a tile
+  cannot be selected natively); a press opens the section, a double press goes one level up, and from the main screen
+  it is the system's exit. A section is a header (its title, a short count right-aligned) over the firmware's list; one
+  thing of it (a deadline, a course's works, a news item) is a card with a dim line above, the text, and a hint below.
+  The page measures its lines with the glasses' font widths (`src/font-widths.ts`, generated from the server's table,
+  D97), so right-aligned text and tile lines fit. Sections: the grades are the courses' lenses' (the grade now, the
+  works with the new ones marked ●, the pending ones said so); the news are the live news in rank order; the rooms are
+  HSE App X's free rooms (D99's day, 5 minutes kept) in the building of the owner's class going on or next, for the
+  pair going on or next, each with the end of the last pair it stays free through, the longest first. «Done» on a
+  deadline's card (its menu) asks once more, then does what the web app's «Done» does (an own deadline deleted, a
+  source's hidden as handed in) through the connector, journaled `via` glasses with its undo; the web app's journal
+  says «you, on the glasses». Only a deadline of the plugin's list is taken; a refusal is shown as it is. Server: `GET
+  /evenhub/home`, `/grades`, `/news`, `/rooms` and `POST /evenhub/done` beside the two routes of D97, the same key and
+  CORS; «Done» is a simple request (no body, no own header) so the page asks no preflight. A tile whose source fails is
+  left empty rather than failing the main screen. The phone page follows the Even app's design guidelines (white or
+  near-black, grey cards, the brand yellow on the main button) and lists the gestures. The widget is not changed. The
+  key now also lets one hide deadlines: it is the same secret, every such change is in the journal and can be undone.
 - **D105. The plugin's notifications are cut out, 06.12.2026.** The notification half of D97 and D98 is removed, on both
   sides. Why: infomaster's Web Push already reaches the glasses through the iPhone's notification forwarding, so the
   plugin's own notifications (a second path through the Even app's poll) would show every deadline twice, and D104 left
