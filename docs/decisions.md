@@ -725,6 +725,29 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D108. The plugin signs in through the bot, 06.12.2026.** The plugin's page took the server's key, typed by hand.
+  The owner asked for the web app's way: a code from the bot, and a link that opens the bot and signs the plugin in
+  when Start is pressed. Both give a session of the web app's (`web_sessions`), its device «Even G2 glasses», so the
+  web app's list of devices shows it and ends it. The web app refuses that device's session as a cookie and the
+  plugin's routes take only it (or the key), so a token kept in the Even app reads the plugin's routes and nothing
+  else. A code is the web app's own (one code at a time, its limits). A link is two secrets: its id goes to Telegram
+  as the start parameter (`t.me/<bot>?start=g2-<id>`, 22 characters of base64url) and stays in the chat, where it may
+  be forwarded; the wait secret stays in the page, and only it takes the session, once. The owner's /start with the id
+  makes the session; anyone else's is not answered; the bot says the glasses are signed in, or that the link has
+  expired. A link waits 10 minutes; at most 8 wait at once and 30 are made an hour, since the route is public. The
+  page asks every 2 seconds, and at once when it is shown again (the Even app may stop it while Telegram is open). The
+  token goes in the widget's query as the key did, from the same storage, so the widget signs in with the page.
+  `EVENHUB_KEY` stays the plugin's switch (without it there are no routes) and still works as a key. Whether the Even
+  app's view opens a `t.me` link is not known yet: the page also offers to copy the link, and the code works alone.
+- **D109. The phone page as the Even app's screens, the widget's card with room, 06.12.2026.** The owner showed the
+  Even app's own screens: the page was redone to look like them rather than like the design guidelines' light
+  samples. Dark always, as the app is: a charcoal page, cards one shade lighter with small round corners, rows of a
+  thin pixel icon (drawn in code on a 16 grid, the diagonals in steps), a label with a dim line under it and a thin
+  chevron, no lines between rows, small grey section names. On it: whether the plugin is signed in, Telegram and the
+  code (D108), the check and signing out, the gestures, the widget, the server's key folded away. The widget's card
+  was a table of six rows; as sparse as the Even app's own widgets now: three deadlines, each a title over a dim line
+  of when ("overdue · " first) and the course, 16 px between them (`t1`…`m3` in the answer). The expanded view keeps
+  the table. Plugin 0.4.0.
 - **D107. The dashboard widget as a table, 06.12.2026.** The widget was a head line and a body of "course · title —
   date" lines. The owner asked for it to look as designed as the plugin's screens. Each view now has a head row (the
   deadlines' calendar icon, a summary "12 open · 1 overdue", in the expanded view the time of the update, and the week

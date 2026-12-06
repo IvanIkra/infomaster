@@ -1055,8 +1055,11 @@ opens the search, and the search's first screen has a button to the free rooms:
 
 Without a login of HSE App X these answer 409 with a way to «Machine → HSE App X»; an error of HSE App X is a 502.
 
-**The Even Hub plugin's routes** (stage 21.1, D97, `internal/outputs/evenhub`). Not the web app's: they have no
-session, since the Even app has no way to log in. `GET /evenhub/widget?key=` (the dashboard widget's four strings,
+**The Even Hub plugin's routes** (stage 21.1, D97, `internal/outputs/evenhub`). Not the web app's: no cookie; the
+key is a session of the glasses (D108) or `EVENHUB_KEY`, in the query. The sign-in: `POST /evenhub/login/send` (the
+bot sends the web app's code), `POST /evenhub/login/code` (`{"code"}` → `{"key"}`), `POST /evenhub/login/link`
+(`{"url": "https://t.me/<bot>?start=g2-<id>", "wait"}`) and `GET /evenhub/login/wait?wait=` (`{"state": "waiting" |
+"done" | "expired"}`, `key` once when done); the owner's /start with the id makes the session. `GET /evenhub/widget?key=` (the dashboard widget's four strings,
 `card_head`, `card_body`, `exp_head`, `exp_body`, cut to the pixel by the glasses' font and to 512 bytes a container),
 `GET /evenhub/deadlines?key=` (`{"items": [{"id", "course", "title", "due", "due_text", "overdue", "source", "link"}]}`
 for the plugin's screen, readable from any origin), and the plugin's other sections (stage 21.5, D106): `GET
@@ -1066,7 +1069,8 @@ for the plugin's screen, readable from any origin), and the plugin's other secti
 of HSE App X a 400 with its words) and `POST /evenhub/done?key=&id=` (the web app's «Done» on a deadline of the list,
 journaled `via` glasses); each, the widget's too, answers in the language asked (`&lang=en|ru`, else the app's) and
 answers a CORS preflight. The widget's answer (D107) is a table: `sum`, `exp_sum`, `when`, `what`, `course`, `titles`
-and two PNG pictures (`icon`, `week`), beside the four strings of the old layout. `EVENHUB_KEY` guards them all. There is no notification poll: the
+and two PNG pictures (`icon`, `week`), beside the four strings of the old layout; the card of 0.4.0 (D109) reads
+`t1`…`t3` and `m1`…`m3`, three deadlines with room between them. `EVENHUB_KEY` guards them all. There is no notification poll: the
 plugin's notifications (a queue, `POST /evenhub/<secret>/notify`) were built in D97 and cut out in D105, since the web
 app's Web Push reaches the glasses through the phone. The plugin that uses the routes is the package in `evenhub/`
 (stage 21.2, D98): a page in the Even app (the key is typed on the phone; on the glasses a main screen of four tiles and a
@@ -1297,6 +1301,9 @@ own; Claude is an optional door, not the brain (D53).
       deployed and uploaded as 0.2.0 (Private) on 06.12, not tried on the glasses.
     - 21.6 the widget as a table (06.12.2026, D107): an icon, a summary and the week as bars over a table of dates and
       what is due, drawn by the server; plugin 0.3.0.
+    - 21.7 the sign-in through the bot and the Even app's look (06.12.2026, D108, D109): a code from the bot or a link
+      that opens the bot, a session of the glasses in the web app's devices; the phone page as the Even app's own
+      screens; the widget's card three deadlines with room; plugin 0.4.0.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

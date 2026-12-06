@@ -2,14 +2,17 @@
 
 The plugin of infomaster for the Even Realities G2 glasses (Even app 2.5.0 or later): a package (`.ehpk`) with
 
-- a **dashboard widget** with the deadlines (D107; a Card and an Expanded view, each an icon, a summary and the week
-  ahead as bars over a table of dates and what is due; the Even app asks the server every 5 minutes),
+- a **dashboard widget** with the deadlines (D107, D109; an icon, a summary and the week ahead as bars over the next
+  three deadlines in the Card, over a table of dates and what is due in the Expanded view; the Even app asks the
+  server every 5 minutes),
 - **screens on the glasses** (D106), in English: a main screen with the date, a clock and four tiles (Deadlines,
   Grades, News, Rooms), each with a line icon; a swipe moves the selection between tiles, a press opens a section, a double press goes one level up (from the
   main screen: the system's exit dialog). A section is a header over the firmware's list, one thing of it a card; a
   deadline's card has «Done» in the context menu (asked once more, journaled on the server, undone in the web app),
   every screen has «Refresh»,
-- a **page on the phone** where the access key is typed once.
+- a **page on the phone** in the Even app's own look (D109) where the plugin signs in through the infomaster bot
+  (D108): «Sign in with Telegram» opens the bot, Start signs the plugin in; or a code from the bot. The server's key
+  (`EVENHUB_KEY`) can still be typed instead.
 
 The server's side is `go/internal/outputs/evenhub` (stage 21.1); this folder is stage 21.2 (decision D98).
 
@@ -27,8 +30,7 @@ npm run pack        # build + `evenhub pack` -> infomaster.ehpk (nothing is uplo
 ```
 
 `app.json` and `public/widget/manifest.json` are generated from `templates/` and are not in git: they hold the server's
-address. `EVENHUB_KEY` is never read by the build: it is typed on
-the phone.
+address. `EVENHUB_KEY` is never read by the build: the page signs in, or the key is typed on the phone.
 
 ## Try on the simulator
 
@@ -41,6 +43,7 @@ VITE_DEV_ORIGIN=http://127.0.0.1:8787 VITE_DEV_KEY=devkeydevkeydevkey1 npm run d
 npx evenhub-simulator --automation-port 9898 'http://127.0.0.1:5173/'
 ```
 
+The mock signs in with the code `123456`, and a sign-in link is «started in the bot» 8 seconds after it is made.
 `VITE_DEV_ORIGIN`, `VITE_DEV_KEY`, `?lang=ru` (the Russian strings) and `?widget=card` or `?widget=expanded` (the
 widget's layout with the fixture's data, drawn as a page: the simulator does not show widgets) work in the dev server
 only; a build leaves them out.
