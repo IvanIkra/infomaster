@@ -2,6 +2,7 @@
 // any key of the right shape. Dev tooling only; it is not part of the package.
 //   npm run mock            (port 8787)     then, with VITE_DEV_KEY set, `npm run dev`
 //   MOCK_LAN=1 npm run mock  listens on every interface, so a phone on the same network can reach it
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 
 const PORT = Number(process.env.PORT ?? 8787)
@@ -44,26 +45,8 @@ const home = {
   news: { count: news.length, latest: news[0].short },
 }
 
-// The widget's four strings, in the server's shape, for trying the Even app's Widget preview before the real server is
-// deployed. The lines are probes: the width in px by the server's table (go/internal/outputs/evenhub, Margin 6) is in
-// brackets. Card is 320 wide (a line fits up to 314), Expanded 528 (up to 522): a line over its limit should wrap or be
-// cut on the glasses, one under it should not. The Cyrillic ones show whether the font has the letters at all.
-const widget = {
-  card_head: 'Deadlines · 4 · ! 1',
-  card_body: [
-    '! Алгебра · ДЗ 3 — завтра', //                      fits
-    'Linalg · HW 3 — tomorrow', //                       [219] fits
-    'Линейная алгебра · ДЗ 3 — завтра', //               [337] over Card, under Expanded
-    'Linear algebra · Homework 3 — tomorrow', //         [352] over Card, under Expanded
-  ].join('\n'),
-  exp_head: 'Deadlines · 4 · ! 1 · 14:05',
-  exp_body: [
-    'Linear algebra · Homework assignment 3 — tomorrow', //                      [458] fits
-    'Линейная алгебра · Домашнее задание 3 — завтра', //                         [496] fits
-    'Линейная алгебра · Домашнее задание 3 — завтра и ещё немного длиннее', //   [728] over
-    'Алгебра · ДЗ 3 — завтра', //                                                [236] fits
-  ].join('\n'),
-}
+// The widget's answer: the fixture's (public/widget/fixture.json), the same made-up table the dev page draws.
+const widget = JSON.parse(readFileSync(new URL('../public/widget/fixture.json', import.meta.url), 'utf8')).response
 
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost')

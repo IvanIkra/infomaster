@@ -51,7 +51,10 @@ mountPhone(root, {
   },
 })
 
-if (bridge) {
+const widgetView = import.meta.env.DEV ? new URLSearchParams(location.search).get('widget') : null
+if (bridge && (widgetView === 'card' || widgetView === 'expanded')) {
+  await (await import('./widget-lab')).showWidget(bridge, widgetView)
+} else if (bridge) {
   glasses = new Glasses(bridge, { origin, t, lang, getKey: () => loadKey(bridge) })
   await glasses.start()
 }
