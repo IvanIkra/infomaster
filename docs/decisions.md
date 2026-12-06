@@ -725,6 +725,17 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D107. The dashboard widget as a table, 06.12.2026.** The widget was a head line and a body of "course · title —
+  date" lines. The owner asked for it to look as designed as the plugin's screens. Each view now has a head row (the
+  deadlines' calendar icon, a summary "12 open · 1 overdue", in the expanded view the time of the update, and the week
+  ahead as seven small bars, today's lit) over a thin rule, then a table: a dim column of dates beside what is due (the
+  card: "title · course", title first since its column is narrow; the expanded view: the course dim, the title bright).
+  The server writes every column cut to its width, all of them to the same number of rows, since the views share the
+  dates column, and draws the two pictures (PNG, base64 in the answer, as the widget takes images). The answer keeps the
+  four strings of the old layout while a build of 0.2.0 or older may be installed. The widget asks for English
+  (`lang=en`, a setting of fixed value bound to the query), as the plugin does. Text brightness and the rule's border
+  pass the package check but are not documented for widgets: if the Even app ignores them, the layout still reads.
+  Plugin 0.3.0.
 - **D106. The plugin grows sections and a look of its own, 06.12.2026.** The plugin on the glasses was a bare list of
   deadlines. The owner asked for more, and for it to look designed rather than be plain text. Now it opens on a main
   screen: the date and a clock in a header over a faint rule, then four tiles in a grid with no frames (Deadlines,

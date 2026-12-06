@@ -1064,8 +1064,9 @@ for the plugin's screen, readable from any origin), and the plugin's other secti
 "works": [{"label", "value", "new", "pending"}]}]}`), `GET /evenhub/news?key=` (`{"items": [{"id", "chat", "when",
 "short", "full"}]}`), `GET /evenhub/rooms?key=` (`{"building", "from", "to", "items": [{"name", "until"}]}`, a failure
 of HSE App X a 400 with its words) and `POST /evenhub/done?key=&id=` (the web app's «Done» on a deadline of the list,
-journaled `via` glasses); each answers in the language asked (`&lang=en|ru`, else the app's) and answers a CORS
-preflight. `EVENHUB_KEY` guards them all. There is no notification poll: the
+journaled `via` glasses); each, the widget's too, answers in the language asked (`&lang=en|ru`, else the app's) and
+answers a CORS preflight. The widget's answer (D107) is a table: `sum`, `exp_sum`, `when`, `what`, `course`, `titles`
+and two PNG pictures (`icon`, `week`), beside the four strings of the old layout. `EVENHUB_KEY` guards them all. There is no notification poll: the
 plugin's notifications (a queue, `POST /evenhub/<secret>/notify`) were built in D97 and cut out in D105, since the web
 app's Web Push reaches the glasses through the phone. The plugin that uses the routes is the package in `evenhub/`
 (stage 21.2, D98): a page in the Even app (the key is typed on the phone; on the glasses a main screen of four tiles and a
@@ -1293,7 +1294,9 @@ own; Claude is an optional door, not the brain (D53).
       and the firmware's list in each section, cards for one thing, «Done» on a deadline (asked twice, journaled `via`
       glasses), English first, the phone page in the Even app's style; the server's
       `/evenhub/home`, `/grades`, `/news`, `/rooms` and `POST /evenhub/done`. Tried in the simulator on made-up data;
-      not deployed, not uploaded (version 0.2.0), not tried on the glasses.
+      deployed and uploaded as 0.2.0 (Private) on 06.12, not tried on the glasses.
+    - 21.6 the widget as a table (06.12.2026, D107): an icon, a summary and the week as bars over a table of dates and
+      what is due, drawn by the server; plugin 0.3.0.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

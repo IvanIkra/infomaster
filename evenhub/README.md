@@ -2,8 +2,8 @@
 
 The plugin of infomaster for the Even Realities G2 glasses (Even app 2.5.0 or later): a package (`.ehpk`) with
 
-- a **dashboard widget** with the deadlines (a Card and an Expanded view; the Even app asks the server for its four
-  strings every 5 minutes),
+- a **dashboard widget** with the deadlines (D107; a Card and an Expanded view, each an icon, a summary and the week
+  ahead as bars over a table of dates and what is due; the Even app asks the server every 5 minutes),
 - **screens on the glasses** (D106), in English: a main screen with the date, a clock and four tiles (Deadlines,
   Grades, News, Rooms), each with a line icon; a swipe moves the selection between tiles, a press opens a section, a double press goes one level up (from the
   main screen: the system's exit dialog). A section is a header over the firmware's list, one thing of it a card; a
@@ -41,8 +41,9 @@ VITE_DEV_ORIGIN=http://127.0.0.1:8787 VITE_DEV_KEY=devkeydevkeydevkey1 npm run d
 npx evenhub-simulator --automation-port 9898 'http://127.0.0.1:5173/'
 ```
 
-`VITE_DEV_ORIGIN`, `VITE_DEV_KEY` and `?lang=ru` (the Russian strings) work in the dev server only; a build leaves
-them out.
+`VITE_DEV_ORIGIN`, `VITE_DEV_KEY`, `?lang=ru` (the Russian strings) and `?widget=card` or `?widget=expanded` (the
+widget's layout with the fixture's data, drawn as a page: the simulator does not show widgets) work in the dev server
+only; a build leaves them out.
 
 ### Try the widget in the Even app before the server is deployed
 
