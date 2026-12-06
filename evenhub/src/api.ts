@@ -1,5 +1,5 @@
 // The server's routes for the plugin (go/internal/outputs/evenhub). Every one takes the key in the query; the strings
-// come ready to show, in the language the server's app speaks.
+// come ready to show, in the language asked for (else the server's app's).
 
 export interface Deadline {
   id: string
@@ -67,6 +67,7 @@ export class Api {
     private origin: string,
     private key: string,
     private fetcher: typeof fetch = fetch,
+    private lang = '',
   ) {}
 
   deadlines = () => this.call('GET', '/evenhub/deadlines', {}, parseItems)
@@ -88,7 +89,7 @@ export class Api {
     params: Record<string, string>,
     parse: (body: unknown) => T,
   ): Promise<Fetched<T>> {
-    const query = new URLSearchParams({ key: this.key, ...params })
+    const query = new URLSearchParams({ key: this.key, ...(this.lang ? { lang: this.lang } : {}), ...params })
     const ctl = new AbortController()
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS)
     try {

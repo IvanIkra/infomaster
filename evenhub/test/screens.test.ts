@@ -24,12 +24,23 @@ const captures = (screen: Screen) => {
 const body = (screen: Screen) => build(screen, ru).textObject!.find((t) => t.isEventCapture === 1)!.content
 
 describe('build', () => {
-  it('keeps every page within the limits: 8 containers, one that takes the input, names unique and short', () => {
+  it('keeps every page within the limits: 8 text and list containers, 4 images, one that takes the input', () => {
     for (const screen of all) {
       const spec = build(screen, ru)
-      const containers = [...(spec.listObject ?? []), ...(spec.textObject ?? [])]
+      const texts = [...(spec.listObject ?? []), ...(spec.textObject ?? [])]
+      const images = spec.imageObject ?? []
+      const containers = [...texts, ...images]
       expect(containers.length).toBe(spec.containerTotalNum)
-      expect(containers.length).toBeLessThanOrEqual(8)
+      expect(texts.length).toBeLessThanOrEqual(8)
+      expect(images.length).toBeLessThanOrEqual(4)
+      for (const img of images) {
+        expect(img.width!).toBeGreaterThanOrEqual(20)
+        expect(img.width!).toBeLessThanOrEqual(288)
+        expect(img.height!).toBeGreaterThanOrEqual(20)
+        expect(img.height!).toBeLessThanOrEqual(144)
+      }
+      // every picture goes to a container of the page, and every image container gets one
+      expect(spec.pictures.map((p) => [p.id, p.name]).sort()).toEqual(images.map((i) => [i.containerID, i.containerName]).sort())
       expect(captures(screen)).toHaveLength(1)
       const names = containers.map((c) => c.containerName!)
       expect(new Set(names).size).toBe(names.length)
@@ -43,21 +54,28 @@ describe('build', () => {
     }
   })
 
-  it('lays the main screen out as a header and four tiles, the input taken behind them', () => {
+  it('lays the main screen out as a header and four tiles, the selected one lit, its picture barred', () => {
     const spec = build(main, ru)
     const byName = Object.fromEntries(spec.textObject!.map((t) => [t.containerName, t]))
-    expect(byName.capture.isEventCapture).toBe(1)
+    expect(byName.date.isEventCapture).toBe(1)
     expect(byName.date.content).toBe('Понедельник, 7 декабря')
     expect(byName.clock.content).toBe('14:20')
-    expect(byName.tile1.content!.startsWith('▶ ОЦЕНКИ')).toBe(true)
-    expect(byName.tile0.content!.startsWith('СРОКИ')).toBe(true)
+    expect(byName.tile1.content!.startsWith('Оценки')).toBe(true)
+    expect(byName.tile0.content!.startsWith('Сроки')).toBe(true)
     expect(byName.tile1.textColor).toBeGreaterThan(byName.tile0.textColor!)
+    expect(spec.pictures.map((p) => p.art)).toEqual([
+      { kind: 'tile', icon: 'deadlines', lit: false },
+      { kind: 'tile', icon: 'grades', lit: true },
+      { kind: 'tile', icon: 'news', lit: false },
+      { kind: 'tile', icon: 'rooms', lit: false },
+    ])
   })
 
   it('puts a section under its header, and a short list right under it', () => {
     const spec = build(deadlines, ru)
     expect(spec.textObject!.find((t) => t.containerName === 'title')!.content).toBe('Сроки')
-    expect(spec.textObject!.find((t) => t.containerName === 'aside')!.content).toBe('4 · 1 просрочено')
+    expect(spec.textObject!.find((t) => t.containerName === 'aside')!.content).toBe('4 открыто · 1 просрочено')
+    expect(spec.pictures).toEqual([{ id: 30, name: 'icon', art: { kind: 'icon', icon: 'deadlines', lit: true } }])
     const l = spec.listObject![0]
     expect(l.itemContainer!.itemName).toHaveLength(4)
     expect(l.height!).toBeLessThan(288 - 46)
@@ -71,8 +89,9 @@ describe('build', () => {
     expect(build(confirm, ru).menuObject.menuItems).toEqual([])
   })
 
-  it('shows a course’s works, a news item’s text, the free rooms', () => {
-    expect(body(course)).toContain('● ДЗ 2 — 6')
+  it('shows a course’s works with their bars, a news item’s text, the free rooms', () => {
+    expect(body(course)).toContain('ДЗ 2 — 6  · новая')
+    expect(build(course, ru).pictures.map((p) => p.art.kind)).toEqual(['icon', 'bars'])
     expect(body(article)).toBe(news[0].full)
     const r = build(roomList, ru)
     expect(r.textObject!.find((t) => t.containerName === 'aside')!.content).toBe('14:20–15:20')

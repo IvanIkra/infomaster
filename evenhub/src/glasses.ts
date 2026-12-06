@@ -1,8 +1,10 @@
-import { CreateStartUpPageContainer, RebuildPageContainer, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
+import { CreateStartUpPageContainer, ImageRawDataUpdate, RebuildPageContainer, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { Api, type Failure, type Fetched, type Home } from './api'
+import { bars, DIMMED, icon, LIT, tileArt } from './art'
 import { shownOf, tileText } from './format'
 import type { Lang, Strings } from './i18n'
-import { build, route, SECTIONS, TILE_ID, type GlassesEvent, type Screen, type Section } from './screens'
+import { png } from './pixels'
+import { build, route, SECTIONS, TILE_ICON_ID, TILE_ID, type GlassesEvent, type Picture, type Screen, type Section } from './screens'
 import { BRIGHT, DIM } from './ui'
 
 const CALL_TIMEOUT_MS = 8_000
@@ -92,7 +94,7 @@ export class Glasses {
   private async api(): Promise<Api | Failure> {
     const key = await this.deps.getKey()
     if (!key) return { ok: false, reason: 'unauthorized', message: this.deps.t.needKey }
-    return new Api(this.deps.origin, key, this.deps.fetcher)
+    return new Api(this.deps.origin, key, this.deps.fetcher, this.deps.lang)
   }
 
   private failed(f: Failure, from: Section | 'home'): Screen {
@@ -209,15 +211,21 @@ export class Glasses {
     }
   }
 
-  /** A swipe on the main screen: the mark moves to the next tile without a rebuild (a rebuild flickers). */
+  /**
+   * A swipe on the main screen: the light moves to the next tile without a rebuild (a rebuild flickers). The text
+   * first, at once; then the two icons, which take a picture's trip each.
+   */
   private async move(by: 1 | -1): Promise<void> {
     if (this.screen.kind !== 'home') return
     const was = this.selected
     this.selected = (was + by + SECTIONS.length) % SECTIONS.length
     this.screen = { ...this.screen, selected: this.selected }
-    for (const i of [was, this.selected]) {
-      const on = i === this.selected
-      await this.upgrade(TILE_ID + i, `tile${i}`, tileText(i, this.home, this.deps.t, on), on ? BRIGHT : DIM)
+    const both = [was, this.selected]
+    for (const i of both) {
+      await this.upgrade(TILE_ID + i, `tile${i}`, tileText(i, this.home, this.deps.t), i === this.selected ? BRIGHT : DIM)
+    }
+    for (const i of both) {
+      await this.paint({ id: TILE_ICON_ID + i, name: `icon${i}`, art: { kind: 'tile', icon: SECTIONS[i], lit: i === this.selected } })
     }
   }
 
@@ -235,7 +243,7 @@ export class Glasses {
       return this.show(this.screen)
     }
     this.homeAt = 0 // the main screen's counts are old now
-    const shown: Screen = { kind: 'message', text: this.deps.t.doneOk, from: 'deadlines' }
+    const shown: Screen = { kind: 'message', text: this.deps.t.doneOk, from: 'deadlines', icon: 'done' }
     this.screen = shown
     await this.show(shown)
     setTimeout(() => {
@@ -263,7 +271,7 @@ export class Glasses {
   }
 
   private async show(screen: Screen): Promise<void> {
-    const spec = build(screen, this.deps.t)
+    const { pictures, ...spec } = build(screen, this.deps.t)
     if (!this.created) {
       const result = await this.call(this.bridge.createStartUpPageContainer(new CreateStartUpPageContainer(spec)))
       if (result !== 0) throw new Error(`createStartUpPageContainer: ${result}`)
@@ -272,6 +280,17 @@ export class Glasses {
       const ok = await this.call(this.bridge.rebuildPageContainer(new RebuildPageContainer(spec)))
       if (!ok) throw new Error('rebuildPageContainer failed')
     }
+    // An image container starts empty; pictures go one at a time, never two at once.
+    for (const p of pictures) await this.paint(p)
+  }
+
+  /** Draws a picture and sends it; a picture that fails leaves its box empty, and the screen works on. */
+  private async paint(p: Picture): Promise<void> {
+    const a = p.art
+    const bitmap = a.kind === 'icon' ? icon(a.icon, a.lit ? LIT : DIMMED) : a.kind === 'tile' ? tileArt(a.icon, a.lit) : bars(a.works)
+    const update = new ImageRawDataUpdate({ containerID: p.id, containerName: p.name, imageData: Array.from(png(bitmap)) })
+    const result = await this.call(this.bridge.updateImageRawData(update)).catch((e: unknown) => String(e))
+    if (result !== 'success') console.warn(`glasses: picture ${p.name}: ${String(result)}`)
   }
 
   /** A single flaky hop can hang a bridge call for ~30 s: none is awaited for longer than this. */

@@ -11,7 +11,9 @@ function setup(opts: { key?: string; fetcher?: typeof fetch; now?: () => number 
   const created: any[] = []
   const rebuilt: any[] = []
   const upgraded: any[] = []
+  const painted: any[] = []
   const bridge = {
+    updateImageRawData: vi.fn(async (u: unknown) => (painted.push(u), 'success')),
     createStartUpPageContainer: vi.fn(async (c: unknown) => (created.push(c), 0)),
     rebuildPageContainer: vi.fn(async (c: unknown) => (rebuilt.push(c), true)),
     textContainerUpgrade: vi.fn(async (c: unknown) => (upgraded.push(c), true)),
@@ -43,7 +45,7 @@ function setup(opts: { key?: string; fetcher?: typeof fetch; now?: () => number 
   const paths = () => fetcher.mock.calls.map((c) => new URL(String(c[0])).pathname)
   const last = () => rebuilt.at(-1)
   const texts = (page = last()) => (page.textObject ?? []).map((t: any) => t.content)
-  return { bridge, created, rebuilt, upgraded, glasses, send, settle, fetcher, paths, last, texts }
+  return { bridge, created, rebuilt, upgraded, painted, glasses, send, settle, fetcher, paths, last, texts }
 }
 
 describe('Glasses', () => {
@@ -53,27 +55,44 @@ describe('Glasses', () => {
     expect(created).toHaveLength(1)
     expect(rebuilt).toHaveLength(1)
     expect(paths()).toEqual(['/evenhub/home'])
-    expect(texts()).toContain('▶ СРОКИ\n4 · 1 просрочено\nближайший сегодня')
+    expect(texts()).toContain('Сроки\n4 · 1 просрочено\nдалее: сегодня')
   })
 
   it('asks the server with the stored key, never logging it', async () => {
     const { glasses, fetcher } = setup({ key: 'k-0123456789abcdef' })
     await glasses.start()
-    expect(fetcher.mock.calls[0][0]).toBe('https://infomaster.example/evenhub/home?key=k-0123456789abcdef')
+    expect(fetcher.mock.calls[0][0]).toBe('https://infomaster.example/evenhub/home?key=k-0123456789abcdef&lang=ru')
   })
 
-  it('moves the mark between tiles in place, with no rebuild', async () => {
-    const { rebuilt, upgraded, glasses, send } = setup()
+  it('sends the main screen’s pictures after the page, one at a time, as PNG', async () => {
+    const { painted, glasses } = setup()
     await glasses.start()
+    expect(painted.map((p) => p.containerName)).toEqual(['icon0', 'icon1', 'icon2', 'icon3', 'icon0', 'icon1', 'icon2', 'icon3'])
+    expect(painted[0].imageData.slice(0, 4)).toEqual([0x89, 0x50, 0x4e, 0x47])
+  })
+
+  it('moves the light between tiles in place, with no rebuild: text first, then the two pictures', async () => {
+    const { rebuilt, upgraded, painted, glasses, send } = setup()
+    await glasses.start()
+    painted.length = 0
     await send({ textEvent: { eventType: 2 } })
     expect(rebuilt).toHaveLength(1)
     expect(upgraded.map((u) => [u.containerName, u.content.split('\n')[0], u.textColor])).toEqual([
-      ['tile0', 'СРОКИ', 2],
-      ['tile1', '▶ ОЦЕНКИ', 4],
+      ['tile0', 'Сроки', 2],
+      ['tile1', 'Оценки', 4],
     ])
+    expect(painted.map((p) => p.containerName)).toEqual(['icon0', 'icon1'])
     await send({ textEvent: { eventType: 1 } })
     await send({ textEvent: { eventType: 1 } }) // from the first tile up: round to the last
-    expect(upgraded.at(-1).content.startsWith('▶ АУДИТОРИИ')).toBe(true)
+    expect(upgraded.at(-1)).toMatchObject({ containerName: 'tile3', textColor: 4 })
+  })
+
+  it('keeps working when a picture fails', async () => {
+    const { bridge, glasses, send, texts } = setup()
+    bridge.updateImageRawData.mockImplementation(async () => 'imageException')
+    await glasses.start()
+    await send({ sysEvent: {} })
+    expect(texts()).toContain('Сроки')
   })
 
   it('opens a section, one thing of it, and goes back level by level', async () => {
@@ -82,13 +101,13 @@ describe('Glasses', () => {
     await send({ textEvent: { eventType: 2 } })
     await send({ sysEvent: {} }) // the grades
     expect(paths().at(-1)).toBe('/evenhub/grades')
-    expect(last().listObject[0].itemContainer.itemName).toEqual(['Линал · итог 7.4 · ● 1', 'Матан'])
+    expect(last().listObject[0].itemContainer.itemName).toEqual(['Линал · 7.4 · новых: 1', 'Матан'])
     await send({ listEvent: {} })
-    expect(texts()).toContain('ДЗ 1 — 8\n● ДЗ 2 — 6\nДЗ 3 — проверяется')
+    expect(texts()).toContain('ДЗ 1 — 8\nДЗ 2 — 6  · новая\nДЗ 3 — проверяется')
     await send({ sysEvent: {} })
     expect(last().listObject).toBeDefined()
     await send({ sysEvent: { eventType: 3 } })
-    expect(texts().some((c: string) => c.startsWith('▶ ОЦЕНКИ'))).toBe(true)
+    expect(last().textObject.find((t: any) => t.containerName === 'tile1').textColor).toBe(4)
     expect(bridge.shutDownPageContainer).not.toHaveBeenCalled()
     await send({ sysEvent: { eventType: 3 } })
     expect(bridge.shutDownPageContainer).toHaveBeenCalledWith(1)
@@ -102,7 +121,7 @@ describe('Glasses', () => {
     expect(texts()).toContain('ДЗ 3')
     expect(last().menuObject.menuItems.map((m: any) => m.itemName)).toEqual(['Сделано', 'Обновить'])
     await send({ menuItemClickEvent: { itemID: 2 } })
-    expect(texts()).toContain('Отметить сделанным?\n\nДЗ 3')
+    expect(texts()).toEqual(expect.arrayContaining(['Отметить сделанным?', 'ДЗ 3']))
     await send({ sysEvent: { eventType: 3 } }) // no
     expect(texts()).toContain('ДЗ 3')
     expect(fetcher.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false)
@@ -110,13 +129,13 @@ describe('Glasses', () => {
     await send({ menuItemClickEvent: { itemID: 2 } })
     await send({ sysEvent: {} }) // yes
     const post = fetcher.mock.calls.find((c) => c[1]?.method === 'POST')!
-    expect(String(post[0])).toBe('https://infomaster.example/evenhub/done?key=a-long-enough-key-0123&id=a2')
+    expect(String(post[0])).toBe('https://infomaster.example/evenhub/done?key=a-long-enough-key-0123&lang=ru&id=a2')
     expect(texts()).toEqual([ru.doneOk])
     await new Promise((r) => setTimeout(r, 2_600))
     await glasses['chain']
     expect(last().listObject[0].itemContainer.itemName).toHaveLength(3)
     await send({ sysEvent: { eventType: 3 } }) // the main screen counts again
-    expect(texts()).toContain('▶ СРОКИ\n3 · 1 просрочено\nближайший сегодня')
+    expect(texts()).toContain('Сроки\n3 · 1 просрочено\nдалее: сегодня')
   })
 
   it('shows the server’s refusal of «Done» as it is', async () => {
@@ -150,7 +169,7 @@ describe('Glasses', () => {
     expect(down.texts()).toEqual([ru.offline])
     up = true
     await down.send({ sysEvent: {} })
-    expect(down.texts()).toContain('▶ СРОКИ\n4 · 1 просрочено\nближайший сегодня')
+    expect(down.texts()).toContain('Сроки\n4 · 1 просрочено\nдалее: сегодня')
   })
 
   it('says so for an empty section', async () => {

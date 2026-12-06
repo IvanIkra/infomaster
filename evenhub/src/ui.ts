@@ -1,4 +1,4 @@
-import { ListContainerProperty, ListItemContainerProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
+import { ImageContainerProperty, ListContainerProperty, ListItemContainerProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
 import { WIDTHS } from './font-widths'
 
 // The glasses' building blocks: 576×288, a font of one size, text brightness 0–4 (textColor) and borders. A page holds
@@ -80,17 +80,31 @@ export const text = (id: number, name: string, box: Box, content: string, o: Tex
     isEventCapture: o.capture ? 1 : 0,
   })
 
-/** A thin line across: a container two pixels high, its border drawn. */
-export const rule = (id: number, y: number) =>
-  text(id, 'rule', { x: 8, y, w: W - 16, h: 2 }, ' ', { border: 1, borderColor: 6, pad: 0 })
+/** The lines' shade of 16: faint, they part things and do not draw the eye. */
+export const LINE = 3
 
-/** The header of a section: its title bright on the left, a short summary dim on the right, a rule under them. */
-export function header(title: string, aside: string): TextContainerProperty[] {
-  const right = rightBox(fit(aside, 260), 2, 38, 4)
+/** A thin line across: a container two pixels high, its border drawn. */
+export const rule = (id: number, y: number, x = 12, w = W - 24) =>
+  text(id, 'rule', { x, y, w, h: 2 }, ' ', { border: 1, borderColor: LINE, pad: 0 })
+
+/** An image container: empty until its picture is sent. */
+export const image = (id: number, name: string, box: Box) =>
+  new ImageContainerProperty({ xPosition: box.x, yPosition: box.y, width: box.w, height: box.h, containerID: id, containerName: name })
+
+/** Where a header's icon sits: left of its title. */
+export const HEAD_ICON: Box = { x: 12, y: 5, w: 32, h: 32 }
+
+/**
+ * The header of a screen: an icon, its title bright, a short summary dim on the right, a thin rule under them. The icon
+ * is a picture the screen sends after it is built.
+ */
+export function header(title: string, aside: string, titleColor = BRIGHT): TextContainerProperty[] {
+  const right = rightBox(fit(aside, 300), 2, 38, 4, 12)
+  const x = HEAD_ICON.x + HEAD_ICON.w + 6
   return [
-    text(2, 'title', { x: 4, y: 2, w: right.x - 8, h: 38 }, fit(title, right.x - 20)),
-    text(3, 'aside', right, fit(aside, 260), { color: DIM }),
-    rule(4, 41),
+    text(2, 'title', { x, y: 2, w: right.x - x - 4, h: 38 }, fit(title, right.x - x - 16), { color: titleColor }),
+    text(3, 'aside', right, fit(aside, 300), { color: DIM }),
+    rule(4, 43),
   ]
 }
 

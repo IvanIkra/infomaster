@@ -21,6 +21,7 @@ import { fit, rightBox, W, width } from '../src/ui'
 import { courses, home, news, rooms, sample } from './fixtures'
 
 const ru = strings('ru')
+const en = strings('en')
 
 describe('itemLabel', () => {
   it('writes the overdue mark, the course, the title and the date', () => {
@@ -92,9 +93,11 @@ describe('the sections’ lines', () => {
   })
 
   it('give a course its grade now and its new ones, and list its works', () => {
-    expect(courseLabel(courses[0], ru)).toBe('Линал · итог 7.4 · ● 1')
+    expect(courseLabel(courses[0], ru)).toBe('Линал · 7.4 · новых: 1')
+    expect(courseLabel(courses[0], en)).toBe('Линал · 7.4 · 1 new')
     expect(courseLabel(courses[1], ru)).toBe('Матан')
-    expect(courseText(courses[0], ru)).toBe('ДЗ 1 — 8\n● ДЗ 2 — 6\nДЗ 3 — проверяется')
+    expect(courseText(courses[0], ru)).toBe('ДЗ 1 — 8\nДЗ 2 — 6  · новая\nДЗ 3 — проверяется')
+    expect(courseText(courses[0], en)).toBe('ДЗ 1 — 8\nДЗ 2 — 6  · new\nДЗ 3 — checking')
     expect(courseText({ ...courses[0], works: [] }, ru)).toBe(ru.noGrades)
   })
 
@@ -106,20 +109,23 @@ describe('the sections’ lines', () => {
   it('say until when a room stays free', () => {
     expect(roomLabel(rooms.items[0], ru)).toBe('R205 — до 16:40')
     expect(roomLabel(rooms.items[1], ru)).toBe('S412 — до конца дня')
+    expect(roomLabel(rooms.items[0], en)).toBe('R205 — free till 16:40')
   })
 })
 
 describe('tileText', () => {
-  it('marks the selected tile and fits every line in the frame', () => {
-    expect(tileText(0, home, ru, true)).toBe('▶ СРОКИ\n4 · 1 просрочено\nближайший сегодня')
-    expect(tileText(1, home, ru, false)).toBe('ОЦЕНКИ\nновых: 1\nЛинал 6')
-    expect(tileText(3, home, ru, false)).toBe('АУДИТОРИИ\nсвободные сейчас\nтам, где ваша пара')
+  it('gives a tile its name and two lines, every one fitting the tile', () => {
+    expect(tileText(0, home, en)).toBe('Deadlines\n4 open · 1 overdue\nNext: сегодня')
+    expect(tileText(0, { ...home, deadlines: { count: 0, overdue: 0, next: '' } }, en)).toBe('Deadlines\nAll clear')
+    expect(tileText(1, home, en)).toBe('Grades\n1 new\nЛинал 6')
+    expect(tileText(3, home, en)).toBe('Rooms\nFree right now\nNear your class')
+    expect(tileText(0, home, ru)).toBe('Сроки\n4 · 1 просрочено\nдалее: сегодня')
     const long = { ...home, news: { count: 1, latest: 'Очень длинная новость о переносе всех пар на следующую неделю' } }
-    for (const line of tileText(2, long, ru, false).split('\n')) expect(width(line)).toBeLessThanOrEqual(TILE_PX)
+    for (const line of tileText(2, long, ru).split('\n')) expect(width(line)).toBeLessThanOrEqual(TILE_PX)
   })
 
   it('shows the names alone before the counts come', () => {
-    expect(tileText(2, null, ru, false)).toBe('НОВОСТИ')
+    expect(tileText(2, null, en)).toBe('News')
   })
 })
 

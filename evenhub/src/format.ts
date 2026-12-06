@@ -9,8 +9,8 @@ import { fit } from './ui'
 export const ITEM_MAX_BYTES = 63
 /** The firmware's list holds 20 items at most. */
 export const LIST_MAX = 20
-/** A tile's line inside its frame and padding, in px. */
-export const TILE_PX = 256
+/** A tile's line inside its box and padding, in px (see tileBox). */
+export const TILE_PX = 204
 
 export const utf8Bytes = (s: string): number => new TextEncoder().encode(s).length
 
@@ -62,15 +62,15 @@ export function dueLine(d: Deadline, t: Strings): string {
   return d.overdue ? `${t.overdue.toUpperCase()} · ${date}` : `${t.due}: ${date}`
 }
 
-/** «Линал · итог 7.4 · ● 2»: the course, its grade now, how many are new. */
+/** «Linear Algebra · 7.4 · 2 new»: the course, its grade now, how many are new. */
 export function courseLabel(c: CourseGrades, t: Strings): string {
-  return [c.title, c.now ? `${t.now} ${c.now}` : '', c.new ? `● ${c.new}` : ''].filter(Boolean).join(' · ')
+  return [c.title, c.now, t.newCount(c.new)].filter(Boolean).join(' · ')
 }
 
 /** A course's works, a line each: the new ones marked, the ones being checked said so. */
 export function courseText(c: CourseGrades, t: Strings): string {
   if (c.works.length === 0) return t.noGrades
-  const lines = c.works.map((w) => `${w.new ? '● ' : ''}${oneLine(w.label)} — ${w.pending ? t.pending : w.value || '—'}`)
+  const lines = c.works.map((w) => `${oneLine(w.label)} — ${w.pending ? t.pending : w.value || '—'}${w.new ? `  · ${t.fresh}` : ''}`)
   return clip(lines.join('\n'), 900)
 }
 
@@ -81,9 +81,9 @@ export function newsLabel(n: NewsItem): string {
 
 export const roomLabel = (r: Room, t: Strings): string => `${r.name} — ${t.roomsUntil(r.until)}`
 
-/** A tile of the main screen: its name, then two short lines of what is there; the selected one is marked. */
-export function tileText(i: number, home: Home | null, t: Strings, selected: boolean): string {
-  const name = (selected ? '▶ ' : '') + t.sections[i].toUpperCase()
+/** A tile of the main screen: its name, then two short lines of what is there. */
+export function tileText(i: number, home: Home | null, t: Strings): string {
+  const name = t.sections[i]
   let lines: string[] = []
   if (home) {
     switch (i) {

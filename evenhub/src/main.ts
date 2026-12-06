@@ -1,13 +1,13 @@
 import { waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { Glasses } from './glasses'
-import { pickLang, strings } from './i18n'
+import { strings, type Lang } from './i18n'
 import { mountPhone } from './phone'
 import { loadKey, saveKey } from './store'
 
 const origin = __ORIGIN__
-// The dev server alone may be told the language (?lang=ru): the simulator speaks the Mac's.
+// English; the dev server alone may be asked for Russian (?lang=ru).
 const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get('lang') : null
-const lang = asked === 'ru' || asked === 'en' ? asked : pickLang(navigator.languages)
+const lang: Lang = asked === 'ru' ? 'ru' : 'en'
 const t = strings(lang)
 const root = document.getElementById('app') as HTMLElement
 document.documentElement.lang = lang

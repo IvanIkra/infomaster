@@ -5,42 +5,42 @@
 import { createServer } from 'node:http'
 
 const PORT = Number(process.env.PORT ?? 8787)
-// Made-up data, in Russian: the plugin follows the phone's language, the server's strings its app's.
+// Made-up data, in English as the plugin asks (a real server says dates in the language asked; titles stay as written).
 const items = [
-  { id: 'mock-1', course: 'Линал', title: 'ДЗ 2', due: '2026-12-05', due_text: 'сб 05.12', overdue: true, source: 'hseapp', link: '' },
-  { id: 'mock-2', course: 'Линал', title: 'ДЗ 3', due: '2026-12-07', due_text: 'сегодня', overdue: false, source: 'hseapp', link: '' },
-  { id: 'mock-3', course: 'Алгоритмы', title: 'Контрольная по графам', due: '2026-12-08', due_text: 'завтра', overdue: false, source: 'tg', link: '' },
-  { id: 'mock-4', course: 'Теорвер', title: 'Эссе по теории вероятностей, первая редакция с примерами', due: '2026-12-11', due_text: 'пт 11.12', overdue: false, source: 'mail', link: '' },
-  { id: 'mock-5', course: 'Матан', title: 'Листок 7', due: '2026-12-14', due_text: 'пн 14.12', overdue: false, source: 'tg', link: '' },
+  { id: 'mock-1', course: 'Linear Algebra', title: 'Problem set 2', due: '2026-12-05', due_text: 'Sat 05.12', overdue: true, source: 'hseapp', link: '' },
+  { id: 'mock-2', course: 'Linear Algebra', title: 'Problem set 3', due: '2026-12-07', due_text: 'today', overdue: false, source: 'hseapp', link: '' },
+  { id: 'mock-3', course: 'Algorithms', title: 'Graph theory quiz', due: '2026-12-08', due_text: 'tomorrow', overdue: false, source: 'tg', link: '' },
+  { id: 'mock-4', course: 'Probability', title: 'Essay on probability theory, first draft with worked examples', due: '2026-12-11', due_text: 'Fri 11.12', overdue: false, source: 'mail', link: '' },
+  { id: 'mock-5', course: 'Calculus', title: 'Worksheet 7', due: '2026-12-14', due_text: 'Mon 14.12', overdue: false, source: 'tg', link: '' },
 ]
 const courses = [
-  { title: 'Линал', now: '7.4', new: 1, works: [
-    { label: 'ДЗ 1', value: '8', new: false, pending: false },
-    { label: 'ДЗ 2', value: '6', new: true, pending: false },
-    { label: 'Коллоквиум', value: '7.5', new: false, pending: false },
-    { label: 'ДЗ 3', value: '', new: false, pending: true },
+  { title: 'Linear Algebra', now: '7.4', new: 1, works: [
+    { label: 'Problem set 1', value: '8', new: false, pending: false },
+    { label: 'Problem set 2', value: '6', new: true, pending: false },
+    { label: 'Midterm', value: '7.5', new: false, pending: false },
+    { label: 'Problem set 3', value: '', new: false, pending: true },
   ] },
-  { title: 'Алгоритмы', now: '8', new: 1, works: [
-    { label: 'Контест 1', value: '10', new: false, pending: false },
-    { label: 'Контест 2', value: '6', new: true, pending: false },
+  { title: 'Algorithms', now: '8', new: 1, works: [
+    { label: 'Contest 1', value: '10', new: false, pending: false },
+    { label: 'Contest 2', value: '6', new: true, pending: false },
   ] },
-  { title: 'Матан', now: '', new: 0, works: [{ label: 'Листок 6', value: '9', new: false, pending: false }] },
+  { title: 'Calculus', now: '', new: 0, works: [{ label: 'Worksheet 6', value: '9', new: false, pending: false }] },
 ]
 const news = [
-  { id: 1, chat: 'Матан', when: '14:05', short: 'Пара в четверг переносится на 4-ю', full: 'Пара в четверг переносится на 4-ю, аудитория та же. Листок 7 можно сдать до понедельника.' },
-  { id: 2, chat: 'Линал', when: '11:30', short: 'Выложены решения ДЗ 2', full: 'Выложены решения ДЗ 2 и критерии оценки. Апелляции — до пятницы в личку ассистенту.' },
-  { id: 3, chat: 'почта', when: 'вчера', short: 'Запись на майнор открыта', full: 'Запись на майнор открыта до 20 декабря, ссылка в письме.' },
+  { id: 1, chat: 'Calculus', when: '14:05', short: 'Thursday’s class moves to the 4th period', full: 'Thursday’s class moves to the 4th period, same room. Worksheet 7 can be handed in until Monday.' },
+  { id: 2, chat: 'Linear Algebra', when: '11:30', short: 'Solutions to problem set 2 are up', full: 'Solutions to problem set 2 and the grading criteria are up. Appeals until Friday, to the assistant directly.' },
+  { id: 3, chat: 'mail', when: 'yesterday', short: 'Minor enrolment is open', full: 'Minor enrolment is open until December 20, the link is in the letter.' },
 ]
 const rooms = {
-  building: 'Покровка', from: '14:20', to: '15:20',
+  building: 'Main building', from: '14:20', to: '15:20',
   items: [
     { name: 'R205', until: '16:40' }, { name: 'R306', until: '18:10' }, { name: 'S412', until: '' },
     { name: 'T518', until: '15:40' }, { name: 'D101', until: '17:00' },
   ],
 }
 const home = {
-  deadlines: { count: items.length, overdue: 1, next: 'сегодня' },
-  grades: { new: 2, latest: 'Линал 6 · Алгоритмы 6' },
+  deadlines: { count: items.length, overdue: 1, next: 'today' },
+  grades: { new: 2, latest: 'Linear Algebra 6 · Algorithms 6' },
   news: { count: news.length, latest: news[0].short },
 }
 
