@@ -41,6 +41,37 @@ npx evenhub-simulator --automation-port 9898 http://127.0.0.1:5173
 
 `VITE_DEV_ORIGIN` and `VITE_DEV_KEY` work in the dev server only; a build leaves them out.
 
+### Try the widget in the Even app before the server is deployed
+
+The mock also serves `/evenhub/widget` (made-up lines, including long English and Cyrillic ones to compare widths).
+Phone and Mac on one network:
+
+```bash
+MOCK_LAN=1 npm run mock                                       # listens on every interface
+EVENHUB_ORIGIN=http://<lan-ip>:8787 npm run gen:dev           # plain-http manifests, for this preview only
+VITE_DEV_ORIGIN=http://<lan-ip>:8787 npx vite --host          # the page and widget/manifest.json on :5173
+npx evenhub qr --url http://<lan-ip>:5173/                    # scan in Even Hub → profile → Developer hub → Widget preview
+```
+
+`gen:dev` is the only place plain http is accepted; `npm run build` and `npm run pack` regenerate the manifests (https
+only), so run `npm run gen` or `pack` after the preview.
+
+## Upload and install
+
+`icon.png` is the app's icon (24×24, every lit pixel `#F4F4F4`, lit pixels in 2×2 blocks: the CLI checks it locally). The
+first upload creates the app, and its package id never changes afterwards (`EVENHUB_PACKAGE_ID` in `.env`):
+
+```bash
+npm run pack
+npx evenhub login          # the password is typed by hand
+npx evenhub create infomaster.ehpk --name infomaster --tagline "<up to 50 characters>" --description "<…>" --icon icon.png
+```
+
+A build that was never promoted is Private: only its developer sees it, in the Even app's developer section. Later
+versions: raise `version` in `templates/app.template.json` and `npx evenhub upload infomaster.ehpk -m "<changelog>"`.
+The notifications of the plugin are separate: the switch is in the Even app (Settings → General → Notifications →
+Glasses → Sources → Plugins), and it is off while the phone forwards the web app's Web Push to the glasses.
+
 ## Files
 
 | Path | What |

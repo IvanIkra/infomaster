@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "gen": "node scripts/gen.mjs",
+    "gen:dev": "node scripts/gen.mjs --dev",
     "dev": "npm run gen && vite",
     "typecheck": "tsc --noEmit",
     "build": "npm run gen && vite build && node scripts/check-dist.mjs",

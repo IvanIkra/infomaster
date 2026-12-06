@@ -725,6 +725,20 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D104. The plugin on the glasses, notifications left off, 06.12.2026.** The Even Hub plugin (D97, D98) was created
+  in Even Hub as a Private build 0.1.0 (`evenhub create`, the app's id is `dev.ivanikra.infomaster`, name
+  `infomaster`, a monochrome «i» of 24×24 in 2×2 blocks of `#F4F4F4` as the icon, which the CLI's checks require)
+  and installed from the developer section of the Even app. The owner saw the widget (Card and Expanded) and the list
+  on the glasses working, with the Cyrillic letters and the cut of the long lines right, so the table of the glasses'
+  font and `Margin` stay as they were. The plugin's notifications are built (the queue, the poll, the manifest's
+  `notify`) but its permission in the Even app stays off on purpose: the web app's Web Push already reaches the
+  glasses through the iPhone's notification forwarding, and a second path would show every deadline twice. The queue
+  keeps filling (30 events at most, 48 hours) and the Even app does not poll it. For a day the phone does not forward,
+  the switch (Settings → General → Notifications → Glasses → Sources → Plugins → infomaster) is there; the poll has
+  never been tried on the glasses. Dev tooling: `npm run gen:dev` builds the manifests for a plain-http LAN address
+  (the only place `http` is accepted; `build` and `pack` stay https-only) and the mock server serves `/evenhub/widget`
+  and listens on the LAN with `MOCK_LAN=1`; the QR Widget preview was not used, since the phone could not reach the
+  Mac.
 - **D103. Free rooms picked as in HSE App X; a room on the live map, 05.12.2026.** Pairs as chips (a tap, then a
   second tap for a range) were hard to read and to hit. App X picks a range of pairs on a slider with two ends, with
   the building and the day as rows and the filters behind a button; infomaster does the same, adds marks under the

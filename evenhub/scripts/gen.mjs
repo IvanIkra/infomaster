@@ -33,12 +33,15 @@ export function render(build, templates) {
 }
 
 function main() {
-  const build = resolveBuild(readBuildEnv())
+  // --dev: the LAN address of the mock server over http (npm run gen:dev); `build` and `pack` regenerate without it.
+  const dev = process.argv.includes('--dev')
+  const build = resolveBuild(readBuildEnv(), { dev })
   const read = (name) => JSON.parse(readFileSync(join(root, 'templates', name), 'utf8'))
   const { app, widget } = render(build, { app: read('app.template.json'), widget: read('widget-manifest.template.json') })
   mkdirSync(join(root, 'public', 'widget'), { recursive: true })
   writeFileSync(join(root, 'app.json'), JSON.stringify(app, null, 2) + '\n')
   writeFileSync(join(root, 'public', 'widget', 'manifest.json'), JSON.stringify(widget, null, 2) + '\n')
+  if (dev) console.log('gen: DEV manifests (plain http): for the QR preview only, run `npm run gen` before building a package')
   console.log(build.placeholder
     ? 'gen: no EVENHUB_ORIGIN / EVENHUB_NOTIFY_SECRET in .env, built with placeholders (not for upload)'
     : `gen: app.json and widget/manifest.json for ${build.origin}`)

@@ -132,6 +132,9 @@ describe('build inputs', () => {
     expect(() => resolveBuild({ origin: 'https://h.example', secret: '', packageId: '' })).toThrow(/NOTIFY_SECRET/)
     expect(() => resolveBuild({ origin: '', secret, packageId: '' })).toThrow(/ORIGIN/)
     expect(() => resolveBuild({ origin: 'http://h.example', secret, packageId: '' })).toThrow(/https/)
+    // plain http is for the QR preview only (gen --dev); the release build never takes it
+    expect(resolveBuild({ origin: 'http://192.168.1.5:8787', secret, packageId: '' }, { dev: true }).origin).toBe('http://192.168.1.5:8787')
+    expect(() => resolveBuild({ origin: 'http://h.example/', secret, packageId: '' }, { dev: true })).toThrow(/no path/)
     expect(() => resolveBuild({ origin: 'https://h.example/', secret, packageId: '' })).toThrow(/no path/)
     expect(() => resolveBuild({ origin: 'https://h.example', secret: 'short', packageId: '' })).toThrow(/16/)
     expect(() => resolveBuild({ origin: 'https://h.example', secret, packageId: 'com.my-app.x' })).toThrow(/PACKAGE_ID/)

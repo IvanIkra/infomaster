@@ -35,7 +35,7 @@ export function readBuildEnv(env = process.env, envFile = join(root, '..', '.env
 }
 
 /** Checks the inputs and fills in the placeholders for a build with no .env; a half-set .env is an error. */
-export function resolveBuild(input) {
+export function resolveBuild(input, { dev = false } = {}) {
   const { origin, secret, packageId } = input
   if (!origin && !secret) {
     return {
@@ -47,7 +47,8 @@ export function resolveBuild(input) {
   }
   if (!origin) throw new Error('EVENHUB_ORIGIN (or PUBLIC_URL) is not set, while EVENHUB_NOTIFY_SECRET is')
   if (!secret) throw new Error('EVENHUB_NOTIFY_SECRET is not set, while EVENHUB_ORIGIN is')
-  if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) {
+  // `dev` (gen.mjs --dev, never `npm run build`/`pack`): a plain http address on the LAN, to try the widget by QR.
+  if (!(dev ? /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i : /^https:\/\/[a-z0-9.-]+(:\d+)?$/i).test(origin)) {
     throw new Error('EVENHUB_ORIGIN must be https://host with no path and no trailing slash (release packages need HTTPS)')
   }
   if (!/^[A-Za-z0-9_-]{16,}$/.test(secret)) {
