@@ -1,18 +1,138 @@
 {
   "card": {
-    "containerTotalNum": 2,
+    "containerTotalNum": 6,
     "textObject": [
-      { "containerID": 1, "containerName": "card_head", "xPosition": 16, "yPosition": 16, "width": 320, "height": 28, "content": "Deadlines" },
-      { "containerID": 2, "containerName": "card_body", "xPosition": 16, "yPosition": 44, "width": 320, "height": 224, "content": "…" }
+      {
+        "containerID": 1,
+        "containerName": "sum",
+        "xPosition": 52,
+        "yPosition": 16,
+        "width": 196,
+        "height": 28,
+        "content": "Deadlines"
+      },
+      {
+        "containerID": 2,
+        "containerName": "rule",
+        "xPosition": 16,
+        "yPosition": 50,
+        "width": 320,
+        "height": 2,
+        "content": "",
+        "borderWidth": 1,
+        "borderColor": 4,
+        "paddingLength": 0
+      },
+      {
+        "containerID": 3,
+        "containerName": "when",
+        "xPosition": 16,
+        "yPosition": 56,
+        "width": 108,
+        "height": 224,
+        "content": "",
+        "textColor": 2
+      },
+      {
+        "containerID": 4,
+        "containerName": "what",
+        "xPosition": 128,
+        "yPosition": 56,
+        "width": 208,
+        "height": 224,
+        "content": ""
+      }
     ],
-    "imageObject": []
+    "imageObject": [
+      {
+        "containerID": 5,
+        "containerName": "icon",
+        "xPosition": 16,
+        "yPosition": 16,
+        "width": 28,
+        "height": 28
+      },
+      {
+        "containerID": 6,
+        "containerName": "week",
+        "xPosition": 254,
+        "yPosition": 16,
+        "width": 82,
+        "height": 28
+      }
+    ]
   },
   "expanded": {
-    "containerTotalNum": 2,
+    "containerTotalNum": 7,
     "textObject": [
-      { "containerID": 1, "containerName": "exp_head", "xPosition": 24, "yPosition": 16, "width": 528, "height": 28, "content": "Deadlines" },
-      { "containerID": 2, "containerName": "exp_body", "xPosition": 24, "yPosition": 44, "width": 528, "height": 224, "content": "…" }
+      {
+        "containerID": 1,
+        "containerName": "exp_sum",
+        "xPosition": 60,
+        "yPosition": 16,
+        "width": 380,
+        "height": 28,
+        "content": "Deadlines"
+      },
+      {
+        "containerID": 2,
+        "containerName": "rule",
+        "xPosition": 24,
+        "yPosition": 50,
+        "width": 528,
+        "height": 2,
+        "content": "",
+        "borderWidth": 1,
+        "borderColor": 4,
+        "paddingLength": 0
+      },
+      {
+        "containerID": 3,
+        "containerName": "when",
+        "xPosition": 24,
+        "yPosition": 56,
+        "width": 108,
+        "height": 224,
+        "content": "",
+        "textColor": 2
+      },
+      {
+        "containerID": 4,
+        "containerName": "course",
+        "xPosition": 140,
+        "yPosition": 56,
+        "width": 160,
+        "height": 224,
+        "content": "",
+        "textColor": 2
+      },
+      {
+        "containerID": 5,
+        "containerName": "titles",
+        "xPosition": 308,
+        "yPosition": 56,
+        "width": 244,
+        "height": 224,
+        "content": ""
+      }
     ],
-    "imageObject": []
+    "imageObject": [
+      {
+        "containerID": 6,
+        "containerName": "icon",
+        "xPosition": 24,
+        "yPosition": 16,
+        "width": 28,
+        "height": 28
+      },
+      {
+        "containerID": 7,
+        "containerName": "week",
+        "xPosition": 470,
+        "yPosition": 16,
+        "width": 82,
+        "height": 28
+      }
+    ]
   }
 }

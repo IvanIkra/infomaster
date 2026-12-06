@@ -112,7 +112,8 @@ func TestBuildShort(t *testing.T) {
 
 func TestBuildEmpty(t *testing.T) {
 	w := Build(nil, time.Now(), "ru")
-	if w != (Widget{"Сроки", "Сроков нет", "Сроки", "Сроков нет"}) {
+	if w.CardHead != "Сроки" || w.CardBody != "Сроков нет" || w.ExpHead != "Сроки" || w.ExpBody != "Сроков нет" ||
+		w.Sum != "Сроков нет" || w.When != "" || w.What != "" || w.Icon == "" || w.Week == "" {
 		t.Errorf("%+v", w)
 	}
 	if en := Build(nil, time.Now(), "en"); en.CardBody != "No deadlines" {
@@ -170,5 +171,69 @@ func TestBuildEnglishAndNoCourse(t *testing.T) {
 	w := Build(items, time.Now(), "en")
 	if w.CardBody != "Essay — tomorrow" || !strings.HasPrefix(w.CardHead, "Deadlines · 1") {
 		t.Errorf("%+v", w)
+	}
+}
+
+// The table: every column as many lines as the others (the dates column is shared by the two views), each line within
+// its column, each column within the bytes, the last line saying how many more.
+func TestBuildTable(t *testing.T) {
+	var shown []todo.Deadline
+	for i := 0; i < 12; i++ {
+		shown = append(shown, deadline("Дискретная математика", fmt.Sprintf("Домашнее задание номер %d по комбинаторике", i), i-1))
+	}
+	items := Items(shown, today, "ru", courseOf)
+	w := Build(items, time.Date(2026, 12, 7, 11, 5, 0, 0, time.UTC), "ru")
+	cols := map[string]struct {
+		text  string
+		width int
+	}{"when": {w.When, WhenW}, "what": {w.What, CardWhatW}, "course": {w.Course, ExpCourseW}, "titles": {w.Titles, ExpTitleW}}
+	lines := -1
+	for name, col := range cols {
+		check(t, name, col.text, col.width)
+		n := len(strings.Split(col.text, "\n"))
+		if lines >= 0 && n != lines {
+			t.Errorf("%s: %d lines, another column %d", name, n, lines)
+		}
+		lines = n
+	}
+	when := strings.Split(w.When, "\n")
+	if when[0] != "! вс 06.12" || when[1] != "сегодня" || when[2] != "завтра" {
+		t.Errorf("dates %q", when[:3])
+	}
+	what := strings.Split(w.What, "\n")
+	if last := what[len(what)-1]; last != fmt.Sprintf("… ещё %d", 12-(len(what)-1)) || when[len(when)-1] != "" {
+		t.Errorf("tail %q, date beside it %q", last, when[len(when)-1])
+	}
+	if w.Sum != "12 открыто · 1 просро…" && Width(w.Sum) > CardSumW-Margin {
+		t.Errorf("sum %q", w.Sum)
+	}
+	if !strings.HasSuffix(w.ExpSum, " · 14:05") {
+		t.Errorf("expanded sum %q", w.ExpSum)
+	}
+}
+
+func TestBuildEnglishTable(t *testing.T) {
+	items := Items([]todo.Deadline{deadline("Linear Algebra", "Problem set 3", 0), deadline("", "Essay", 1),
+		deadline("Calculus", "Worksheet 6", -2)}, today, "en", courseOf)
+	w := Build(items, time.Date(2026, 12, 7, 11, 5, 0, 0, time.UTC), "en")
+	if w.Sum != "3 open · 1 overdue" || w.ExpSum != "3 open · 1 overdue · 14:05" {
+		t.Errorf("sums %q %q", w.Sum, w.ExpSum)
+	}
+	// the card's column is 208 px: the title first, the course cut; the expanded view has room for both
+	if w.When != "! Sat 05.12\ntoday\ntomorrow" || w.What != "Worksheet 6 · Calculus\nProblem set 3 · Linear…\nEssay" ||
+		w.Course != "Calculus\nLinear Algebra\n" || w.Titles != "Worksheet 6\nProblem set 3\nEssay" {
+		t.Errorf("when %q what %q course %q titles %q", w.When, w.What, w.Course, w.Titles)
+	}
+}
+
+func TestWeek(t *testing.T) {
+	items := Items([]todo.Deadline{deadline("", "a", 0), deadline("", "b", 0), deadline("", "c", 3), deadline("", "d", 7),
+		deadline("", "e", -1)}, today, "en", courseOf)
+	if got := week(items, time.Date(2026, 12, 7, 11, 5, 0, 0, time.UTC)); got != [7]int{2, 0, 0, 1, 0, 0, 0} {
+		t.Errorf("%v", got)
+	}
+	// late at night in UTC is already the next day in Moscow
+	if got := week(items, time.Date(2026, 12, 6, 22, 0, 0, 0, time.UTC)); got != [7]int{2, 0, 0, 1, 0, 0, 0} {
+		t.Errorf("Moscow's day: %v", got)
 	}
 }

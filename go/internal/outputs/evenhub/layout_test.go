@@ -7,8 +7,9 @@ import (
 	"testing"
 )
 
-// The plugin's widget layout (evenhub/public/widget/layout.json, stage 21.2) must have the geometry this package cuts
-// its lines for: a line cut to a width that the container is not is a line the glasses wrap or clip.
+// The plugin's widget layout (evenhub/public/widget/layout.json) must have the geometry this package cuts its lines
+// and draws its pictures for: a line cut to a width that the container is not is a line the glasses wrap or clip, and
+// a picture of another size is scaled and cropped.
 func TestWidgetLayoutMatchesTheGeometry(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "evenhub", "public", "widget", "layout.json"))
 	if os.IsNotExist(err) {
@@ -17,7 +18,7 @@ func TestWidgetLayoutMatchesTheGeometry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	type text struct {
+	type box struct {
 		Name   string `json:"containerName"`
 		X      int    `json:"xPosition"`
 		Y      int    `json:"yPosition"`
@@ -25,30 +26,66 @@ func TestWidgetLayoutMatchesTheGeometry(t *testing.T) {
 		Height int    `json:"height"`
 	}
 	var layout map[string]struct {
-		Texts []text `json:"textObject"`
+		Texts  []box `json:"textObject"`
+		Images []box `json:"imageObject"`
 	}
 	if err := json.Unmarshal(raw, &layout); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]text{
+	table := BodyLines * LineHeight
+	want := map[string][]box{
 		"card": {
-			{"card_head", CardX, 16, CardWidth, HeadHeight},
-			{"card_body", CardX, 16 + HeadHeight, CardWidth, BodyHeight},
+			{"sum", CardSumX, 16, CardSumW, LineHeight},
+			{"rule", CardX, 50, CardWidth, 2},
+			{"when", CardX, RowY, WhenW, table},
+			{"what", CardWhatX, RowY, CardWhatW, table},
+			{"icon", CardX, 16, IconSize, IconSize},
+			{"week", CardWeekX, 16, WeekW, WeekH},
 		},
 		"expanded": {
-			{"exp_head", ExpandedX, 16, ExpandedWidth, HeadHeight},
-			{"exp_body", ExpandedX, 16 + HeadHeight, ExpandedWidth, BodyHeight},
+			{"exp_sum", ExpSumX, 16, ExpSumW, LineHeight},
+			{"rule", ExpandedX, 50, ExpandedWidth, 2},
+			{"when", ExpandedX, RowY, WhenW, table},
+			{"course", ExpCourseX, RowY, ExpCourseW, table},
+			{"titles", ExpTitleX, RowY, ExpTitleW, table},
+			{"icon", ExpandedX, 16, IconSize, IconSize},
+			{"week", ExpWeekX, 16, WeekW, WeekH},
 		},
 	}
 	for view, boxes := range want {
-		got := layout[view].Texts
+		got := append(append([]box{}, layout[view].Texts...), layout[view].Images...)
 		if len(got) != len(boxes) {
-			t.Fatalf("%s: %d text containers, want %d", view, len(got), len(boxes))
+			t.Fatalf("%s: %d containers, want %d", view, len(got), len(boxes))
 		}
 		for i, w := range boxes {
 			if got[i] != w {
 				t.Errorf("%s[%d] = %+v, want %+v", view, i, got[i], w)
 			}
 		}
+	}
+}
+
+// The widget's default pictures (shown while the first answer loads) must be valid, or the Even app refuses the widget.
+func TestWidgetDefaultPictures(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "evenhub", "templates", "widget-manifest.template.json"))
+	if os.IsNotExist(err) {
+		t.Skip("the plugin's package is not in this checkout")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		DefaultData struct {
+			Response map[string]string `json:"response"`
+		} `json:"defaultData"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if w, h, _ := decodePNG(t, manifest.DefaultData.Response["icon"]); w != IconSize || h != IconSize {
+		t.Errorf("icon %dx%d", w, h)
+	}
+	if w, h, _ := decodePNG(t, manifest.DefaultData.Response["week"]); w != WeekW || h != WeekH {
+		t.Errorf("week %dx%d", w, h)
 	}
 }

@@ -1,9 +1,16 @@
 {
-  "config": { "key": "demo" },
+  "config": {
+    "key": "demo",
+    "lang": "en"
+  },
   "response": {
-    "card_head": "Deadlines · 4 · ! 1",
-    "card_body": "! LinAlg · HW 2 — Sat 05.12\nLinAlg · HW 3 — today\nAlgorithms · Midt… — tomorrow\nProbability · Essay on pr… — Fri 11.12",
-    "exp_head": "Deadlines · 4 · ! 1 · 14:05",
-    "exp_body": "! LinAlg · HW 2 — Sat 05.12\nLinAlg · HW 3 — today\nAlgorithms · Midterm — tomorrow\nProbability · Essay on probability theory, fi… — Fri 11.12"
+    "sum": "6 open · 1 overdue",
+    "exp_sum": "6 open · 1 overdue · 14:05",
+    "when": "! Sat 05.12\ntoday\ntomorrow\ntomorrow\nFri 11.12\nMon 14.12",
+    "what": "Problem set 2 · Linear…\nProblem set 3 · Linear…\nGraph theory quiz · Al…\nLab report · Physics\nEssay on probability t…\nWorksheet 7 · Calculus",
+    "course": "Linear Algebra\nLinear Algebra\nAlgorithms\nPhysics\nProbability\nCalculus",
+    "titles": "Problem set 2\nProblem set 3\nGraph theory quiz\nLab report\nEssay on probability theor…\nWorksheet 7",
+    "icon": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAAAAABXZoBIAAAAaElEQVR4nKyRUQ6AMAhDwXD/K9fsZ4MyqzHrl8nzrQQuE/kGgf514NldfJQ8EWnG9Gvw2hnrv56znXN/GwjRCTEQ0gh8ssyyCWYL+iCVJdPZK8+68TrytM6rCjNyG/xzFRlp3gEAAP//uAoWOZPXUScAAAAASUVORK5CYII=",
+    "week": "iVBORw0KGgoAAAANSUhEUgAAAFIAAAAcCAAAAADXFbdbAAAAS0lEQVR4nGJioDoYNXLUyBFiJAsyZyaclU6BkUPD4yPWSJb/cCYjURpwpQqE+NDw+KiRo0ZSDFhwSbjAWXtQ2LjUIAANXAkIAAD//wWrBtgOs8AEAAAAAElFTkSuQmCC"
   }
 }

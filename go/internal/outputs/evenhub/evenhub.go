@@ -137,12 +137,13 @@ func (h *Hub) widget(w http.ResponseWriter, r *http.Request) {
 	if !h.authorize(w, r) {
 		return
 	}
-	items, err := h.items(h.Lang())
+	lang := h.langOf(r)
+	items, err := h.items(lang)
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, Build(items, h.Now(), h.Lang()))
+	writeJSON(w, http.StatusOK, Build(items, h.Now(), lang))
 }
 
 // list answers the plugin's page, a web page in the Even app: it asks across origins, with no cookie, so any origin

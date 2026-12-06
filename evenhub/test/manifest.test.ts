@@ -28,7 +28,11 @@ describe('widget manifest', () => {
   it('asks for the key from the same storage name the page saves it under', () => {
     expect(widget.config.key.source.localStorage).toBe(shared.storageKey)
     expect(widget.config.key.required).toBe(true)
-    expect(widget.data.request.query).toEqual({ key: { from: 'config.key' } })
+    expect(widget.data.request.query).toEqual({ key: { from: 'config.key' }, lang: { from: 'config.lang' } })
+  })
+
+  it('asks the server for English, a setting of its own value', () => {
+    expect(widget.config.lang).toEqual({ type: 'string', source: { value: 'en' }, required: true })
   })
 
   it('has no notifications: the web app\'s Web Push reaches the glasses through the phone (D105)', () => {
@@ -36,12 +40,19 @@ describe('widget manifest', () => {
     expect(JSON.stringify(widget)).not.toContain('/notify')
   })
 
-  it('maps the four strings of the server and binds one container to each', () => {
-    const names = ['card_head', 'card_body', 'exp_head', 'exp_body']
+  it('maps the fields of the server\'s answer (widget.go) and binds one container to each', () => {
+    const go = readFileSync(join(root, '..', 'go', 'internal', 'outputs', 'evenhub', 'widget.go'), 'utf8')
+    const tags = new Set(Array.from(go.matchAll(/json:"([a-z_]+)"/g), (m) => m[1]))
+    const names = ['sum', 'exp_sum', 'when', 'what', 'course', 'titles', 'icon', 'week']
     expect(Object.keys(widget.data.responseMap)).toEqual(names)
     for (const n of names) {
+      expect(tags.has(n)).toBe(true)
       expect(widget.data.responseMap[n]).toBe(`$.${n}`)
       expect(widget.bindings[n]).toEqual({ from: `data.${n}` })
+    }
+    // every container but the rule shows a field
+    for (const view of [layout.card, layout.expanded]) {
+      for (const o of [...view.textObject, ...view.imageObject]) if (o.containerName !== 'rule') expect(names).toContain(o.containerName)
     }
   })
 
@@ -53,9 +64,10 @@ describe('widget manifest', () => {
 describe('layout', () => {
   const views = { card: layout.card, expanded: layout.expanded }
 
-  it('declares a head and a body in each view, with the server\'s names', () => {
-    expect(layout.card.textObject.map((o: any) => o.containerName)).toEqual(['card_head', 'card_body'])
-    expect(layout.expanded.textObject.map((o: any) => o.containerName)).toEqual(['exp_head', 'exp_body'])
+  it('lays each view out as a head row (icon, summary, the week) over a table', () => {
+    expect(layout.card.textObject.map((o: any) => o.containerName)).toEqual(['sum', 'rule', 'when', 'what'])
+    expect(layout.expanded.textObject.map((o: any) => o.containerName)).toEqual(['exp_sum', 'rule', 'when', 'course', 'titles'])
+    for (const view of [layout.card, layout.expanded]) expect(view.imageObject.map((o: any) => o.containerName)).toEqual(['icon', 'week'])
   })
 
   it('obeys the limits of the widgets skill', () => {
@@ -63,9 +75,16 @@ describe('layout', () => {
       expect(view.containerTotalNum).toBe(view.textObject.length + view.imageObject.length)
       expect(view.textObject.length).toBeLessThanOrEqual(8)
       expect(new Set(view.textObject.map((o: any) => o.containerID)).size).toBe(view.textObject.length)
+      expect(view.imageObject.length).toBeLessThanOrEqual(4)
       for (const o of view.textObject) {
-        expect(o.height % 28).toBe(0)
+        // text in lines of 28; the rule is a border 2 px high with no text
+        expect(o.containerName === 'rule' ? o.height : o.height % 28).toBe(o.containerName === 'rule' ? 2 : 0)
         expect(utf8Bytes(o.content)).toBeLessThanOrEqual(32)
+      }
+      for (const o of view.imageObject) {
+        expect(o.width).toBeGreaterThanOrEqual(1)
+        expect(o.width).toBeLessThanOrEqual(100)
+        expect(o.height).toBeLessThanOrEqual(100)
       }
     }
     for (const o of layout.card.textObject) expect(o.xPosition + o.width).toBeLessThanOrEqual(352)
@@ -73,36 +92,24 @@ describe('layout', () => {
     for (const view of Object.values(views) as any[]) for (const o of view.textObject) expect(o.yPosition + o.height).toBeLessThanOrEqual(288)
   })
 
-  it('has the geometry the server cuts its lines for (widget.go)', () => {
-    const go = readFileSync(join(root, '..', 'go', 'internal', 'outputs', 'evenhub', 'widget.go'), 'utf8')
-    const num = (re: RegExp) => Number(go.match(re)?.[1])
-    const [cardX, expX] = (go.match(/CardX, ExpandedX\s*=\s*(\d+), (\d+)/) ?? []).slice(1).map(Number)
-    const [cardW, expW] = (go.match(/CardWidth, ExpandedWidth\s*=\s*(\d+), (\d+)/) ?? []).slice(1).map(Number)
-    const line = num(/LineHeight\s*=\s*(\d+)/)
-    const [cardHead, cardBody] = layout.card.textObject
-    const [expHead, expBody] = layout.expanded.textObject
-    expect([cardHead.xPosition, cardHead.width, cardHead.height]).toEqual([cardX, cardW, line])
-    expect([cardBody.xPosition, cardBody.width, cardBody.yPosition]).toEqual([cardX, cardW, 16 + line])
-    expect([expHead.xPosition, expHead.width, expHead.height]).toEqual([expX, expW, line])
-    expect([expBody.xPosition, expBody.width, expBody.yPosition]).toEqual([expX, expW, 16 + line])
-    expect(cardBody.height).toBe(8 * line)
-    expect(expBody.height).toBe(8 * line)
-  })
+  // The geometry the server cuts its lines and draws its pictures for is checked on the Go side (layout_test.go).
 
   it('has a fixture of made-up data in the shape of the real response, within 512 bytes a string', () => {
-    for (const n of ['card_head', 'card_body', 'exp_head', 'exp_body']) {
+    for (const n of Object.keys(widget.data.responseMap)) {
       expect(typeof fixture.response[n]).toBe('string')
-      expect(utf8Bytes(fixture.response[n])).toBeLessThanOrEqual(512)
+      expect(typeof templates.widget.defaultData.response[n]).toBe('string')
+      if (n !== 'icon' && n !== 'week') expect(utf8Bytes(fixture.response[n])).toBeLessThanOrEqual(512)
     }
   })
 
   it('is English by default: the placeholder texts are plain ASCII, within the initial limits', () => {
     const initial = [...layout.card.textObject, ...layout.expanded.textObject].map((o: any) => o.content)
-    for (const text of [...initial, ...Object.values(templates.widget.defaultData.response), ...Object.values(fixture.response)] as string[]) {
+    const strings = (r: Record<string, string>) => Object.entries(r).filter(([k]) => k !== 'icon' && k !== 'week').map(([, v]) => v)
+    for (const text of [...initial, ...strings(templates.widget.defaultData.response), ...strings(fixture.response)]) {
       expect(text.replace(/[·—…]/g, '-')).toMatch(/^[\x20-\x7e\n]*$/)
     }
     for (const text of initial) expect(utf8Bytes(text)).toBeLessThanOrEqual(32)
-    for (const text of Object.values(templates.widget.defaultData.response) as string[]) expect(utf8Bytes(text)).toBeLessThanOrEqual(512)
+    for (const text of strings(templates.widget.defaultData.response)) expect(utf8Bytes(text)).toBeLessThanOrEqual(512)
   })
 })
 

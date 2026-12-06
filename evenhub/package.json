@@ -1,7 +1,7 @@
 {
   "name": "infomaster-evenhub",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "gen": "node scripts/gen.mjs",

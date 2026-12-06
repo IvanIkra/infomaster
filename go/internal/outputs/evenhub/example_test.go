@@ -9,25 +9,29 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/processing/todo"
 )
 
-// The answer of /evenhub/widget on made-up deadlines: Monday 7 December, 14:05 in Moscow.
+// The answer of /evenhub/widget on made-up deadlines, Monday 7 December, 14:05 in Moscow: the table's columns (the
+// layout of plugins up to 0.2.0, card_head to exp_body, and the two pictures, icon and week, are left out here).
 func ExampleBuild() {
 	course := func(name string) *string { return &name }
 	shown := []todo.Deadline{
-		{Title: "ДЗ 3", Due: todo.Date(2026, 12, 7), Course: course("Линал"), Source: "hseapp"},
-		{Title: "Контрольная", Due: todo.Date(2026, 12, 8), Course: course("Алгоритмы"), Source: "tg"},
-		{Title: "Эссе по теории вероятностей, первая часть", Due: todo.Date(2026, 12, 11),
-			Course: course("Теорвер"), Source: "mail"},
-		{Title: "ДЗ 2", Due: todo.Date(2026, 12, 5), Course: course("Линал"), Source: "hseapp"},
+		{Title: "Problem set 3", Due: todo.Date(2026, 12, 7), Course: course("Linear Algebra"), Source: "hseapp"},
+		{Title: "Graph theory quiz", Due: todo.Date(2026, 12, 8), Course: course("Algorithms"), Source: "tg"},
+		{Title: "Essay on probability theory, first part", Due: todo.Date(2026, 12, 11),
+			Course: course("Probability"), Source: "mail"},
+		{Title: "Problem set 2", Due: todo.Date(2026, 12, 5), Course: course("Linear Algebra"), Source: "hseapp"},
 	}
-	items := evenhub.Items(shown, todo.Date(2026, 12, 7), "ru", func(d todo.Deadline) string { return *d.Course })
-	widget := evenhub.Build(items, time.Date(2026, 12, 7, 11, 5, 0, 0, time.UTC), "ru")
-	out, _ := json.MarshalIndent(widget, "", "  ")
+	items := evenhub.Items(shown, todo.Date(2026, 12, 7), "en", func(d todo.Deadline) string { return *d.Course })
+	w := evenhub.Build(items, time.Date(2026, 12, 7, 11, 5, 0, 0, time.UTC), "en")
+	out, _ := json.MarshalIndent(map[string]string{"sum": w.Sum, "exp_sum": w.ExpSum, "when": w.When, "what": w.What,
+		"course": w.Course, "titles": w.Titles}, "", "  ")
 	fmt.Println(string(out))
 	// Output:
 	// {
-	//   "card_head": "Сроки · 4 · ! 1",
-	//   "card_body": "! Линал · ДЗ 2 — сб 05.12\nЛинал · ДЗ 3 — сегодня\nАлгоритмы · Контрол… — завтра\nТеорвер · Эссе по тео… — пт 11.12",
-	//   "exp_head": "Сроки · 4 · ! 1 · 14:05",
-	//   "exp_body": "! Линал · ДЗ 2 — сб 05.12\nЛинал · ДЗ 3 — сегодня\nАлгоритмы · Контрольная — завтра\nТеорвер · Эссе по теории вероятностей, пе… — пт 11.12"
+	//   "course": "Linear Algebra\nLinear Algebra\nAlgorithms\nProbability",
+	//   "exp_sum": "4 open · 1 overdue · 14:05",
+	//   "sum": "4 open · 1 overdue",
+	//   "titles": "Problem set 2\nProblem set 3\nGraph theory quiz\nEssay on probability theor…",
+	//   "what": "Problem set 2 · Linear…\nProblem set 3 · Linear…\nGraph theory quiz · Al…\nEssay on probability t…",
+	//   "when": "! Sat 05.12\ntoday\ntomorrow\nFri 11.12"
 	// }
 }

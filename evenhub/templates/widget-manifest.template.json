@@ -3,39 +3,88 @@
   "config": {
     "key": {
       "type": "string",
-      "source": { "localStorage": "{{STORAGE_KEY}}" },
+      "source": {
+        "localStorage": "{{STORAGE_KEY}}"
+      },
+      "required": true
+    },
+    "lang": {
+      "type": "string",
+      "source": {
+        "value": "en"
+      },
       "required": true
     }
   },
-  "interval": { "seconds": 300 },
+  "interval": {
+    "seconds": 300
+  },
   "data": {
     "interval": 300,
     "endpoint": "{{ORIGIN}}/evenhub/widget",
     "request": {
       "method": "GET",
       "url": "{{ORIGIN}}/evenhub/widget",
-      "query": { "key": { "from": "config.key" } }
+      "query": {
+        "key": {
+          "from": "config.key"
+        },
+        "lang": {
+          "from": "config.lang"
+        }
+      }
     },
     "responseMap": {
-      "card_head": "$.card_head",
-      "card_body": "$.card_body",
-      "exp_head": "$.exp_head",
-      "exp_body": "$.exp_body"
+      "sum": "$.sum",
+      "exp_sum": "$.exp_sum",
+      "when": "$.when",
+      "what": "$.what",
+      "course": "$.course",
+      "titles": "$.titles",
+      "icon": "$.icon",
+      "week": "$.week"
     }
   },
   "defaultData": {
-    "config": { "key": "demo" },
+    "config": {
+      "key": "demo",
+      "lang": "en"
+    },
     "response": {
-      "card_head": "Deadlines",
-      "card_body": "Open the infomaster plugin on your phone and enter the key.",
-      "exp_head": "Deadlines",
-      "exp_body": "Open the infomaster plugin on your phone and enter the key."
+      "sum": "Deadlines",
+      "exp_sum": "Deadlines",
+      "when": "",
+      "what": "Open infomaster on the phone and enter the key.",
+      "course": "",
+      "titles": "Open infomaster on the phone and enter the key.",
+      "icon": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAAAAABXZoBIAAAAaElEQVR4nKyRUQ6AMAhDwXD/K9fsZ4MyqzHrl8nzrQQuE/kGgf514NldfJQ8EWnG9Gvw2hnrv56znXN/GwjRCTEQ0gh8ssyyCWYL+iCVJdPZK8+68TrytM6rCjNyG/xzFRlp3gEAAP//uAoWOZPXUScAAAAASUVORK5CYII=",
+      "week": "iVBORw0KGgoAAAANSUhEUgAAAFIAAAAcCAAAAADXFbdbAAAAL0lEQVR4nGJioDoYNXLUyFEjR40cNXLUyFEjR41EAiwucOYeBuqwaeBKQAAAAP//KIQGf3ut7kMAAAAASUVORK5CYII="
     }
   },
   "bindings": {
-    "card_head": { "from": "data.card_head" },
-    "card_body": { "from": "data.card_body" },
-    "exp_head": { "from": "data.exp_head" },
-    "exp_body": { "from": "data.exp_body" }
+    "sum": {
+      "from": "data.sum"
+    },
+    "exp_sum": {
+      "from": "data.exp_sum"
+    },
+    "when": {
+      "from": "data.when"
+    },
+    "what": {
+      "from": "data.what"
+    },
+    "course": {
+      "from": "data.course"
+    },
+    "titles": {
+      "from": "data.titles"
+    },
+    "icon": {
+      "from": "data.icon"
+    },
+    "week": {
+      "from": "data.week"
+    }
   }
 }

@@ -34,6 +34,20 @@ const (
 	BodyLines                = BodyHeight / LineHeight
 )
 
+// The widget's table (plugin 0.3.0, D107): in the head row an icon, a summary and the week ahead as bars; under a thin
+// rule, a column of dates beside what is due (the card: title · course; expanded: the course and the title apart).
+// The pictures' sizes are in art.go.
+const (
+	RowY                   = 56 // the table's first line: 56 + 8 lines of 28 = 280 of the 288
+	WhenW                  = 108
+	CardSumX, CardSumW     = 52, 196
+	CardWhatX, CardWhatW   = 128, 208
+	CardWeekX, ExpWeekX    = 254, 470 // the bars end where the table does: 336 and 552
+	ExpSumX, ExpSumW       = 60, 380
+	ExpCourseX, ExpCourseW = 140, 160
+	ExpTitleX, ExpTitleW   = 308, 244
+)
+
 // MaxItems is the most deadlines of the plugin's list.
 const MaxItems = 50
 
@@ -49,16 +63,27 @@ type Item struct {
 	Link    string `json:"link"` // where the work is handed in; "" for none
 }
 
-// Widget is the answer of /evenhub/widget: the views' heads and bodies, as the text they show.
+// Widget is the answer of /evenhub/widget: what every container of the two views shows. The first four are the layout
+// of plugins up to 0.2.0 (a head and a body of lines), kept while such a build may be installed; the rest are the table.
 type Widget struct {
 	CardHead string `json:"card_head"`
 	CardBody string `json:"card_body"`
 	ExpHead  string `json:"exp_head"`
 	ExpBody  string `json:"exp_body"`
+
+	Sum    string `json:"sum"`     // the card's head: "12 open · 1 overdue"
+	ExpSum string `json:"exp_sum"` // the same and the time of the update
+	When   string `json:"when"`    // the dates column, both views
+	What   string `json:"what"`    // the card's "title · course" column
+	Course string `json:"course"`  // the expanded view's courses
+	Titles string `json:"titles"`  // and titles
+	Icon   string `json:"icon"`    // a PNG, base64
+	Week   string `json:"week"`    // a PNG, base64
 }
 
 type words struct {
 	deadlines, none, today, tomorrow, more string
+	open, overdue                          string
 	weekdays                               [7]string
 	// the plugin's sections (sections.go)
 	yesterday, mail, noLogin, noAnswer, gone string
@@ -66,10 +91,12 @@ type words struct {
 
 var dictionary = map[string]words{
 	"ru": {deadlines: "Сроки", none: "Сроков нет", today: "сегодня", tomorrow: "завтра", more: "ещё",
+		open: "открыто", overdue: "просрочено",
 		weekdays: [7]string{"пн", "вт", "ср", "чт", "пт", "сб", "вс"}, yesterday: "вчера", mail: "почта",
 		noLogin: "Войдите в HSE App X в «Машине» веб-приложения", noAnswer: "HSE App X не отвечает: попробуйте ещё раз",
 		gone: "Этого срока уже нет в списке"},
 	"en": {deadlines: "Deadlines", none: "No deadlines", today: "today", tomorrow: "tomorrow", more: "more",
+		open: "open", overdue: "overdue",
 		weekdays: [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}, yesterday: "yesterday", mail: "mail",
 		noLogin: "Log in to HSE App X in the web app's «Machine»", noAnswer: "HSE App X is not answering: try again",
 		gone: "This deadline is off the list already"},
@@ -161,11 +188,64 @@ func fit(lines []string, w words) string {
 	return ""
 }
 
+// table is the widget's columns, row by row: as many rows as the lines take and every column's bytes, and when some
+// are left out a last row that says how many more, in the columns of moreIn. The views share the dates column, so all
+// the columns are cut together.
+func table(items []Item, w words, moreIn []bool, cols ...func(Item) string) []string {
+	for shown := min(len(items), BodyLines); shown >= 0; shown-- {
+		left := len(items) - shown
+		if shown+min(left, 1) > BodyLines {
+			continue
+		}
+		out := make([]string, len(cols))
+		fits := true
+		for c, col := range cols {
+			rows := make([]string, 0, shown+1)
+			for _, item := range items[:shown] {
+				rows = append(rows, col(item))
+			}
+			if left > 0 {
+				more := ""
+				if moreIn[c] {
+					more = "… " + w.more + " " + strconv.Itoa(left)
+				}
+				rows = append(rows, more)
+			}
+			out[c] = strings.Join(rows, "\n")
+			fits = fits && len(out[c]) <= MaxBytes
+		}
+		if fits {
+			return out
+		}
+	}
+	return make([]string, len(cols))
+}
+
+// week counts the deadlines due on each of the 7 days from today (the overdue ones are not in it).
+func week(items []Item, now time.Time) [7]int {
+	var counts [7]int
+	local := now.In(clock.TZ)
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, clock.TZ)
+	for _, item := range items {
+		due, err := time.ParseInLocation("2006-01-02", item.Due, clock.TZ)
+		if err != nil || item.Overdue {
+			continue
+		}
+		if day := int(due.Sub(today).Hours() / 24); day >= 0 && day < 7 {
+			counts[day]++
+		}
+	}
+	return counts
+}
+
 // Build is the widget's answer for the deadlines: items in Items' order, now the moment of the update.
 func Build(items []Item, now time.Time, lang string) Widget {
 	w := wordsOf(lang)
+	icon, bars := CalendarIcon(), Week(week(items, now))
+	stamp := now.In(clock.TZ).Format("15:04")
 	if len(items) == 0 {
-		return Widget{CardHead: w.deadlines, CardBody: w.none, ExpHead: w.deadlines, ExpBody: w.none}
+		return Widget{CardHead: w.deadlines, CardBody: w.none, ExpHead: w.deadlines, ExpBody: w.none,
+			Sum: w.none, ExpSum: Truncate(w.none+" · "+stamp, ExpSumW-Margin, "…"), Icon: icon, Week: bars}
 	}
 	overdue := 0
 	for _, item := range items {
@@ -174,10 +254,11 @@ func Build(items []Item, now time.Time, lang string) Widget {
 		}
 	}
 	head := w.deadlines + " · " + strconv.Itoa(len(items))
+	sum := strconv.Itoa(len(items)) + " " + w.open
 	if overdue > 0 {
 		head += " · ! " + strconv.Itoa(overdue)
+		sum += " · " + strconv.Itoa(overdue) + " " + w.overdue
 	}
-	stamp := now.In(clock.TZ).Format("15:04")
 	body := func(width int) string {
 		lines := make([]string, len(items))
 		for i, item := range items {
@@ -185,8 +266,28 @@ func Build(items []Item, now time.Time, lang string) Widget {
 		}
 		return fit(lines, w)
 	}
+	cut := func(text string, width int) string { return Truncate(text, width-Margin, "…") }
+	cols := table(items, w, []bool{false, true, true, false},
+		func(it Item) string {
+			if it.Overdue {
+				return cut("! "+it.DueText, WhenW)
+			}
+			return cut(it.DueText, WhenW)
+		},
+		// the card's column is narrow: the title first, so what is cut is the course
+		func(it Item) string {
+			if it.Course == "" {
+				return cut(it.Title, CardWhatW)
+			}
+			return cut(it.Title+" · "+it.Course, CardWhatW)
+		},
+		func(it Item) string { return cut(it.Course, ExpCourseW) },
+		func(it Item) string { return cut(it.Title, ExpTitleW) },
+	)
 	return Widget{
 		CardHead: Truncate(head, CardWidth-Margin, "…"), CardBody: body(CardWidth),
 		ExpHead: Truncate(head+" · "+stamp, ExpandedWidth-Margin, "…"), ExpBody: body(ExpandedWidth),
+		Sum: cut(sum, CardSumW), ExpSum: cut(sum+" · "+stamp, ExpSumW),
+		When: cols[0], What: cols[1], Course: cols[2], Titles: cols[3], Icon: icon, Week: bars,
 	}
 }
