@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,6 +51,8 @@ func (f *fakeAPI) ResetCommands(context.Context) error { return nil }
 func (f *fakeAPI) Download(_ context.Context, m *tg.Message, path string) (bool, error) {
 	return true, os.WriteFile(path, f.data[m.ID], 0o600)
 }
+
+func (f *fakeAPI) Username() string { return "example_test_bot" }
 
 func (f *fakeAPI) Done() <-chan struct{} { return f.done }
 
@@ -224,6 +227,35 @@ func TestStartAnswersWithTheWebApp(t *testing.T) {
 	}
 	if !reflect.DeepEqual(api.menus, []int64{owner, owner}) { // the owner's menu button is reset
 		t.Fatal(api.menus)
+	}
+}
+
+// D108: the owner's /start with a parameter goes to OnStartParam; a parameter it does not take, and anyone else's, do
+// not.
+func TestStartParam(t *testing.T) {
+	b, api, _ := setup(t)
+	var asked []string
+	b.OnStartParam = func(_ context.Context, param string) (string, bool) {
+		asked = append(asked, param)
+		return "signed in", strings.HasPrefix(param, "g2-")
+	}
+	b.handle(ctx, private(1, "/start g2-AbC_d-123", owner))
+	if !reflect.DeepEqual(api.sent, []sent{{owner, "signed in", SendOptions{NoPreview: true}}}) {
+		t.Fatal(api.sent)
+	}
+	api.sent = nil
+	b.handle(ctx, private(2, "/start ev-0123456789ab", owner)) // not its own: the web app's address
+	if len(api.sent) != 1 || !strings.HasPrefix(api.sent[0].text, "infomaster is a web app") {
+		t.Fatal(api.sent)
+	}
+	api.sent = nil
+	b.handle(ctx, private(3, "/start g2-AbC_d-123", 99))
+	b.handle(ctx, private(4, "/start", owner))
+	if !reflect.DeepEqual(asked, []string{"g2-AbC_d-123", "ev-0123456789ab"}) || len(api.sent) != 1 {
+		t.Fatal(asked, api.sent)
+	}
+	if b.Username() != "example_test_bot" {
+		t.Fatal(b.Username())
 	}
 }
 

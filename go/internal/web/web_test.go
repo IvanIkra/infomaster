@@ -584,3 +584,28 @@ func TestCourse(t *testing.T) {
 		t.Fatal(r.Code)
 	}
 }
+
+// D108: the Even Hub plugin's session is in the list of devices, where it can be ended, but is no cookie of the app.
+func TestGlassesSessionIsNotTheWebApps(t *testing.T) {
+	h := newHarness(t, options{}).serve()
+	phone := h.logIn(iphone)
+	glasses, err := h.app.Auth.Start(GlassesDevice)
+	noErr(t, err)
+	if ok, err := h.app.Auth.GlassesSession(glasses); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if ok, _ := h.app.Auth.GlassesSession(phone); ok {
+		t.Fatal("the phone's session taken for the glasses'")
+	}
+	if r := h.call("GET", "/me", nil, req{token: glasses}); r.Code != 401 {
+		t.Fatal(r.Code)
+	}
+	if listed := h.call("GET", "/devices", nil, req{token: phone}).Body.String(); !strings.Contains(listed, GlassesDevice) {
+		t.Fatal(listed)
+	}
+	for _, agent := range []string{iphone, mac, "", "Even G2"} {
+		if DeviceName(agent) == GlassesDevice {
+			t.Fatal(agent)
+		}
+	}
+}

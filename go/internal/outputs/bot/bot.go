@@ -77,6 +77,8 @@ type API interface {
 	ResetMenu(ctx context.Context, userID int64) error
 	ResetCommands(ctx context.Context) error
 	Download(ctx context.Context, m *tg.Message, path string) (bool, error)
+	// Username is the bot's @name without the @, "" when Telegram gave none.
+	Username() string
 	Done() <-chan struct{}
 	Close() error
 }
@@ -92,6 +94,9 @@ type Bot struct {
 	// Connect logs the bot in from its token and passes private messages to the handler; gotd's unless a test
 	// replaces it.
 	Connect func(ctx context.Context, session string, handle func(context.Context, Event)) (API, error)
+	// OnStartParam answers the owner's /start with a parameter (t.me/<bot>?start=…): the answer, and whether the
+	// parameter was its; the plain /start answer is sent otherwise. The Even Hub plugin's sign-in link (D108).
+	OnStartParam func(ctx context.Context, param string) (string, bool)
 
 	mu       sync.Mutex
 	api      API
@@ -141,6 +146,14 @@ func (b *Bot) current() API {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.api
+}
+
+// Username is the bot's @name without the @; "" before Start.
+func (b *Bot) Username() string {
+	if api := b.current(); api != nil {
+		return api.Username()
+	}
+	return ""
 }
 
 // Send is a message to the owner's private chat: a login code. It fails until the owner has pressed Start there.
@@ -193,6 +206,15 @@ func isStart(text string) bool {
 	return rest == "" || !(unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_')
 }
 
+// startParam is the parameter of "/start <param>", as Telegram sends a t.me/<bot>?start=<param> link's; "" for none.
+func startParam(text string) string {
+	fields := strings.Fields(strings.TrimPrefix(text, "/start"))
+	if len(fields) != 1 {
+		return ""
+	}
+	return fields[0]
+}
+
 // handle is a private message: /start first, then the intake (Telethon ran both handlers).
 func (b *Bot) handle(ctx context.Context, e Event) {
 	if isStart(e.Message.Message) {
@@ -222,6 +244,12 @@ func (b *Bot) OnStart(ctx context.Context, e Event) {
 		// The Mini App's button was set for the owner alone: taken away for them too.
 		if err := api.ResetMenu(ctx, e.SenderID); err != nil {
 			slog.Info("the owner's menu button not reset", "err", err)
+		}
+	}
+	if param := startParam(e.Message.Message); param != "" && b.OnStartParam != nil {
+		if answer, ok := b.OnStartParam(ctx, param); ok {
+			b.respond(ctx, e, answer, SendOptions{NoPreview: true})
+			return
 		}
 	}
 	url := b.AppURL()

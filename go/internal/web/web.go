@@ -361,7 +361,7 @@ func (w *WebApp) guarded(rt route) http.HandlerFunc {
 				failure(rw, err)
 				return
 			}
-			if session == nil {
+			if session == nil || session.Device == GlassesDevice { // the plugin's session is not the web app's (D108)
 				fail(rw, http.StatusUnauthorized, "log in")
 				return
 			}

@@ -314,6 +314,12 @@ func (s *Service) build(options Options) error {
 	// Its other sections (D106): the lenses' grades, the live news, HSE App X's free rooms, and «Done».
 	s.EvenHub.Grades, s.EvenHub.News, s.EvenHub.Rooms = data.GlassesGrades, data.GlassesNews, s.Directory
 	s.EvenHub.Done = s.glassesDone
+	// Its sign-in (D108): the web app's code from the bot, or a link that opens the bot, for a session of the glasses.
+	// EVENHUB_KEY stays the switch: without it the plugin has no routes.
+	if env.EvenHubKey != "" {
+		s.EvenHub.Login = s.glassesLogin()
+	}
+	s.Bot.OnStartParam = s.glassesStart
 	s.Inbox.Wake = s.Batches.Wake
 	s.Batches.Publish = s.publish
 	s.Batches.Notify = s.toSystem
@@ -391,6 +397,52 @@ func (s *Service) newsTTL() int {
 }
 
 func (s *Service) toSystem(text i18n.Phrase) { s.Notifier.System(text, "") }
+
+// glassesLogin is the Even Hub plugin's sign-in on the web app's sessions; a web.AuthError becomes the plugin's
+// refusal as it is.
+func (s *Service) glassesLogin() *evenhub.Login {
+	auth := s.Web.Auth
+	refusal := func(err error) error {
+		var refused *web.AuthError
+		if errors.As(err, &refused) {
+			return &evenhub.LoginError{Status: refused.Status, Text: refused.Message}
+		}
+		return err
+	}
+	return &evenhub.Login{
+		Send: func(ctx context.Context) error { return refusal(auth.Send(ctx)) },
+		Check: func(code any) (string, error) {
+			token, err := auth.CheckCode(code, web.GlassesDevice)
+			return token, refusal(err)
+		},
+		Start:   func() (string, error) { return auth.Start(web.GlassesDevice) },
+		Valid:   auth.GlassesSession,
+		Bot:     s.Bot.Username,
+		Seconds: auth.Seconds,
+	}
+}
+
+// glassesStart is the owner's /start from the plugin's sign-in link: the link gets its session.
+func (s *Service) glassesStart(_ context.Context, param string) (string, bool) {
+	id, ok := strings.CutPrefix(param, evenhub.StartPrefix)
+	if !ok || s.EvenHub == nil || s.EvenHub.Login == nil {
+		return "", false
+	}
+	approved, err := s.EvenHub.Login.Approve(id)
+	lang := s.language()
+	switch {
+	case err != nil:
+		slog.Error("the glasses' sign-in failed", "err", err)
+		return i18n.Tr(lang, "The glasses could not be signed in: try again.",
+			"Не удалось войти на очках: попробуйте снова."), true
+	case !approved:
+		return i18n.Tr(lang, "This sign-in link has expired: make a new one in the plugin's page in the Even app.",
+			"Ссылка для входа устарела: создайте новую на странице плагина в приложении Even."), true
+	}
+	return i18n.Tr(lang, "The glasses are signed in: go back to the Even app. The session is in the web app's "+
+		"devices, where it can be ended.", "Очки вошли: вернитесь в приложение Even. Сеанс виден в устройствах "+
+		"веб-приложения, там его можно завершить."), true
+}
 
 // toOwner is a message of the bot to the owner's private chat: a login code of the web app or the connector.
 func (s *Service) toOwner(ctx context.Context, text string) error { return s.Bot.Send(ctx, text) }

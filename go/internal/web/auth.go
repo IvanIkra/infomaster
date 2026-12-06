@@ -319,6 +319,16 @@ func (a *Auth) Session(token string) (*Session, error) {
 	return &s, nil
 }
 
+// GlassesDevice is the device of the Even Hub plugin's sessions (D108): the plugin's routes take only these, the web
+// app none of them. DeviceName never gives it.
+const GlassesDevice = "Even G2 glasses"
+
+// GlassesSession is whether a token is a live session of the plugin's.
+func (a *Auth) GlassesSession(token string) (bool, error) {
+	s, err := a.Session(token)
+	return s != nil && s.Device == GlassesDevice, err
+}
+
 // End ends a session; whether there was one.
 func (a *Auth) End(sessionID int64) (bool, error) {
 	return a.deleted("delete from web_sessions where id = ?", sessionID)

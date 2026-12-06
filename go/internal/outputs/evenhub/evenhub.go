@@ -7,7 +7,8 @@
 //	GET  /evenhub/deadlines?key=…     the full list for the plugin's screen on the glasses
 //	…                                 the plugin's other sections and «Done» (sections.go)
 //
-// The key (`EVENHUB_KEY`) is typed once into the plugin's page and goes in the widget's request. The plugin has no
+// The plugin's page signs in through the bot (login.go, D108), or takes the key (`EVENHUB_KEY`) typed once; either
+// goes in the widget's request. The plugin has no
 // notifications of its own (D105): the web app's Web Push reaches the glasses through the phone.
 package evenhub
 
@@ -46,6 +47,8 @@ type Hub struct {
 	Rooms  Rooms
 	// Done hides a deadline of the list as handed in (source is its Item's), journaled; a *Refusal is shown as it is.
 	Done func(ctx context.Context, uid, source string) error
+	// Login is the sign-in through the bot (login.go, D108); nil leaves only the key.
+	Login *Login
 }
 
 // New is the hub of the merged list.
@@ -64,13 +67,15 @@ func New(key string, deadlines Deadlines) *Hub {
 	return h
 }
 
-// Routes adds the routes to the public port's mux; without the key they are not there.
+// Routes adds the routes to the public port's mux; without the key they are not there (the key is the plugin's switch,
+// the sign-in comes with it).
 func (h *Hub) Routes(mux *http.ServeMux) {
 	if h.Key != "" {
 		mux.HandleFunc("GET /evenhub/widget", h.widget)
 		mux.HandleFunc("GET /evenhub/deadlines", h.list)
 		mux.HandleFunc("OPTIONS /evenhub/deadlines", h.preflight)
 		h.sectionRoutes(mux)
+		h.loginRoutes(mux)
 	}
 }
 
@@ -78,9 +83,20 @@ func (h *Hub) Routes(mux *http.ServeMux) {
 
 func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-// authorize lets a request with the key in.
+// authorize lets a request in with the key, or with a session of the sign-in (D108).
 func (h *Hub) authorize(w http.ResponseWriter, r *http.Request) bool {
-	if h.Key == "" || !same(r.URL.Query().Get("key"), h.Key) {
+	given := r.URL.Query().Get("key")
+	ok := given != "" && h.Key != "" && same(given, h.Key)
+	if !ok && given != "" && h.Login != nil && h.Login.Valid != nil {
+		valid, err := h.Login.Valid(given)
+		if err != nil {
+			noStore(w)
+			httpx.Error(w, http.StatusServiceUnavailable)
+			return false
+		}
+		ok = valid
+	}
+	if !ok {
 		noStore(w)
 		httpx.Error(w, http.StatusUnauthorized)
 		return false

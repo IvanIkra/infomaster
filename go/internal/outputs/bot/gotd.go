@@ -86,6 +86,13 @@ func (g *gotdBot) Download(ctx context.Context, m *tg.Message, path string) (boo
 	return telegram.DownloadMedia(ctx, g.b.Client(), m, path)
 }
 
+func (g *gotdBot) Username() string {
+	if self := g.b.Self(); self != nil {
+		return self.Username
+	}
+	return ""
+}
+
 func (g *gotdBot) Done() <-chan struct{} { return g.b.Done() }
 
 func (g *gotdBot) Close() error { return g.b.Close() }

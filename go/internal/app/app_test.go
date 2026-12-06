@@ -511,6 +511,7 @@ func (f *botAPI) ResetCommands(context.Context) error                        { r
 func (f *botAPI) Download(context.Context, *tg.Message, string) (bool, error) {
 	return false, nil
 }
+func (f *botAPI) Username() string      { return "" }
 func (f *botAPI) Done() <-chan struct{} { return f.done }
 func (f *botAPI) Close() error          { return nil }
 
