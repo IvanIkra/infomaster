@@ -5,9 +5,12 @@ import { mountPhone } from './phone'
 import { loadKey, saveKey } from './store'
 
 const origin = __ORIGIN__
-const t = strings(pickLang(navigator.languages))
+// The dev server alone may be told the language (?lang=ru): the simulator speaks the Mac's.
+const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get('lang') : null
+const lang = asked === 'ru' || asked === 'en' ? asked : pickLang(navigator.languages)
+const t = strings(lang)
 const root = document.getElementById('app') as HTMLElement
-document.documentElement.lang = pickLang(navigator.languages)
+document.documentElement.lang = lang
 
 /** Outside the Even app (an ordinary browser) the bridge never comes: the page still shows, and says so. */
 async function connect(): Promise<EvenAppBridge | null> {
@@ -49,6 +52,6 @@ mountPhone(root, {
 })
 
 if (bridge) {
-  glasses = new Glasses(bridge, { origin, t, getKey: () => loadKey(bridge) })
+  glasses = new Glasses(bridge, { origin, t, lang, getKey: () => loadKey(bridge) })
   await glasses.start()
 }

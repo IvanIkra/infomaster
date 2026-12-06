@@ -4,8 +4,11 @@ The plugin of infomaster for the Even Realities G2 glasses (Even app 2.5.0 or la
 
 - a **dashboard widget** with the deadlines (a Card and an Expanded view; the Even app asks the server for its four
   strings every 5 minutes),
-- a **screen on the glasses**: a list of the deadlines, a press opens one, a double press goes back (from the list:
-  the system's exit dialog), «Refresh» is in the context menu,
+- **screens on the glasses** (D106): a main screen with the date, a clock and four tiles (Deadlines, Grades, News,
+  Rooms); a swipe moves the mark between tiles, a press opens a section, a double press goes one level up (from the
+  main screen: the system's exit dialog). A section is a header over the firmware's list, one thing of it a card; a
+  deadline's card has «Done» in the context menu (asked once more, journaled on the server, undone in the web app),
+  every screen has «Refresh»,
 - a **page on the phone** where the access key is typed once.
 
 The server's side is `go/internal/outputs/evenhub` (stage 21.1); this folder is stage 21.2 (decision D98).
@@ -35,10 +38,11 @@ Even app: Widget preview, then an installed build).
 ```bash
 npm run mock                                    # a stand-in server with made-up deadlines, port 8787
 VITE_DEV_ORIGIN=http://127.0.0.1:8787 VITE_DEV_KEY=devkeydevkeydevkey1 npm run dev
-npx evenhub-simulator --automation-port 9898 http://127.0.0.1:5173
+npx evenhub-simulator --automation-port 9898 'http://127.0.0.1:5173/?lang=ru'
 ```
 
-`VITE_DEV_ORIGIN` and `VITE_DEV_KEY` work in the dev server only; a build leaves them out.
+`VITE_DEV_ORIGIN`, `VITE_DEV_KEY` and `?lang=` (the simulator speaks the Mac's language) work in the dev server
+only; a build leaves them out.
 
 ### Try the widget in the Even app before the server is deployed
 
@@ -75,8 +79,9 @@ notification forwarding.
 
 | Path | What |
 |---|---|
-| `src/` | the page: `main.ts` (start), `glasses.ts` (the screens' controller), `screens.ts` (what a screen is, what a gesture means), `format.ts` (lines cut to the list's byte limit), `store.ts` (the key, saved through the SDK), `phone.ts` (the page on the phone), `api.ts`, `i18n.ts` |
+| `src/` | the page: `main.ts` (start), `glasses.ts` (the screens' controller), `screens.ts` (what a screen is, what a gesture means), `ui.ts` (containers, the header, text widths), `format.ts` (the lines: cut to the list's byte limit, to a tile's width), `font-widths.ts` (generated: the glasses' font widths), `store.ts` (the key, saved through the SDK), `phone.ts` (the page on the phone), `api.ts`, `i18n.ts` |
 | `templates/` | `app.json` and the widget's manifest with `{{ORIGIN}}`, `{{PACKAGE_ID}}`, `{{STORAGE_KEY}}` |
 | `public/widget/layout.json`, `fixture.json` | the widget's containers (the geometry the server cuts its lines for) and made-up preview data |
-| `scripts/` | `gen.mjs` (manifests), `env.mjs` (build inputs), `check-dist.mjs`, `mock-server.mjs` |
+| `scripts/` | `gen.mjs` (manifests), `env.mjs` (build inputs), `check-dist.mjs`, `mock-server.mjs` (every route, made-up data), `gen-font.mjs` (`src/font-widths.ts` from the server's table; run it when that table changes) |
+| `public/pretext.LICENSE` | the MIT notice of the font widths, shipped with the package |
 | `shared.json` | the storage name of the key, shared by the page and the widget's manifest |

@@ -1,86 +1,142 @@
 import { describe, expect, it } from 'vitest'
 import { strings } from '../src/i18n'
-import { build, MENU_REFRESH, route, type Screen } from '../src/screens'
-import { sample } from './fixtures'
+import { build, MENU_DONE, MENU_REFRESH, route, type Screen } from '../src/screens'
+import { courses, home, news, rooms, sample } from './fixtures'
 
 const ru = strings('ru')
-const list: Screen = { kind: 'list', items: sample, shown: sample.length }
-const detail: Screen = { kind: 'detail', items: sample, shown: sample.length, index: 1 }
-const message: Screen = { kind: 'message', text: 'Сроков нет' }
+const main: Screen = { kind: 'home', home, selected: 1, date: 'Понедельник, 7 декабря', clock: '14:20' }
+const deadlines: Screen = { kind: 'deadlines', items: sample, shown: sample.length }
+const deadline: Screen = { kind: 'deadline', items: sample, shown: sample.length, index: 1 }
+const confirm: Screen = { ...deadline, kind: 'confirm' }
+const grades: Screen = { kind: 'grades', courses, shown: courses.length }
+const course: Screen = { kind: 'course', courses, shown: courses.length, index: 0 }
+const newsList: Screen = { kind: 'news', items: news, shown: news.length }
+const article: Screen = { kind: 'article', items: news, shown: news.length, index: 0 }
+const roomList: Screen = { kind: 'rooms', rooms, shown: rooms.items.length }
+const message: Screen = { kind: 'message', text: 'Сроков нет', from: 'deadlines' }
+const all = [main, deadlines, deadline, confirm, grades, course, newsList, article, roomList, message]
+
+const captures = (screen: Screen) => {
+  const spec = build(screen, ru)
+  return [...(spec.listObject ?? []), ...(spec.textObject ?? [])].filter((c) => c.isEventCapture === 1)
+}
+/** The text that takes the input on a screen of one thing. */
+const body = (screen: Screen) => build(screen, ru).textObject!.find((t) => t.isEventCapture === 1)!.content
 
 describe('build', () => {
-  it('puts a list up with one name per deadline and takes the input with it', () => {
-    const spec = build(list, ru)
-    const l = spec.listObject![0]
-    expect(spec.containerTotalNum).toBe(1)
-    expect(l.isEventCapture).toBe(1)
-    expect(l.itemContainer!.itemCount).toBe(4)
-    expect(l.itemContainer!.itemName).toHaveLength(4)
-  })
-
-  it('shows one deadline as a text that takes the input', () => {
-    const t = build(detail, ru).textObject![0]
-    expect(t.isEventCapture).toBe(1)
-    expect(t.content).toContain('ДЗ 3')
-  })
-
-  it('carries the refresh item of the menu on every screen, since a rebuild replaces the menu', () => {
-    for (const screen of [list, detail, message]) {
-      expect(build(screen, ru).menuObject.menuItems).toEqual([
-        expect.objectContaining({ itemName: 'Обновить', itemID: MENU_REFRESH }),
-      ])
+  it('keeps every page within the limits: 8 containers, one that takes the input, names unique and short', () => {
+    for (const screen of all) {
+      const spec = build(screen, ru)
+      const containers = [...(spec.listObject ?? []), ...(spec.textObject ?? [])]
+      expect(containers.length).toBe(spec.containerTotalNum)
+      expect(containers.length).toBeLessThanOrEqual(8)
+      expect(captures(screen)).toHaveLength(1)
+      const names = containers.map((c) => c.containerName!)
+      expect(new Set(names).size).toBe(names.length)
+      expect(new Set(containers.map((c) => c.containerID)).size).toBe(names.length)
+      for (const n of names) expect(n.length).toBeLessThanOrEqual(16)
+      for (const c of containers) {
+        expect(c.xPosition! + c.width!).toBeLessThanOrEqual(576)
+        expect(c.yPosition! + c.height!).toBeLessThanOrEqual(288)
+      }
+      for (const t of spec.textObject ?? []) expect(Array.from(t.content ?? '').length).toBeLessThanOrEqual(1000)
     }
   })
 
-  it('keeps the menu label within the 32 bytes the OS allows', () => {
+  it('lays the main screen out as a header and four tiles, the input taken behind them', () => {
+    const spec = build(main, ru)
+    const byName = Object.fromEntries(spec.textObject!.map((t) => [t.containerName, t]))
+    expect(byName.capture.isEventCapture).toBe(1)
+    expect(byName.date.content).toBe('Понедельник, 7 декабря')
+    expect(byName.clock.content).toBe('14:20')
+    expect(byName.tile1.content!.startsWith('▶ ОЦЕНКИ')).toBe(true)
+    expect(byName.tile0.content!.startsWith('СРОКИ')).toBe(true)
+    expect(byName.tile1.textColor).toBeGreaterThan(byName.tile0.textColor!)
+  })
+
+  it('puts a section under its header, and a short list right under it', () => {
+    const spec = build(deadlines, ru)
+    expect(spec.textObject!.find((t) => t.containerName === 'title')!.content).toBe('Сроки')
+    expect(spec.textObject!.find((t) => t.containerName === 'aside')!.content).toBe('4 · 1 просрочено')
+    const l = spec.listObject![0]
+    expect(l.itemContainer!.itemName).toHaveLength(4)
+    expect(l.height!).toBeLessThan(288 - 46)
+  })
+
+  it('shows a deadline with its date and offers «Done» in the menu', () => {
+    const spec = build(deadline, ru)
+    expect(body(deadline)).toBe('ДЗ 3')
+    expect(spec.textObject!.map((t) => t.content)).toContain('Срок: сегодня · 07.12')
+    expect(spec.menuObject.menuItems!.map((m) => m.itemID)).toEqual([MENU_DONE, MENU_REFRESH])
+    expect(build(confirm, ru).menuObject.menuItems).toEqual([])
+  })
+
+  it('shows a course’s works, a news item’s text, the free rooms', () => {
+    expect(body(course)).toContain('● ДЗ 2 — 6')
+    expect(body(article)).toBe(news[0].full)
+    const r = build(roomList, ru)
+    expect(r.textObject!.find((t) => t.containerName === 'aside')!.content).toBe('14:20–15:20')
+    expect(r.listObject![0].itemContainer!.itemName).toEqual(['R205 — до 16:40', 'S412 — до конца дня'])
+  })
+
+  it('keeps menu labels within the 32 bytes the OS allows', () => {
     for (const lang of ['ru', 'en'] as const) {
-      const name = build(message, strings(lang)).menuObject.menuItems![0].itemName!
-      expect(new TextEncoder().encode(name).length).toBeLessThanOrEqual(32)
+      for (const item of build(deadline, strings(lang)).menuObject.menuItems!) {
+        expect(new TextEncoder().encode(item.itemName!).length).toBeLessThanOrEqual(32)
+      }
     }
   })
 })
 
 describe('route', () => {
-  it('opens the pressed deadline, reading the index that arrives as undefined for 0', () => {
-    expect(route({ listEvent: { currentSelectItemIndex: 2 } }, list)).toEqual({ kind: 'open', index: 2 })
-    expect(route({ listEvent: {} }, list)).toEqual({ kind: 'open', index: 0 })
+  it('walks the tiles by swipes and opens the selected one by a press', () => {
+    expect(route({ textEvent: { eventType: 2 } }, main)).toEqual({ kind: 'move', by: 1 })
+    expect(route({ textEvent: { eventType: 1 } }, main)).toEqual({ kind: 'move', by: -1 })
+    expect(route({ sysEvent: {} }, main)).toEqual({ kind: 'open', index: 1 })
+    expect(route({ sysEvent: { eventType: 3 } }, main)).toEqual({ kind: 'exit' })
+  })
+
+  it('opens the pressed item of a list, reading the index that arrives as undefined for 0', () => {
+    for (const screen of [deadlines, grades, newsList]) {
+      expect(route({ listEvent: { currentSelectItemIndex: 1 } }, screen)).toEqual({ kind: 'open', index: 1 })
+      expect(route({ listEvent: {} }, screen)).toEqual({ kind: 'open', index: 0 })
+    }
+    expect(route({ listEvent: { currentSelectItemIndex: 0 } }, roomList)).toBeNull()
   })
 
   it('leaves the «… ещё N» line of a long list alone', () => {
-    const long: Screen = { kind: 'list', items: sample, shown: 3 }
+    const long: Screen = { kind: 'deadlines', items: sample, shown: 3 }
     expect(route({ listEvent: { currentSelectItemIndex: 3 } }, long)).toBeNull()
   })
 
-  it('goes back from the details by a press or a double press', () => {
-    expect(route({ sysEvent: {} }, detail)).toEqual({ kind: 'back' })
-    expect(route({ sysEvent: { eventType: 3 } }, detail)).toEqual({ kind: 'back' })
-  })
-
-  it('asks for the system exit dialog on a double press at the root', () => {
-    expect(route({ sysEvent: { eventType: 3 } }, list)).toEqual({ kind: 'exit' })
-    expect(route({ sysEvent: { eventType: 3 } }, message)).toEqual({ kind: 'exit' })
-  })
-
-  it('refreshes from the menu on any screen, and on a press of a message', () => {
-    for (const screen of [list, detail, message]) {
-      expect(route({ menuItemClickEvent: { itemID: MENU_REFRESH } }, screen)).toEqual({ kind: 'refresh' })
+  it('goes back by a double press anywhere below the main screen, and by a press from one thing', () => {
+    for (const screen of all.filter((s) => s.kind !== 'home')) {
+      expect(route({ sysEvent: { eventType: 3 } }, screen)).toEqual({ kind: 'back' })
     }
+    for (const screen of [deadline, course, article]) expect(route({ sysEvent: {} }, screen)).toEqual({ kind: 'back' })
+  })
+
+  it('asks before «Done», and takes a press of the question for yes', () => {
+    expect(route({ menuItemClickEvent: { itemID: MENU_DONE } }, deadline)).toEqual({ kind: 'ask-done' })
+    expect(route({ menuItemClickEvent: { itemID: MENU_DONE } }, deadlines)).toBeNull()
+    expect(route({ sysEvent: {} }, confirm)).toEqual({ kind: 'done' })
+  })
+
+  it('refreshes from the menu, and on a press of a message', () => {
+    expect(route({ menuItemClickEvent: { itemID: MENU_REFRESH } }, grades)).toEqual({ kind: 'refresh' })
     expect(route({ sysEvent: {} }, message)).toEqual({ kind: 'refresh' })
-    expect(route({ menuItemClickEvent: { itemID: 9 } }, list)).toBeNull()
+    expect(route({ menuItemClickEvent: { itemID: 9 } }, deadlines)).toBeNull()
   })
 
-  it('does not take a foreground event for a press', () => {
-    expect(route({ sysEvent: { eventType: 4 } }, detail)).toEqual({ kind: 'foreground' })
-    expect(route({ sysEvent: { eventType: 5 } }, detail)).toBeNull()
+  it('ignores swipes of a text below the main screen (the firmware scrolls it) and scroll events of a list', () => {
+    expect(route({ textEvent: { eventType: 1 } }, article)).toBeNull()
+    expect(route({ listEvent: { eventType: 2, currentSelectItemIndex: 1 } }, deadlines)).toBeNull()
   })
 
-  it('lets go of the listener when the system exits', () => {
-    expect(route({ sysEvent: { eventType: 7 } }, list)).toEqual({ kind: 'teardown' })
-    expect(route({ sysEvent: { eventType: 6 } }, list)).toEqual({ kind: 'teardown' })
-  })
-
-  it('ignores swipes of a text (the firmware scrolls it) and scroll events of a list', () => {
-    expect(route({ textEvent: { eventType: 1 } }, detail)).toBeNull()
-    expect(route({ listEvent: { eventType: 2, currentSelectItemIndex: 1 } }, list)).toBeNull()
+  it('takes the system’s events for what they are', () => {
+    expect(route({ sysEvent: { eventType: 4 } }, deadline)).toEqual({ kind: 'foreground' })
+    expect(route({ sysEvent: { eventType: 5 } }, deadline)).toBeNull()
+    expect(route({ sysEvent: { eventType: 7 } }, main)).toEqual({ kind: 'teardown' })
+    expect(route({ sysEvent: { eventType: 6 } }, main)).toEqual({ kind: 'teardown' })
   })
 })

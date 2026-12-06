@@ -1,83 +1,191 @@
 import { CreateStartUpPageContainer, RebuildPageContainer, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
-import { fetchDeadlines, type Deadline, type Fetched } from './api'
-import { listNames } from './format'
-import type { Strings } from './i18n'
-import { build, route, type GlassesEvent, type Screen } from './screens'
+import { Api, type Failure, type Fetched, type Home } from './api'
+import { shownOf, tileText } from './format'
+import type { Lang, Strings } from './i18n'
+import { build, route, SECTIONS, TILE_ID, type GlassesEvent, type Screen, type Section } from './screens'
+import { BRIGHT, DIM } from './ui'
 
 const CALL_TIMEOUT_MS = 8_000
 const STALE_MS = 60_000
+const CLOCK_MS = 15_000
+/** How long «Marked» stays before the list comes back. */
+const DONE_MS = 2_500
 
 export interface GlassesDeps {
   origin: string
   t: Strings
+  lang: Lang
   /** The stored key, '' when there is none. */
   getKey: () => Promise<string>
   fetcher?: typeof fetch
   now?: () => number
 }
 
-/** The glasses' screens: a list of deadlines, one deadline's details, and a text for what is wrong. */
+/** The date and the time on the main screen, in Moscow, as the server counts its days. */
+export function moment(ms: number, lang: Lang): { date: string; clock: string } {
+  const at = new Date(ms)
+  const date = new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' }).format(at)
+  const clock = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Moscow' }).format(at)
+  return { date: date.charAt(0).toUpperCase() + date.slice(1), clock }
+}
+
+/** The glasses' screens: the main one with four tiles, a list for each, and one thing of a list. */
 export class Glasses {
   private screen: Screen
-  private items: Deadline[] = []
+  private home: Home | null = null
+  private selected = 0
   private created = false
+  /** When the screen's data was loaded, and the main screen's counts: a section's load does not freshen those. */
   private lastLoad = 0
+  private homeAt = 0
   private chain: Promise<unknown> = Promise.resolve()
   private unsubscribe: (() => void) | null = null
+  private ticker: ReturnType<typeof setInterval> | null = null
 
   constructor(
     private bridge: EvenAppBridge,
     private deps: GlassesDeps,
   ) {
-    this.screen = { kind: 'message', text: deps.t.loading }
+    this.screen = this.homeScreen()
   }
 
-  /** Puts the first page up (once: every later screen is a rebuild), starts listening, loads the deadlines. */
+  private now = () => (this.deps.now ?? Date.now)()
+
+  /** Puts the first page up (once: every later screen is a rebuild), starts listening, loads the main screen. */
   async start(): Promise<void> {
     await this.enqueue(() => this.show(this.screen))
     this.unsubscribe = this.bridge.onEvenHubEvent((e) => this.onEvent(e as GlassesEvent))
+    this.ticker = setInterval(() => void this.tick(), CLOCK_MS)
     await this.refresh()
   }
 
+  /** Loads again what the screen shows: the main screen's counts, or the section's list. */
   refresh(): Promise<void> {
     return this.enqueue(async () => {
-      this.screen = await this.load()
+      const section = this.sectionOf(this.screen)
+      this.screen = section ? await this.load(section) : await this.loadHome()
       await this.show(this.screen)
     })
   }
 
-  private async load(): Promise<Screen> {
-    const { t } = this.deps
-    const key = await this.deps.getKey()
-    if (!key) return { kind: 'message', text: t.needKey }
-    const got: Fetched = await fetchDeadlines(this.deps.origin, key, this.deps.fetcher)
-    if (!got.ok) return { kind: 'message', text: got.reason === 'unauthorized' ? t.badKey : t.offline }
-    this.items = got.items
-    this.lastLoad = (this.deps.now ?? Date.now)()
-    return this.listScreen()
+  private sectionOf(screen: Screen): Section | null {
+    switch (screen.kind) {
+      case 'home':
+        return null
+      case 'message':
+        return screen.from === 'home' ? null : screen.from
+      case 'deadlines':
+      case 'deadline':
+      case 'confirm':
+        return 'deadlines'
+      case 'grades':
+      case 'course':
+        return 'grades'
+      case 'news':
+      case 'article':
+        return 'news'
+      case 'rooms':
+        return 'rooms'
+    }
   }
 
-  private listScreen(): Screen {
-    if (this.items.length === 0) return { kind: 'message', text: this.deps.t.noDeadlines }
-    return { kind: 'list', items: this.items, shown: listNames(this.items, this.deps.t).shown }
+  private async api(): Promise<Api | Failure> {
+    const key = await this.deps.getKey()
+    if (!key) return { ok: false, reason: 'unauthorized', message: this.deps.t.needKey }
+    return new Api(this.deps.origin, key, this.deps.fetcher)
+  }
+
+  private failed(f: Failure, from: Section | 'home'): Screen {
+    const { t } = this.deps
+    const text = f.message ?? (f.reason === 'unauthorized' ? t.badKey : t.offline)
+    return { kind: 'message', text, from }
+  }
+
+  private homeScreen(): Screen {
+    return { kind: 'home', home: this.home, selected: this.selected, ...moment(this.now(), this.deps.lang) }
+  }
+
+  private async loadHome(): Promise<Screen> {
+    const api = await this.api()
+    if (!(api instanceof Api)) return this.failed(api, 'home')
+    const got = await api.home()
+    if (!got.ok) return this.failed(got, 'home')
+    this.home = got.value
+    this.lastLoad = this.homeAt = this.now()
+    return this.homeScreen()
+  }
+
+  private async load(section: Section): Promise<Screen> {
+    const { t } = this.deps
+    const api = await this.api()
+    if (!(api instanceof Api)) return this.failed(api, section)
+    const empty = (text: string): Screen => ({ kind: 'message', text, from: section })
+    const fail = (got: Fetched<unknown>) => (got.ok ? null : this.failed(got, section))
+    this.lastLoad = this.now()
+    switch (section) {
+      case 'deadlines': {
+        const got = await api.deadlines()
+        if (!got.ok) return fail(got)!
+        return got.value.length ? { kind: 'deadlines', items: got.value, shown: shownOf(got.value.length) } : empty(t.noDeadlines)
+      }
+      case 'grades': {
+        const got = await api.grades()
+        if (!got.ok) return fail(got)!
+        return got.value.length ? { kind: 'grades', courses: got.value, shown: shownOf(got.value.length) } : empty(t.noGrades)
+      }
+      case 'news': {
+        const got = await api.news()
+        if (!got.ok) return fail(got)!
+        return got.value.length ? { kind: 'news', items: got.value, shown: shownOf(got.value.length) } : empty(t.noNews)
+      }
+      case 'rooms': {
+        const got = await api.rooms()
+        if (!got.ok) return fail(got)!
+        return got.value.items.length ? { kind: 'rooms', rooms: got.value, shown: shownOf(got.value.items.length) } : empty(t.noRooms)
+      }
+    }
   }
 
   private onEvent(event: GlassesEvent): void {
     const intent = route(event, this.screen)
     if (!intent) return
     switch (intent.kind) {
+      case 'move':
+        void this.enqueue(() => this.move(intent.by))
+        break
       case 'open':
         void this.enqueue(async () => {
-          if (this.screen.kind !== 'list') return
-          this.screen = { kind: 'detail', items: this.screen.items, shown: this.screen.shown, index: intent.index }
+          const s = this.screen
+          if (s.kind === 'home') {
+            this.selected = intent.index
+            this.screen = await this.load(SECTIONS[intent.index])
+          } else if (s.kind === 'deadlines') this.screen = { ...s, kind: 'deadline', index: intent.index }
+          else if (s.kind === 'grades') this.screen = { ...s, kind: 'course', index: intent.index }
+          else if (s.kind === 'news') this.screen = { ...s, kind: 'article', index: intent.index }
+          else return
           await this.show(this.screen)
         })
         break
       case 'back':
         void this.enqueue(async () => {
-          this.screen = this.listScreen()
+          const s = this.screen
+          if (s.kind === 'deadline') this.screen = { kind: 'deadlines', items: s.items, shown: s.shown }
+          else if (s.kind === 'confirm') this.screen = { ...s, kind: 'deadline' }
+          else if (s.kind === 'course') this.screen = { kind: 'grades', courses: s.courses, shown: s.shown }
+          else if (s.kind === 'article') this.screen = { kind: 'news', items: s.items, shown: s.shown }
+          else this.screen = this.now() - this.homeAt > STALE_MS || !this.home ? await this.loadHome() : this.homeScreen()
           await this.show(this.screen)
         })
+        break
+      case 'ask-done':
+        void this.enqueue(async () => {
+          if (this.screen.kind !== 'deadline') return
+          this.screen = { ...this.screen, kind: 'confirm' }
+          await this.show(this.screen)
+        })
+        break
+      case 'done':
+        void this.enqueue(() => this.markDone())
         break
       case 'refresh':
         void this.refresh()
@@ -87,20 +195,71 @@ export class Glasses {
         void this.enqueue(() => this.call(this.bridge.shutDownPageContainer(1)))
         break
       case 'foreground':
-        if (this.screen.kind === 'detail') {
-          // Do not pull the details from under the reader: bring the data up to date for the way back.
-          void this.enqueue(async () => {
-            if ((this.deps.now ?? Date.now)() - this.lastLoad > STALE_MS) await this.load()
-          })
-        } else if ((this.deps.now ?? Date.now)() - this.lastLoad > STALE_MS) {
+        // Do not pull what is being read from under the reader: only a list or the main screen is brought up to date.
+        if (this.now() - this.lastLoad > STALE_MS && ['home', 'deadlines', 'grades', 'news', 'rooms', 'message'].includes(this.screen.kind)) {
           void this.refresh()
         }
         break
       case 'teardown':
         this.unsubscribe?.()
         this.unsubscribe = null
+        if (this.ticker) clearInterval(this.ticker)
+        this.ticker = null
         break
     }
+  }
+
+  /** A swipe on the main screen: the mark moves to the next tile without a rebuild (a rebuild flickers). */
+  private async move(by: 1 | -1): Promise<void> {
+    if (this.screen.kind !== 'home') return
+    const was = this.selected
+    this.selected = (was + by + SECTIONS.length) % SECTIONS.length
+    this.screen = { ...this.screen, selected: this.selected }
+    for (const i of [was, this.selected]) {
+      const on = i === this.selected
+      await this.upgrade(TILE_ID + i, `tile${i}`, tileText(i, this.home, this.deps.t, on), on ? BRIGHT : DIM)
+    }
+  }
+
+  private async markDone(): Promise<void> {
+    const s = this.screen
+    if (s.kind !== 'confirm') return
+    const api = await this.api()
+    if (!(api instanceof Api)) {
+      this.screen = this.failed(api, 'deadlines')
+      return this.show(this.screen)
+    }
+    const got = await api.done(s.items[s.index].id)
+    if (!got.ok) {
+      this.screen = this.failed(got, 'deadlines')
+      return this.show(this.screen)
+    }
+    this.homeAt = 0 // the main screen's counts are old now
+    const shown: Screen = { kind: 'message', text: this.deps.t.doneOk, from: 'deadlines' }
+    this.screen = shown
+    await this.show(shown)
+    setTimeout(() => {
+      // Back to the list, unless the user has gone somewhere already.
+      if (this.screen === shown) void this.refresh()
+    }, DONE_MS)
+  }
+
+  /** The clock on the main screen, kept in place with no rebuild. */
+  private tick(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.screen.kind !== 'home') return
+      const m = moment(this.now(), this.deps.lang)
+      if (m.clock !== this.screen.clock) await this.upgrade(3, 'clock', m.clock)
+      if (m.date !== this.screen.date) await this.upgrade(2, 'date', m.date)
+      this.screen = { ...this.screen, ...m }
+    })
+  }
+
+  private async upgrade(containerID: number, containerName: string, content: string, textColor?: number): Promise<void> {
+    const ok = await this.call(
+      this.bridge.textContainerUpgrade({ containerID, containerName, content, contentOffset: 0, contentLength: 0, textColor } as never),
+    )
+    if (!ok) throw new Error(`textContainerUpgrade ${containerName} failed`)
   }
 
   private async show(screen: Screen): Promise<void> {
