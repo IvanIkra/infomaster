@@ -747,7 +747,15 @@ their licences), Lora and Nunito Sans in `static/fonts/` (Latin and Cyrillic sub
 `app.css` with light and dark colours after the system, both languages in `i18n.js` (D41). The service worker
 (`/web/sw.js`, scope `/web/`) fetches the app's own files from the network first and falls back to its cache, so an
 update shows on the next start and the app opens without a connection; `/web/api` is never cached. The manifest
-makes it installable; on iOS, notifications need the app on the Home Screen, and the app says so.
+makes it installable; on iOS, notifications need the app on the Home Screen, and the app says so (an iPad, which
+calls itself a Mac, too).
+
+**iPad and laptop** (D111). The phone's layout up to 767 px wide; from 768 px the screens are wider (760 px, the feed
+and the week 1180 px), chip rows wrap instead of scrolling, the tiles take four columns, the week's hours are taller
+with the classes' names readable, and a card opens in the middle of the screen instead of from below (Esc closes it).
+From 1100 px the feed is two columns: what is now, late and to check (or a course's lens) beside the days. A mouse
+gets hover on rows and buttons; the iPad's touch does not. The widths are two variables of `app.css`, `--w` and
+`--pad`, which the screen, the bar, the toast and the chip rows share.
 
 **Login** (`web/auth.py`). Only the owner:
 
@@ -1274,6 +1282,8 @@ own; Claude is an optional door, not the brain (D53).
       done); the search screen with photos, kinds, favourites, my teachers and recently opened (D100, done); a person's card
       (D101, done); a room's card (D102, done); free rooms picked on a slider as in App X, rooms on the live map
       (D103, done).
+    - 20.3 the iPad and the laptop, buildings in English (06.12.2026, D111): wider screens, the feed in two columns,
+      cards in the middle; the buildings of RUZ and HSE App X in Latin letters in the English app.
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
       timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and

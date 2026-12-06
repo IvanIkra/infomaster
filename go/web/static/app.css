@@ -10,6 +10,7 @@
   --chip-bg: #1C1917; --chip-fg: #FAF7F2; --ok: #15803D; --bad: #B91C1C; --today: #F5ECDD;
   --fh: 'Lora', Georgia, serif; --fb: 'Nunito Sans', system-ui, sans-serif;
   --r: 18px; --rc: 999px;
+  --w: 560px; --pad: 18px;  /* a screen's width and its sides: wider on an iPad and a laptop (D111) */
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -33,9 +34,9 @@ button { font: inherit; color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
 .screen {
-  max-width: 560px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column;
+  max-width: var(--w); margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column;
   /* iOS blurs a band under the status bar: the header starts below it */
-  padding: calc(env(safe-area-inset-top) + 40px) 18px calc(env(safe-area-inset-bottom) + 24px);
+  padding: calc(env(safe-area-inset-top) + 40px) var(--pad) calc(env(safe-area-inset-bottom) + 24px);
 }
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .top > div { flex: 1; min-width: 0; }
@@ -117,7 +118,8 @@ img.logo { display: block; background: none; box-shadow: 0 0 0 1px var(--line); 
 .now p { margin: 4px 0 0; color: var(--now-mut); font-size: 14px; }
 
 /* the lenses */
-.lenses { display: flex; gap: 6px; overflow-x: auto; margin: 0 -18px 14px; padding: 2px 18px; scrollbar-width: none; }
+.lenses { display: flex; gap: 6px; overflow-x: auto; margin: 0 calc(-1 * var(--pad)) 14px; padding: 2px var(--pad);
+          scrollbar-width: none; }
 .lenses::-webkit-scrollbar { display: none; }
 .lens {
   min-height: 36px; padding: 0 14px; border-radius: var(--rc); border: 1px solid var(--line); background: var(--card);
@@ -132,6 +134,7 @@ img.logo { display: block; background: none; box-shadow: 0 0 0 1px var(--line); 
 
 /* the feed */
 .feed { display: flex; flex-direction: column; gap: 14px; padding-bottom: 96px; }
+.feed > .side, .feed > .main { display: contents; }  /* the phone's one column; two on a laptop (D111) */
 .dh { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 0; font: 600 18px var(--fh); }
 .dh span { font: 600 12px var(--fb); color: var(--mut); }
 .it {
@@ -166,9 +169,9 @@ img.logo { display: block; background: none; box-shadow: 0 0 0 1px var(--line); 
 /* the bar at the bottom */
 .bar {
   position: fixed; left: 0; right: 0; bottom: 0; pointer-events: none;
-  padding: 0 18px calc(env(safe-area-inset-bottom) + 18px);
+  padding: 0 var(--pad) calc(env(safe-area-inset-bottom) + 18px);
 }
-.bar > div { max-width: 524px; margin: 0 auto; display: flex; align-items: center; pointer-events: auto; }
+.bar > div { max-width: calc(var(--w) - 2 * var(--pad)); margin: 0 auto; display: flex; align-items: center; pointer-events: auto; }
 .views { display: flex; padding: 4px; border-radius: var(--rc); background: var(--card); border: 1px solid var(--line);
          box-shadow: 0 6px 20px rgba(28, 25, 23, 0.12); }
 .views button { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--rc); background: none;
@@ -279,10 +282,10 @@ form.acts .btn { flex: 0 0 auto; padding: 0 20px; }
 .views button[aria-checked="true"] { background: var(--chip-bg); color: var(--chip-fg); }
 .toast {
   position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 12px); z-index: 20;
-  padding: 0 18px; pointer-events: none;
+  padding: 0 var(--pad); pointer-events: none;
 }
 .toast > div {
-  max-width: 524px; margin: 0 auto; display: flex; align-items: center; gap: 12px; min-height: 48px;
+  max-width: calc(var(--w) - 2 * var(--pad)); margin: 0 auto; display: flex; align-items: center; gap: 12px; min-height: 48px;
   padding: 6px 8px 6px 16px; border-radius: 16px; background: var(--now-bg); color: var(--now-fg);
   box-shadow: 0 8px 24px rgba(28, 25, 23, 0.25); pointer-events: auto; font-weight: 700; font-size: 14px;
 }
@@ -442,7 +445,8 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   object-fit: cover; background: var(--line); color: var(--acc); font-weight: 800; letter-spacing: 0.02em; }
 .ava.ic-ava { color: var(--mut); }
 .row.pick .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.stars { display: flex; gap: 12px; overflow-x: auto; margin: 4px -18px 4px; padding: 2px 18px; scrollbar-width: none; }
+.stars { display: flex; gap: 12px; overflow-x: auto; margin: 4px calc(-1 * var(--pad)) 4px; padding: 2px var(--pad);
+         scrollbar-width: none; }
 .stars::-webkit-scrollbar { display: none; }
 .star { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; flex: none; border: 0;
   background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
@@ -516,3 +520,55 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
 .daynav { display: flex; align-items: center; gap: 10px; }
 .daynav > div { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; }
 .daynav b { font: 600 18px var(--fh); }
+
+/* An iPad and a laptop (D111): the phone's layout, wider; the cards in the middle of the screen, not from below */
+@media (min-width: 768px) {
+  :root { --w: 760px; --pad: 32px; }
+  .screen.wide { --w: 1180px; }
+  .screen { padding-top: calc(env(safe-area-inset-top) + 32px); }
+  h1 { font-size: 32px; }
+  .lenses, .stars { flex-wrap: wrap; overflow: visible; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+  .shelves, .grid4 { grid-template-columns: repeat(4, 1fr); }
+  .grid3 { grid-template-columns: repeat(4, 1fr); }
+  .stats { gap: 12px; }
+  .sheet {
+    inset: 0; margin: auto; width: min(620px, calc(100vw - 64px)); height: fit-content; max-height: 86dvh;
+    border-radius: 28px; padding: 26px 30px 30px; box-shadow: 0 24px 60px rgba(28, 25, 23, 0.28);
+  }
+  .sheet > div { max-width: none; }
+  .grab { display: none; }
+  /* the week: taller hours and readable names */
+  .wk { margin-left: 0; margin-right: 0; }
+  .wk-head, .wk-due, .wk-grid { grid-template-columns: 48px repeat(7, 1fr); }
+  .wk-line { left: 48px; }
+  .wk-time { width: 42px; font-size: 11px; }
+  .wk-head div { font-size: 12px; }
+  .wk-head b { width: 34px; height: 34px; border-radius: 17px; font-size: 17px; }
+  .wk-due button { font-size: 12px; }
+  .wk-col { margin: 0 2px; }
+  .wk-class { padding: 6px 7px; gap: 2px; border-radius: 10px; }
+  .wk-class b { font-size: 13px; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; text-overflow: ellipsis;
+                display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .wk-class span { font-size: 11.5px; }
+  .wk-class i { font-size: 11px; }
+  .wk-class.far { padding-left: 10px; }
+}
+
+/* A laptop or an iPad on its side: the feed in two columns, what is now and late beside the days */
+@media (min-width: 1100px) {
+  .feed:has(> .side > *) { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .feed:has(> .side > *) > .side { display: flex; flex-direction: column; gap: 14px; }
+  .feed:has(> .side > *) > .main { display: flex; flex-direction: column; gap: 14px; }
+  .feed:not(:has(> .side > *)) { max-width: 760px; width: 100%; margin: 0 auto; }
+  .feed:has(> .side > *) .shelves { grid-template-columns: 1fr 1fr; }
+}
+
+/* A mouse: rows and buttons answer the pointer (the iPad's touch does not hover) */
+@media (hover: hover) and (pointer: fine) {
+  .it, button.row.plain, a.row, .row.pick, .link { border-radius: 10px; transition: background .12s; }
+  .it:hover, button.row.plain:hover, a.row:hover, .row.pick:hover, .link:hover, .cq-text:hover { background: var(--today); }
+  .rb:hover, .sec:hover, .lens:hover, .tile:hover, .shelf:hover, button.stat:hover, button.choice:hover,
+  .wk-class:hover { border-color: var(--mut); }
+  .btn:hover, .plus:hover { filter: brightness(1.08); }
+  .views button:not([aria-selected="true"]):not([aria-checked="true"]):hover { color: var(--fg); }
+}

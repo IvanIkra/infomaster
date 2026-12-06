@@ -40,7 +40,8 @@ export function useLoad(path, onOut) {
   return state;
 }
 
-const isIos = () => /iPhone|iPad/.test(navigator.userAgent);
+// iPadOS Safari says it is a Mac: a Mac with a touch screen is an iPad
+const isIos = () => /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 const openItem = (item) => go(item.kind === "deadline" ? "/d" : "/c", { uid: item.uid });
@@ -193,7 +194,7 @@ export function Feed({ course, push, onOut }) {
     ? html`<div><div class="kicker">${t("course")}</div><h1>${(info && info.title) || course}</h1></div>`
     : html`<div><div class="kicker">${weekday}${data ? ` · ${hm(data.now)}` : ""}</div>
         <h1>${date}</h1></div>`;
-  return html`<main class="screen">
+  return html`<main class="screen wide">
     <header class="top">
       ${header}
       ${!course && html`<a class="rb" href="#/find" aria-label=${t("findTitle")} title=${t("findTitle")}>
@@ -205,6 +206,7 @@ export function Feed({ course, push, onOut }) {
     ${data && html`<${Lenses} courses=${data.courses} archived=${data.archived} active=${course} onPick=${pick} />`}
     <div class="err" role="alert">${error}</div>
     ${data && html`<div class="feed">
+      <div class="side">
       ${!course && isIos() && !standalone() && html`<div class="hint">${t("installIos")}</div>`}
       ${!course && push === false && html`<${PushHint} />`}
       ${course && info && info.key && html`<${CourseHead} info=${info} todayIso=${data.today} />`}
@@ -214,10 +216,13 @@ export function Feed({ course, push, onOut }) {
         <div class="lab" style="color:var(--rev-fg)">${t("overdue")} · ${data.overdue.length}</div>
         ${data.overdue.map((item) => html`<${Row} key=${item.uid} item=${item} todayIso=${data.today} />`)}
       </section>`}
+      </div>
+      <div class="main">
       ${course && html`<h2>${t("ahead")}</h2>`}
       <${Days} days=${data.days} todayIso=${data.today} />
       ${!data.days.some((d) => d.items.length) && !data.overdue.length &&
         html`<div class="empty">${t("nothingAhead")}</div>`}
+      </div>
     </div>`}
     <${Bar} view="list" course=${course} />
   </main>`;
@@ -283,7 +288,21 @@ export const getDecimal = () => (document.documentElement.lang === "ru" ? "," : 
 
 // --- the week ------------------------------------------------------------------------------------------------
 
-const PPM = 0.62;  // pixels a minute in the week's grid
+const PPM = 0.62;       // pixels a minute in the week's grid
+const PPM_WIDE = 0.95;  // on an iPad or a laptop (D111), where the classes' names get room
+const WIDE = "(min-width: 768px)";  // app.css's breakpoint of an iPad and a laptop
+
+// useMedia is whether the media query matches now, following it as the window changes.
+function useMedia(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = () => setMatches(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, [query]);
+  return matches;
+}
 
 // lanes places a day's classes that overlap side by side: uid → {lane, of}, `of` the lanes of its group of classes
 // that overlap one another.
@@ -309,13 +328,14 @@ export function Week({ start, course, onOut }) {
   const query = new URLSearchParams(Object.entries({ start, course }).filter(([, v]) => v)).toString();
   const { data, error } = useLoad("/week" + (query ? "?" + query : ""), onOut);
   const [opened, setOpened] = useState(null);  // the date of a day whose deadlines are listed
+  const ppm = useMedia(WIDE) ? PPM_WIDE : PPM;
   const shift = (n) => {
     const monday = new Date(data.start + "T12:00:00");
     monday.setDate(monday.getDate() + 7 * n);
     go("/week", { start: monday.toISOString().slice(0, 10), course });
   };
   if (!data) {  // loading, or failed: the views bar stays, so the owner is never stuck here
-    return html`<main class="screen">
+    return html`<main class="screen wide">
       <header class="top"><div><div class="kicker">${t("weekView")}</div><h1>…</h1></div></header>
       <div class="err" role="alert">${error}</div>
       <${Bar} view="week" course=${course} />
@@ -327,11 +347,11 @@ export function Week({ start, course, onOut }) {
   const first = Math.min(9 * 60, ...classes.map((c) => minutes(c.start)));
   const last = Math.max(18 * 60, ...classes.map((c) => minutes(c.end)));
   const top = Math.floor(first / 60) * 60;
-  const height = (Math.ceil(last / 60) * 60 - top) * PPM;
+  const height = (Math.ceil(last / 60) * 60 - top) * ppm;
   const starts = [...new Set(classes.map((c) => c.start.slice(11, 16)))].sort();
   const sunday = data.days[6].date;
   const range = `${day(data.start, { day: "numeric" })} – ${day(sunday, { day: "numeric", month: "long" })}`;
-  return html`<main class="screen">
+  return html`<main class="screen wide">
     <header class="top">
       <div><div class="kicker">${thisWeek ? t("thisWeek") : html`<button class="linkish"
           onClick=${() => go("/week", { course })}>${t("backToThisWeek")}</button>`}</div>
@@ -353,8 +373,8 @@ export function Week({ start, course, onOut }) {
           <span class="k kd" style="width:6px;height:6px"></span>${due.length}</button>`}</div>`;
       })}</div>
       <div class="wk-grid" style=${{ height: height + "px" }}>
-        ${starts.map((s) => html`<span key=${s} class="wk-time" style=${{ top: (clock(s) - top) * PPM + "px" }}>${s}</span>
-          <div class="wk-line" style=${{ top: (clock(s) - top) * PPM + "px" }}></div>`)}
+        ${starts.map((s) => html`<span key=${s} class="wk-time" style=${{ top: (clock(s) - top) * ppm + "px" }}>${s}</span>
+          <div class="wk-line" style=${{ top: (clock(s) - top) * ppm + "px" }}></div>`)}
         <span></span>
         ${data.days.map((d) => {
           const ofDay = d.items.filter((i) => i.kind === "class" && !i.all_day);
@@ -363,15 +383,15 @@ export function Week({ start, course, onOut }) {
           ${ofDay.map((c) => html`<button key=${c.uid}
             class=${"wk-class" + (c.past ? " past" : "") + (c.due.length ? " hand" : "") + (c.cancelled ? " cancelled" : "")
               + (c.building ? " far" : "")}
-            style=${{ top: (minutes(c.start) - top) * PPM + 1 + "px",
-                      height: Math.max(22, (minutes(c.end) - minutes(c.start)) * PPM - 2) + "px",
+            style=${{ top: (minutes(c.start) - top) * ppm + 1 + "px",
+                      height: Math.max(22, (minutes(c.end) - minutes(c.start)) * ppm - 2) + "px",
                       ...(placed[c.uid].of > 1 && { left: `calc(${placed[c.uid].lane * 100 / placed[c.uid].of}% + 1px)`,
                         right: "auto", width: `calc(${100 / placed[c.uid].of}% - 2px)` }) }}
             title=${c.title} onClick=${() => openItem(c)}>
             <b>${c.course || c.title}</b><span>${kind(c.type)}</span>${c.building && html`<i>${c.building}</i>`}
             </button>`)}
-          ${d.date === data.today && minutes(data.now) >= top && minutes(data.now) <= top + height / PPM &&
-            html`<div class="wk-now" style=${{ top: (minutes(data.now) - top) * PPM + "px" }}></div>`}
+          ${d.date === data.today && minutes(data.now) >= top && minutes(data.now) <= top + height / ppm &&
+            html`<div class="wk-now" style=${{ top: (minutes(data.now) - top) * ppm + "px" }}></div>`}
         </div>`;
         })}
       </div>

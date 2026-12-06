@@ -370,6 +370,13 @@ function pullToClose() {
 }
 pullToClose();
 
+// Esc on a laptop or an iPad's keyboard closes the card on top, as a tap on its scrim does (D111).
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  const scrims = document.querySelectorAll(".scrim");
+  if (scrims.length) scrims[scrims.length - 1].click();
+});
+
 let saved = null;
 try { saved = localStorage.getItem(LANG_KEY); } catch { /* no storage: the browser's language decides */ }
 setLang(saved || (navigator.language.startsWith("ru") ? "ru" : "en"));

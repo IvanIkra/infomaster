@@ -4,7 +4,8 @@ import { ICONS, api, backTo, html, icon } from "./common.js";
 import { t } from "./i18n.js";
 
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const isIos = () => /iPhone|iPad/.test(navigator.userAgent);
+// iPadOS Safari says it is a Mac: a Mac with a touch screen is an iPad
+const isIos = () => /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 function bytes(base64url) {

@@ -725,6 +725,17 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D111. The web app on an iPad and a laptop; the buildings in English, 06.12.2026.** The owner opens the app on a
+  laptop and an iPad too, where it was a 560 px phone column, and reads it in English while the buildings came in
+  Russian. From 768 px the screens are wider, a card is a dialog in the middle (not moved by `transform`, which the
+  pull to close uses), the week is taller and its names readable; from 1100 px the feed is two columns, the side one
+  in the order the phone shows it. The phone's layout is not touched: the feed's two parts are `display: contents`
+  there. The buildings are turned when an answer is made, by the app's language (`internal/places`): RUZ's short
+  names, HSE App X's buildings, areas and addresses, a room's address, the buildings of a timetable from App X, the
+  plugin's free rooms; the iCal feed, English throughout, always. A table of street words (ул. St, пер. Ln, б-р Blvd,
+  стр. bldg, корпус Bldg, «д.» dropped) and a transliteration for the rest, so no Cyrillic stays. The database, the
+  directory's cache and the connector keep the Russian, since `find_free_rooms` matches Russian words; the Russian
+  app shows the names as they were.
 - **D110. The glasses' icons in the Even app's manner, 06.12.2026.** The owner asked for the icons on the glasses to
   be redrawn like the Even app's. The section icons (deadlines, grades, news, rooms, done) and the widget's calendar
   are now 1 px outlines with their corners cut by a pixel and the diagonals one pixel a step (Bresenham), as the
