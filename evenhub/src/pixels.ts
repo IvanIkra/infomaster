@@ -36,13 +36,35 @@ export class Bitmap {
     this.fill(x + w - t, y, t, h, v)
   }
 
-  /** A line `t` px thick between two points (a square pen stepped along it). */
+  /** A line `t` px thick between two points (a square pen stepped along it); 1 px thick, one pixel a step (Bresenham). */
   line(x0: number, y0: number, x1: number, y1: number, v: number, t = 2): void {
+    if (t === 1) return this.thin(Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), v)
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2))
     for (let s = 0; s <= steps; s++) {
       const x = x0 + ((x1 - x0) * s) / steps
       const y = y0 + ((y1 - y0) * s) / steps
       this.fill(Math.round(x - (t - 1) / 2), Math.round(y - (t - 1) / 2), t, t, v)
+    }
+  }
+
+  private thin(x0: number, y0: number, x1: number, y1: number, v: number): void {
+    const dx = Math.abs(x1 - x0)
+    const dy = -Math.abs(y1 - y0)
+    const sx = x0 < x1 ? 1 : -1
+    const sy = y0 < y1 ? 1 : -1
+    let err = dx + dy
+    for (;;) {
+      this.dot(x0, y0, v)
+      if (x0 === x1 && y0 === y1) return
+      const e2 = 2 * err
+      if (e2 >= dy) {
+        err += dy
+        x0 += sx
+      }
+      if (e2 <= dx) {
+        err += dx
+        y0 += sy
+      }
     }
   }
 

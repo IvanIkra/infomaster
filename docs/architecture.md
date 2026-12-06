@@ -1304,6 +1304,8 @@ own; Claude is an optional door, not the brain (D53).
     - 21.7 the sign-in through the bot and the Even app's look (06.12.2026, D108, D109): a code from the bot or a link
       that opens the bot, a session of the glasses in the web app's devices; the phone page as the Even app's own
       screens; the widget's card three deadlines with room; plugin 0.4.0.
+    - 21.8 the glasses' icons and the grade bars in the Even app's manner (06.12.2026, D110): 1 px outlines, corners
+      cut by a pixel; plugin 0.4.1.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

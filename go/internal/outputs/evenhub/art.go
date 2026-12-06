@@ -1,8 +1,8 @@
 package evenhub
 
 // The widget's pictures: the dashboard takes images as base64 files in the answer (at most 100 px a side) and shows
-// them in 16 shades of green. Two are drawn here, in thin lines like the plugin's own icons (evenhub/src/art.ts): the
-// deadlines' calendar, and the week ahead as bars, one a day.
+// them in 16 shades of green. Two are drawn here: the deadlines' calendar, in 1 px outlines with the corners cut by a
+// pixel as the plugin's icons (evenhub/src/art.ts) and the Even app's own are, and the week ahead as bars, one a day.
 
 import (
 	"bytes"
@@ -10,7 +10,6 @@ import (
 	"image"
 	"image/color"
 	"image/png"
-	"math"
 )
 
 // The pictures' sizes in px; the layout's image containers must be exactly these (layout_test.go).
@@ -43,13 +42,49 @@ func (c canvas) fill(x, y, w, h int, v uint8) {
 	}
 }
 
-// line is a line 2 px thick between two points.
-func (c canvas) line(x0, y0, x1, y1 float64, v uint8) {
-	steps := int(math.Ceil(math.Max(math.Abs(x1-x0), math.Abs(y1-y0)) * 2))
-	for s := 0; s <= steps; s++ {
-		x := x0 + (x1-x0)*float64(s)/float64(steps)
-		y := y0 + (y1-y0)*float64(s)/float64(steps)
-		c.fill(int(math.Round(x-0.5)), int(math.Round(y-0.5)), 2, 2, v)
+// line is a line 1 px thick between two points, one pixel a step (Bresenham).
+func (c canvas) line(x0, y0, x1, y1 int, v uint8) {
+	dx, dy := abs(x1-x0), -abs(y1-y0)
+	sx, sy := 1, 1
+	if x0 > x1 {
+		sx = -1
+	}
+	if y0 > y1 {
+		sy = -1
+	}
+	err := dx + dy
+	for {
+		c.dot(x0, y0, v)
+		if x0 == x1 && y0 == y1 {
+			return
+		}
+		e2 := 2 * err
+		if e2 >= dy {
+			err += dy
+			x0 += sx
+		}
+		if e2 <= dx {
+			err += dx
+			y0 += sy
+		}
+	}
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// rounded is the outline of a box, 1 px thick, its corners cut by a pixel.
+func (c canvas) rounded(x, y, w, h int, v uint8) {
+	c.fill(x+2, y, w-4, 1, v)
+	c.fill(x+2, y+h-1, w-4, 1, v)
+	c.fill(x, y+2, 1, h-4, v)
+	c.fill(x+w-1, y+2, 1, h-4, v)
+	for _, p := range [][2]int{{x + 1, y + 1}, {x + w - 2, y + 1}, {x + 1, y + h - 2}, {x + w - 2, y + h - 2}} {
+		c.dot(p[0], p[1], v)
 	}
 }
 
@@ -61,18 +96,15 @@ func (c canvas) base64() string {
 	return base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
-// CalendarIcon is the deadlines' icon: a calendar page with a tick.
+// CalendarIcon is the deadlines' icon: a calendar page, its two rings, a tick on it.
 func CalendarIcon() string {
 	c := newCanvas(IconSize, IconSize)
-	c.fill(3, 6, 22, 2, lit)
-	c.fill(3, 24, 22, 2, lit)
-	c.fill(3, 6, 2, 20, lit)
-	c.fill(23, 6, 2, 20, lit)
-	c.fill(3, 10, 22, 2, lit)
-	c.fill(8, 2, 2, 6, lit)
-	c.fill(18, 2, 2, 6, lit)
-	c.line(8.5, 17.5, 12, 21, lit)
-	c.line(12, 21, 19.5, 13.5, lit)
+	c.rounded(3, 6, 22, 20, lit)
+	c.fill(4, 11, 20, 1, lit)
+	c.fill(8, 3, 1, 6, lit)
+	c.fill(19, 3, 1, 6, lit)
+	c.line(9, 17, 12, 20, lit)
+	c.line(12, 20, 19, 13, lit)
 	return c.base64()
 }
 

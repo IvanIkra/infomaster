@@ -725,6 +725,11 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D110. The glasses' icons in the Even app's manner, 06.12.2026.** The owner asked for the icons on the glasses to
+  be redrawn like the Even app's. The section icons (deadlines, grades, news, rooms, done) and the widget's calendar
+  are now 1 px outlines with their corners cut by a pixel and the diagonals one pixel a step (Bresenham), as the
+  app's own icons; «done» is a ticked box, as its reminders. A course's grade bars are thin outlines of the same kind
+  over a 1 px line, a new grade still filled. Plugin 0.4.1.
 - **D108. The plugin signs in through the bot, 06.12.2026.** The plugin's page took the server's key, typed by hand.
   The owner asked for the web app's way: a code from the bot, and a link that opens the bot and signs the plugin in
   when Start is pressed. Both give a session of the web app's (`web_sessions`), its device «Even G2 glasses», so the
