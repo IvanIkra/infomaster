@@ -73,9 +73,6 @@ type Notifier struct {
 	Now  func() time.Time
 	// Settings is the service's settings: push_kinds and push_quiet; all kinds, no quiet hours without.
 	Settings *settings.Settings
-	// Glasses takes every message that passes the kinds too (title, body, tag, kind): the queue of the Even Hub
-	// plugin's notifications (D97); nil for none. It does not wait either.
-	Glasses func(kind, tag, title, body string)
 
 	tasks sync.WaitGroup
 }
@@ -111,9 +108,6 @@ func (n *Notifier) Send(title, body, screen, tag string, urgent bool, kind strin
 	}
 	if pytext.Len(body) > BodyChars {
 		body = strings.TrimRightFunc(pytext.Cut(body, BodyChars), pytext.IsSpace) + "…"
-	}
-	if n.Glasses != nil {
-		n.Glasses(kind, tag, title, body)
 	}
 	message := Message{Title: title, Body: body, URL: "/web/#/" + screen, Tag: tag}
 	if n.QuietNow() {

@@ -446,25 +446,12 @@ func TestNotifierKindsAndQuiet(t *testing.T) {
 	}
 }
 
-// D97: the glasses' queue takes the messages the pushes take, with the same kinds, and the quiet hours are a state.
-func TestNotifierGlasses(t *testing.T) {
+// The quiet hours are a state of the notifier (push_quiet, Moscow time).
+func TestNotifierQuietNow(t *testing.T) {
 	lang := "en"
 	n, _, _ := notifierHarness(t, &lang)
 	n.Settings = must(settings.New(n.Push.Store))
-	must(n.Settings.Set("push_kinds", []any{"deadlines", "failures"}))
 	must(n.Settings.Set("push_quiet", "23:00-07:00"))
-	type got struct{ kind, tag, title, body string }
-	var seen []got
-	n.Glasses = func(kind, tag, title, body string) { seen = append(seen, got{kind, tag, title, body}) }
-	d := deadline("Calc HW 5", "2026-10-22", false, "")
-	n.Deadline(d, "")
-	n.Reminder("eve", []todo.Deadline{d}) // reminders are off: nothing for the glasses either
-	n.System(i18n.AlertP("RUZ is unavailable.", "РУЗ недоступен."), "")
-	n.Wait()
-	if len(seen) != 2 || seen[0].kind != "deadlines" || seen[0].title != "New deadline: Calc HW 5" ||
-		!strings.HasPrefix(seen[0].tag, "deadline-") || seen[1].kind != "failures" {
-		t.Fatalf("%+v", seen)
-	}
 	n.Now = func() time.Time { return time.Date(2026, 10, 20, 23, 30, 0, 0, clock.TZ) }
 	if !n.QuietNow() {
 		t.Error("23:30 is quiet")

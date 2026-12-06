@@ -12,8 +12,7 @@ const templates = { app: json('templates', 'app.template.json'), widget: json('t
 const layout = json('public', 'widget', 'layout.json')
 const fixture = json('public', 'widget', 'fixture.json')
 
-const secret = 'S3cretSegment_ForTheNotifyPath'
-const build = resolveBuild({ origin: 'https://glasses.example.org', secret, packageId: '' })
+const build = resolveBuild({ origin: 'https://glasses.example.org', packageId: '' })
 const { app, widget } = render(build, templates)
 
 describe('widget manifest', () => {
@@ -32,8 +31,9 @@ describe('widget manifest', () => {
     expect(widget.data.request.query).toEqual({ key: { from: 'config.key' } })
   })
 
-  it('polls notifications on its own endpoint, every 60 seconds', () => {
-    expect(widget.notify).toEqual({ interval: 60, endpoint: `https://glasses.example.org/evenhub/${secret}/notify` })
+  it('has no notifications: the web app\'s Web Push reaches the glasses through the phone (D105)', () => {
+    expect(widget).not.toHaveProperty('notify')
+    expect(JSON.stringify(widget)).not.toContain('/notify')
   })
 
   it('maps the four strings of the server and binds one container to each', () => {
@@ -113,35 +113,29 @@ describe('app.json', () => {
     expect(app.name.length).toBeLessThanOrEqual(20)
     expect(app.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect(app.min_sdk_version).toBe('0.0.16')
-    expect(app.min_app_version).toBe('2.5.0') // widgets and notifications need Even 2.5.0; the CLI would stamp only the SDK's 2.2.10
+    expect(app.min_app_version).toBe('2.5.0') // widgets need Even 2.5.0; the CLI would stamp only the SDK's 2.2.10
     expect(app.permissions).toEqual([expect.objectContaining({ name: 'network', whitelist: ['https://glasses.example.org'] })])
     for (const lang of app.supported_languages) expect(['en', 'de', 'fr', 'es', 'it', 'zh', 'ja', 'ko']).toContain(lang)
   })
 
-  it('does not carry the notification path\'s secret (it is the widget\'s manifest only)', () => {
-    expect(JSON.stringify(app)).not.toContain(secret)
-  })
 })
 
 describe('build inputs', () => {
   it('falls back to placeholders only when nothing is set', () => {
-    expect(resolveBuild({ origin: '', secret: '', packageId: '' }).placeholder).toBe(true)
+    expect(resolveBuild({ origin: '', packageId: '' }).placeholder).toBe(true)
   })
 
   it('refuses a half-set or a wrong .env', () => {
-    expect(() => resolveBuild({ origin: 'https://h.example', secret: '', packageId: '' })).toThrow(/NOTIFY_SECRET/)
-    expect(() => resolveBuild({ origin: '', secret, packageId: '' })).toThrow(/ORIGIN/)
-    expect(() => resolveBuild({ origin: 'http://h.example', secret, packageId: '' })).toThrow(/https/)
+    expect(() => resolveBuild({ origin: 'http://h.example', packageId: '' })).toThrow(/https/)
     // plain http is for the QR preview only (gen --dev); the release build never takes it
-    expect(resolveBuild({ origin: 'http://192.168.1.5:8787', secret, packageId: '' }, { dev: true }).origin).toBe('http://192.168.1.5:8787')
-    expect(() => resolveBuild({ origin: 'http://h.example/', secret, packageId: '' }, { dev: true })).toThrow(/no path/)
-    expect(() => resolveBuild({ origin: 'https://h.example/', secret, packageId: '' })).toThrow(/no path/)
-    expect(() => resolveBuild({ origin: 'https://h.example', secret: 'short', packageId: '' })).toThrow(/16/)
-    expect(() => resolveBuild({ origin: 'https://h.example', secret, packageId: 'com.my-app.x' })).toThrow(/PACKAGE_ID/)
+    expect(resolveBuild({ origin: 'http://192.168.1.5:8787', packageId: '' }, { dev: true }).origin).toBe('http://192.168.1.5:8787')
+    expect(() => resolveBuild({ origin: 'http://h.example/', packageId: '' }, { dev: true })).toThrow(/no path/)
+    expect(() => resolveBuild({ origin: 'https://h.example/', packageId: '' })).toThrow(/no path/)
+    expect(() => resolveBuild({ origin: 'https://h.example', packageId: 'com.my-app.x' })).toThrow(/PACKAGE_ID/)
   })
 
   it('takes PUBLIC_URL when EVENHUB_ORIGIN is not set, and never reads the widget key', () => {
-    const got = readBuildEnv({ PUBLIC_URL: 'https://p.example', EVENHUB_KEY: 'must-not-be-read', EVENHUB_NOTIFY_SECRET: secret }, '/nonexistent')
-    expect(got).toEqual({ origin: 'https://p.example', secret, packageId: '' })
+    const got = readBuildEnv({ PUBLIC_URL: 'https://p.example', EVENHUB_KEY: 'must-not-be-read', EVENHUB_NOTIFY_SECRET: 'a-leftover-0123456789' }, '/nonexistent')
+    expect(got).toEqual({ origin: 'https://p.example', packageId: '' })
   })
 })

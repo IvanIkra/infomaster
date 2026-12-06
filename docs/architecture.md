@@ -1059,13 +1059,11 @@ Without a login of HSE App X these answer 409 with a way to «Machine → HSE Ap
 session, since the Even app has no way to log in. `GET /evenhub/widget?key=` (the dashboard widget's four strings,
 `card_head`, `card_body`, `exp_head`, `exp_body`, cut to the pixel by the glasses' font and to 512 bytes a container),
 `GET /evenhub/deadlines?key=` (`{"items": [{"id", "course", "title", "due", "due_text", "overdue", "source", "link"}]}`
-for the plugin's screen, readable from any origin) and `POST /evenhub/<EVENHUB_NOTIFY_SECRET>/notify` (the poll of
-Even Hub's notifications: `receivedIds` in, the head of the queue out). `EVENHUB_KEY` guards the first two and teaches
-the service the glasses' serial number (`X-EvenHub-Device-SN`); the poll is let in by the secret in its path and that
-serial number. The queue is the table `evenhub_queue`, fed by the notifier with the pushes' new and moved deadlines and
-reminders, waiting out the quiet hours. The plugin that uses them is the package in `evenhub/` (stage 21.2, D98): a
-page in the Even app (the key is typed on the phone, the list of deadlines is on the glasses) and a widget and
-notification declaration that the Even app itself polls.
+for the plugin's screen, readable from any origin). `EVENHUB_KEY` guards both. There is no notification poll: the
+plugin's notifications (a queue, `POST /evenhub/<secret>/notify`) were built in D97 and cut out in D105, since the web
+app's Web Push reaches the glasses through the phone. The plugin that uses the routes is the package in `evenhub/`
+(stage 21.2, D98): a page in the Even app (the key is typed on the phone, the list of deadlines is on the glasses) and
+a widget declaration that the Even app itself polls.
 
 ## 9. Storage (SQLite)
 
@@ -1270,17 +1268,20 @@ own; Claude is an optional door, not the brain (D53).
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and
   notifications of plugins, so infomaster's own part for the glasses is one plugin (the classes are in the stock
   calendar through the iCal feed). The plugin's package lives in `evenhub/` of this repository.
-    - 21.1 the server (done, D97): `/evenhub/widget`, `/evenhub/deadlines` and the notification poll
-      `/evenhub/<secret>/notify` on the public port, the notifications' queue fed by the notifier.
+    - 21.1 the server (done, D97): `/evenhub/widget` and `/evenhub/deadlines` on the public port (the notification poll
+      `/evenhub/<secret>/notify` and its queue were part of it and are cut out, 21.4).
     - 21.2 the plugin's package (done, D98, not tried on the glasses): `evenhub/`, a Vite and TypeScript page with the
       SDK 0.0.16 — the phone page for the key, the list of deadlines and one deadline's details on the glasses, the
       widget's manifest and layout (the manifest and `app.json` built from `.env`), a CI job that tests, builds and
       packs it (`evenhub pack`, nothing uploaded).
     - 21.3 installing it and trying it on the glasses (done 06.12.2026, D104): created as a Private build (`evenhub
       create`, the package id from `.env`) and installed from the Even app; the widget (Card and Expanded) and the
-      list on the glasses work, the Cyrillic letters and the cut of the long lines are right. The notifications are
-      built but their permission stays off: Web Push reaches the glasses through the iPhone's forwarding, so they
-      would be duplicates; the poll was never tried on the glasses.
+      list on the glasses work, the Cyrillic letters and the cut of the long lines are right. The notifications were
+      built but their permission stayed off: Web Push reaches the glasses through the iPhone's forwarding, so they
+      would be duplicates.
+    - 21.4 the plugin's notifications cut out (06.12.2026, D105): the poll, the queue (`evenhub_queue` is dropped on
+      opening the database), `Notifier.Glasses`, the remembered serial number, `EVENHUB_NOTIFY_SECRET` and the
+      widget's `notify` are gone; not deployed, and the installed Private build needs no new upload.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

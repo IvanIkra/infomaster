@@ -53,7 +53,12 @@ func (s *Store) upgrade() error {
 			return err
 		}
 	}
-	return nil
+	// The Even Hub plugin's notification queue and its remembered serial number (D97) went with D105.
+	if _, err := s.DB.Exec("drop table if exists evenhub_queue"); err != nil {
+		return err
+	}
+	_, err := s.DB.Exec("delete from kv where key = 'evenhub.device'")
+	return err
 }
 
 // AddColumn adds a column to a table of a database made before it, if it has not got it yet.

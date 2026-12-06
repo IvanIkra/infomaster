@@ -672,11 +672,11 @@ func TestShadow(t *testing.T) {
 	}
 }
 
-// TestEvenHub: stage 21, D97: the plugin's routes are on the public port when their secrets are set, and the pushes'
-// deadlines and reminders (not their failures) are the glasses' notifications.
+// TestEvenHub: stage 21, D97: the plugin's routes are on the public port when the key is set; there is no
+// notification poll (D105).
 func TestEvenHub(t *testing.T) {
 	e := env()
-	e.EvenHubKey, e.EvenHubNotifySecret = "hub-key-0123456789ab", "hub-secret-0123456789"
+	e.EvenHubKey = "hub-key-0123456789ab"
 	s, _ := service(t, e)
 	s.Merged.Now = func() time.Time { return time.Date(2026, 10, 20, 12, 0, 0, 0, clock.TZ).UTC() }
 	if _, err := s.Merged.Add("Essay", todo.Date(2026, 10, 22), "study", ""); err != nil {
@@ -702,23 +702,15 @@ func TestEvenHub(t *testing.T) {
 		t.Fatalf("deadlines: %d %s", rec.Code, rec.Body)
 	}
 
-	n := s.Web.Notifier
-	n.Deadline(todo.Deadline{Title: "Essay", Due: todo.Date(2026, 10, 22), Source: "ha", Key: "ha-1"}, "")
-	n.Reminder("eve", []todo.Deadline{{Title: "Essay", Due: todo.Date(2026, 10, 22), Source: "ha", Key: "ha-1"}})
-	n.System(i18n.AlertP("Mail is unavailable.", "Почта недоступна."), "")
-	n.Wait()
-	if got := must(s.EvenHub.Queue.Len()); got != 2 {
-		t.Fatalf("%d events for the glasses, want the deadline's and the reminder's", got)
-	}
-	req := httptest.NewRequest(http.MethodPost, "/evenhub/"+e.EvenHubNotifySecret+"/notify", strings.NewReader("{}"))
+	req := httptest.NewRequest(http.MethodPost, "/evenhub/hub-secret-0123456789/notify", strings.NewReader("{}"))
 	req.Header.Set("X-EvenHub-Device-SN", "SN-FAKE-0001")
 	rec = httptest.NewRecorder()
 	s.PublicHandler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"title":"New deadline: Essay"`) {
-		t.Fatalf("notify: %d %s", rec.Code, rec.Body)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("a notification poll is answered: %d %s", rec.Code, rec.Body)
 	}
 
-	// without the secrets there are no routes
+	// without the key there are no routes
 	off, _ := service(t, env())
 	rec = httptest.NewRecorder()
 	off.PublicHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/evenhub/widget?key=x", nil))

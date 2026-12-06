@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import { readBuildEnv, resolveBuild } from './scripts/env.mjs'
 
-// Only the server's address reaches the client code. The notification path's secret stays in the widget's manifest.
+// Only the server's address reaches the client code.
 export default defineConfig(({ command }) => {
   // The dev server alone may point at the mock server (npm run mock) instead of the real address.
   const devOrigin = command === 'serve' ? process.env.VITE_DEV_ORIGIN : undefined

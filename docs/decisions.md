@@ -725,6 +725,21 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D105. The plugin's notifications are cut out, 06.12.2026.** The notification half of D97 and D98 is removed, on both
+  sides. Why: infomaster's Web Push already reaches the glasses through the iPhone's notification forwarding, so the
+  plugin's own notifications (a second path through the Even app's poll) would show every deadline twice, and D104 left
+  their permission off; code that nothing runs is only a thing to keep right. Server: no `POST
+  /evenhub/<secret>/notify`, no queue (`queue.go`; the table `evenhub_queue` is dropped when the database opens, with
+  the kv row `evenhub.device`), no `Notifier.Glasses` hook, no `EVENHUB_NOTIFY_SECRET` (config and the check that the
+  secrets differ now cover `EVENHUB_KEY` and the calendars' only; a value left in a server's `.env` is not read, even a
+  malformed one, so it cannot stop the start), no remembered serial number: the widget never needed it. The two routes
+  that stay are `GET /evenhub/widget` and `GET /evenhub/deadlines`, both by `EVENHUB_KEY`; a stale Even app that still
+  polls the old path gets a 404. Plugin: the widget's manifest has no `notify` (so `EVENHUB_NOTIFY_SECRET` is not a
+  build input, the manifest carries no secret, and the check after the build looks for the key in every file of the
+  package), the phone's page no longer tells to turn notifications on. Not deployed and not uploaded: the server change
+  goes out with the next deploy (the line `EVENHUB_NOTIFY_SECRET` in the server's `.env` can then be deleted); the
+  installed Private build 0.1.0 has the manifest with `notify` and its permission off, so a new build is needed only
+  when the plugin is next changed.
 - **D104. The plugin on the glasses, notifications left off, 06.12.2026.** The Even Hub plugin (D97, D98) was created
   in Even Hub as a Private build 0.1.0 (`evenhub create`, the package id is set in `.env`, name
   `infomaster`, a monochrome «i» of 24×24 in 2×2 blocks of `#F4F4F4` as the icon, which the CLI's checks require)

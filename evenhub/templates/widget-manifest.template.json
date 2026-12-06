@@ -23,10 +23,6 @@
       "exp_body": "$.exp_body"
     }
   },
-  "notify": {
-    "interval": 60,
-    "endpoint": "{{ORIGIN}}/evenhub/{{NOTIFY_SECRET}}/notify"
-  },
   "defaultData": {
     "config": { "key": "demo" },
     "response": {

@@ -307,15 +307,10 @@ func (s *Service) build(options Options) error {
 		s.Notifier.Reminder(name, kept)
 	}
 	s.Budget.Notify = func(notice llm.Notice) { s.Notifier.Budget(notice) }
-	// The Even Hub plugin (stage 21, D97): its widget and list read the merged list, its notifications are the pushes'
-	// deadlines and reminders, the same ones with the same kinds, and wait out the quiet hours.
-	if s.EvenHub, err = evenhub.New(st, env.EvenHubKey, env.EvenHubNotifySecret, s.Merged); err != nil {
-		return err
-	}
+	// The Even Hub plugin (stage 21, D97): its widget and list read the merged list; it has no notifications (D105).
+	s.EvenHub = evenhub.New(env.EvenHubKey, s.Merged)
 	s.EvenHub.Lang = s.language
 	s.EvenHub.Skip = func(d todo.Deadline) bool { archived, err := data.ArchivedDeadline(d); return err == nil && archived }
-	s.EvenHub.Quiet = s.Web.Notifier.QuietNow
-	s.Web.Notifier.Glasses = s.EvenHub.Notify
 	s.Inbox.Wake = s.Batches.Wake
 	s.Batches.Publish = s.publish
 	s.Batches.Notify = s.toSystem

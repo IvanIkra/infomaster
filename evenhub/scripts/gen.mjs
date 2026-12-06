@@ -1,6 +1,5 @@
 // Writes app.json and public/widget/manifest.json from templates/ and the build inputs (see env.mjs).
-// Both carry the server's address; the widget's manifest also the secret segment of the notification path, so
-// neither is in git. Run by `npm run build` before Vite, and on its own as `npm run gen`.
+// Both carry the server's address, so neither is in git. Run by `npm run build` before Vite, and on its own as `npm run gen`.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,7 +24,6 @@ export function fill(node, vars) {
 export function render(build, templates) {
   const vars = {
     ORIGIN: build.origin,
-    NOTIFY_SECRET: build.secret,
     PACKAGE_ID: build.packageId,
     STORAGE_KEY: shared.storageKey,
   }
@@ -43,7 +41,7 @@ function main() {
   writeFileSync(join(root, 'public', 'widget', 'manifest.json'), JSON.stringify(widget, null, 2) + '\n')
   if (dev) console.log('gen: DEV manifests (plain http): for the QR preview only, run `npm run gen` before building a package')
   console.log(build.placeholder
-    ? 'gen: no EVENHUB_ORIGIN / EVENHUB_NOTIFY_SECRET in .env, built with placeholders (not for upload)'
+    ? 'gen: no EVENHUB_ORIGIN (or PUBLIC_URL) in .env, built with placeholders (not for upload)'
     : `gen: app.json and widget/manifest.json for ${build.origin}`)
 }
 

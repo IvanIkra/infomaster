@@ -40,8 +40,7 @@ const ru = {
     stepsHeading: 'Порядок настройки',
     steps: [
       'Сохраните ключ здесь.',
-      'Добавьте виджет infomaster на дашборд очков. Его первый запрос запоминает ваши очки на сервере.',
-      'Только после этого включите оповещения: Настройки → Общие → Уведомления → Очки → Источники → Плагины → infomaster.',
+      'Добавьте виджет infomaster на дашборд очков.',
     ],
   },
 }
@@ -77,11 +76,10 @@ const en: typeof ru = {
     checkOffline: 'The server does not answer, or the plugin is not allowed to reach it.',
     noKey: 'Save the key first.',
     noBridge: 'The page is open outside the Even app: the key cannot be saved nor the deadlines shown on the glasses.',
-    stepsHeading: 'Setting up, in this order',
+    stepsHeading: 'Setting up',
     steps: [
       'Save the key here.',
-      'Add the infomaster widget to the glasses dashboard. Its first request teaches the server which glasses are yours.',
-      'Only then turn on notifications: Settings → General → Notifications → Glasses → Sources → Plugins → infomaster.',
+      'Add the infomaster widget to the glasses dashboard.',
     ],
   },
 }
