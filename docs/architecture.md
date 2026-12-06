@@ -1323,6 +1323,8 @@ own; Claude is an optional door, not the brain (D53).
       screens; the widget's card three deadlines with room; plugin 0.4.0.
     - 21.8 the glasses' icons and the grade bars in the Even app's manner (06.12.2026, D110): 1 px outlines, corners
       cut by a pixel; plugin 0.4.1.
+    - 21.9 the main screen's swipes taken by an empty container, so the date no longer scrolls (07.12.2026, D111);
+      plugin 0.4.2.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

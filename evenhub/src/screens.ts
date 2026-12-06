@@ -136,7 +136,10 @@ export function build(screen: Screen, t: Strings): PageSpec {
     case 'home':
       return page(
         [
-          text(2, 'date', { x: 12, y: 2, w: 380, h: 38 }, screen.date, { color: DIM, capture: true }),
+          // The gestures go to an empty container under the whole screen: one with text in it would be scrolled
+          // by the firmware itself on a swipe, as the date was.
+          text(1, 'input', { x: 0, y: 0, w: W, h: H }, ' ', { capture: true, pad: 0 }),
+          text(2, 'date', { x: 12, y: 2, w: 380, h: 38 }, screen.date, { color: DIM }),
           text(3, 'clock', rightBox('00:00', 2, 38, 4, 12), screen.clock),
           rule(4, 43),
           ...SECTIONS.map((_, i) => tile(i, tileText(i, screen.home, t), i === screen.selected)),

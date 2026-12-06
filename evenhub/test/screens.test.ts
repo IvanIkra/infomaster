@@ -57,7 +57,11 @@ describe('build', () => {
   it('lays the main screen out as a header and four tiles, the selected one lit, its picture barred', () => {
     const spec = build(main, ru)
     const byName = Object.fromEntries(spec.textObject!.map((t) => [t.containerName, t]))
-    expect(byName.date.isEventCapture).toBe(1)
+    // the gestures go to an empty container, so a swipe has no text of its own to scroll
+    expect(byName.input.isEventCapture).toBe(1)
+    expect(byName.input.content!.trim()).toBe('')
+    expect(spec.textObject![0].containerName).toBe('input')
+    expect(byName.date.isEventCapture).toBe(0)
     expect(byName.date.content).toBe('Понедельник, 7 декабря')
     expect(byName.clock.content).toBe('14:20')
     expect(byName.tile1.content!.startsWith('Оценки')).toBe(true)

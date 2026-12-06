@@ -745,6 +745,11 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   стр. bldg, корпус Bldg, «д.» dropped) and a transliteration for the rest, so no Cyrillic stays. The database, the
   directory's cache and the connector keep the Russian, since `find_free_rooms` matches Russian words; the Russian
   app shows the names as they were.
+- **D111. The main screen's gestures go to an empty container, 07.12.2026.** On the glasses a swipe on the main
+  screen scrolled the date: it was the container that took the input, and the firmware scrolls the text of that
+  container itself. The gestures now go to an empty text container under the whole screen (`input`, a space, no
+  frame), the first of the page, so there is nothing to scroll; the date is a plain text again. The page stays within
+  the limits (8 text containers, 12 in all). Plugin 0.4.2.
 - **D110. The glasses' icons in the Even app's manner, 06.12.2026.** The owner asked for the icons on the glasses to
   be redrawn like the Even app's. The section icons (deadlines, grades, news, rooms, done) and the widget's calendar
   are now 1 px outlines with their corners cut by a pixel and the diagonals one pixel a step (Bresenham), as the
