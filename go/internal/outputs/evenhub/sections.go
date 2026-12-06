@@ -163,8 +163,8 @@ func when(postedAt string, now time.Time, w words) string {
 	return at.Format("02.01")
 }
 
-func (h *Hub) news(in []News) []newsOut {
-	w := wordsOf(h.Lang())
+func (h *Hub) news(in []News, lang string) []newsOut {
+	w := wordsOf(lang)
 	out := []newsOut{}
 	for _, n := range in {
 		chat := squeeze(n.Chat)
@@ -179,14 +179,14 @@ func (h *Hub) news(in []News) []newsOut {
 
 // rooms are the rooms free in the pair going on (or the next one today) in the building of the owner's class, each
 // with the end of the last pair it stays free through: the longest free first.
-func (h *Hub) rooms(ctx context.Context) (roomsOut, error) {
+func (h *Hub) rooms(ctx context.Context, lang string) (roomsOut, error) {
 	around, err := h.Rooms.Where(ctx)
 	if err != nil {
-		return roomsOut{}, lookup(err, h.Lang())
+		return roomsOut{}, lookup(err, lang)
 	}
 	buildings, err := h.Rooms.Buildings(ctx)
 	if err != nil {
-		return roomsOut{}, lookup(err, h.Lang())
+		return roomsOut{}, lookup(err, lang)
 	}
 	out := roomsOut{Building: around.Building, Items: []roomOut{}}
 	for _, b := range buildings {
@@ -196,7 +196,7 @@ func (h *Hub) rooms(ctx context.Context) (roomsOut, error) {
 	}
 	day, err := h.Rooms.Day(ctx, around.Building, h.Now().In(clock.TZ).Format(clock.DateLayout))
 	if err != nil {
-		return roomsOut{}, lookup(err, h.Lang())
+		return roomsOut{}, lookup(err, lang)
 	}
 	if len(day.Pairs) == 0 {
 		return out, nil
@@ -296,7 +296,7 @@ func (h *Hub) answer(w http.ResponseWriter, r *http.Request, get func() (any, er
 func (h *Hub) home(w http.ResponseWriter, r *http.Request) {
 	h.answer(w, r, func() (any, error) {
 		var out homeOut
-		items, err := h.items()
+		items, err := h.items(h.langOf(r))
 		if err != nil {
 			return nil, err
 		}
@@ -357,16 +357,16 @@ func (h *Hub) newsList(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"items": h.news(list)}, nil
+		return map[string]any{"items": h.news(list, h.langOf(r))}, nil
 	})
 }
 
 func (h *Hub) roomsNow(w http.ResponseWriter, r *http.Request) {
 	h.answer(w, r, func() (any, error) {
 		if h.Rooms == nil {
-			return nil, &Refusal{wordsOf(h.Lang()).noLogin}
+			return nil, &Refusal{wordsOf(h.langOf(r)).noLogin}
 		}
-		return h.rooms(r.Context())
+		return h.rooms(r.Context(), h.langOf(r))
 	})
 }
 
@@ -374,9 +374,9 @@ func (h *Hub) done(w http.ResponseWriter, r *http.Request) {
 	h.answer(w, r, func() (any, error) {
 		id := strings.TrimSpace(r.URL.Query().Get("id"))
 		if h.Done == nil || id == "" {
-			return nil, &Refusal{wordsOf(h.Lang()).gone}
+			return nil, &Refusal{wordsOf(h.langOf(r)).gone}
 		}
-		items, err := h.items()
+		items, err := h.items(h.langOf(r))
 		if err != nil {
 			return nil, err
 		}
@@ -389,6 +389,6 @@ func (h *Hub) done(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		// only a deadline the glasses were shown: an id from elsewhere is not taken
-		return nil, &Refusal{wordsOf(h.Lang()).gone}
+		return nil, &Refusal{wordsOf(h.langOf(r)).gone}
 	})
 }

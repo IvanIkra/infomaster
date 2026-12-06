@@ -155,6 +155,14 @@ func TestRooms(t *testing.T) {
 	if rec := r.do("GET", "/evenhub/rooms?key="+key, "", ""); rec.Code != 400 || !strings.Contains(rec.Body.String(), "не отвечает") {
 		t.Errorf("no answer: %d %s", rec.Code, rec.Body)
 	}
+	// the plugin may ask for its own language, whatever the app's
+	rec = r.do("GET", "/evenhub/rooms?lang=en&key="+key, "", "")
+	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "is not answering") {
+		t.Errorf("in English: %d %s", rec.Code, rec.Body)
+	}
+	if rec := r.do("GET", "/evenhub/rooms?lang=xx&key="+key, "", ""); !strings.Contains(rec.Body.String(), "не отвечает") {
+		t.Errorf("an unknown language: %s", rec.Body)
+	}
 }
 
 func TestDone(t *testing.T) {

@@ -107,7 +107,16 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 
 // --- the deadlines -----------------------------------------------------------------------------------------
 
-func (h *Hub) items() ([]Item, error) {
+// langOf is the language the plugin asked for (?lang=en|ru), else the app's: the glasses may speak another than the
+// web app.
+func (h *Hub) langOf(r *http.Request) string {
+	if l := r.URL.Query().Get("lang"); l == "en" || l == "ru" {
+		return l
+	}
+	return h.Lang()
+}
+
+func (h *Hub) items(lang string) ([]Item, error) {
 	shown, err := h.Deadlines.Visible()
 	if err != nil {
 		return nil, err
@@ -121,14 +130,14 @@ func (h *Hub) items() ([]Item, error) {
 		}
 		shown = kept
 	}
-	return Items(shown, h.Deadlines.Today(), h.Lang(), h.Course), nil
+	return Items(shown, h.Deadlines.Today(), lang, h.Course), nil
 }
 
 func (h *Hub) widget(w http.ResponseWriter, r *http.Request) {
 	if !h.authorize(w, r) {
 		return
 	}
-	items, err := h.items()
+	items, err := h.items(h.Lang())
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -143,7 +152,7 @@ func (h *Hub) list(w http.ResponseWriter, r *http.Request) {
 	if !h.authorize(w, r) {
 		return
 	}
-	items, err := h.items()
+	items, err := h.items(h.langOf(r))
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
