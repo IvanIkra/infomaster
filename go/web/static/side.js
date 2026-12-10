@@ -3,6 +3,7 @@
 import { ICONS, html, icon } from "./common.js";
 import { t } from "./i18n.js";
 import { useLoad } from "./screens.js";
+import { TOOLS, toolAt } from "./tools.js";
 
 const hash = (path, params = {}) => {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
@@ -59,8 +60,7 @@ export function Sidebar({ at, onOut }) {
       </details>`}
     </div>`}
     <div class="side-group side-tools">
-      ${link("#/find", ICONS.search, t("search"), view === "find")}
-      ${link("#/rooms", ICONS.door, t("freeRooms"), view === "rooms")}
+      ${TOOLS.map((tool) => link(tool.href, tool.icon, t(tool.label), toolAt(at) === tool.id))}
       ${link(data && data.inbox > 0 ? "#/inbox" : "#/shelf", ICONS.shelf, t("shelves"), view === "shelf",
         data && data.inbox > 0 && html`<span class="count">${data.inbox}</span>`)}
       ${link("#/machine", ICONS.machine, t("machine"), view === "machine", html`<span class=${"dot " + state}></span>`)}

@@ -1,5 +1,5 @@
-// HSE App X's directory (D93, D94): the search of people, groups and rooms, a person's card, the timetable of a
-// person, a group or a room, and the rooms free in a window. Read from HSE App X when opened, never kept.
+// The directory (D93, D94): the search of people, groups and rooms, a person's card, the timetable of a person, a
+// group or a room, and the rooms free in a window. Read from HSE App X when opened, never kept.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, ICONS, api, backTo, go, html, icon, mark } from "./common.js";
 import { day, kind, t } from "./i18n.js";
@@ -66,7 +66,6 @@ const role = (r) => (ROLES[r] ? t(ROLES[r]) : r);
 // the server.
 const OPENED_KEY = "infomaster.find.opened";  // the cards and timetables opened last, on this device
 const GROUP_ICON = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.9.3 5 2.7 5 5.8"/>';
-const STAR_ICON = '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>';
 const KINDS = [["", "allWord"], ["student", "studentsWord"], ["staff", "staffWord"], ["group", "groups"],
                ["room", "roomsWord"]];
 const HINTS = { "": "findHint", student: "findStudents", staff: "findStaff", group: "findGroups", room: "findRooms" };
@@ -141,10 +140,10 @@ export function StarButton({ item, onOut }) {
   const [on, toggle] = useStar(item, onOut);
   if (on === null) return null;
   return html`<button class=${"rb" + (on ? " starred" : "")} aria-pressed=${on} aria-label=${t(on ? "unstar" : "star")}
-    onClick=${toggle}>${icon(STAR_ICON)}</button>`;
+    onClick=${toggle}>${icon(ICONS.star)}</button>`;
 }
 
-export function Find({ q, kind: kindParam, onOut }) {
+export function Find({ q, kind: kindParam, show, onOut }) {
   const [typed, setTyped] = useState(q || "");
   const [query, setQuery] = useState((q || "").trim());
   const [kind, setKind] = useState(KINDS.some(([k]) => k === kindParam) ? kindParam || "" : "");
@@ -172,17 +171,31 @@ export function Find({ q, kind: kindParam, onOut }) {
   const favourites = stars ? stars.favourites : [];
   const teachers = mine ? mine.teachers : [];
 
+  // The tools menu opens the search on a section of it (D114): the search is emptied, and the section is scrolled to
+  // and focused once its list is there (the lists above it may still load).
+  useEffect(() => { if (show) { setTyped(""); setQuery(""); } }, [show]);
+  useEffect(() => {
+    const section = show && !enough ? document.getElementById("find-" + show) : null;
+    if (!section) return;
+    section.scrollIntoView({ block: "start" });
+    section.focus({ preventScroll: true });
+  }, [show, enough, stars, mine]);
+
   return html`<main class="screen flow">
-    <${Head} kicker="HSE App X" title=${t("findTitle")} />
+    <${Head} kicker=${t("tools")} title=${t("findTitle")} />
     <div class="panes"><div class="pane-a">
-    <input class="field" type="search" enterkeyhint="search" autofocus value=${typed} maxlength="100"
+    <input class="field" type="search" enterkeyhint="search" autofocus=${!show} value=${typed} maxlength="100"
       placeholder=${t(HINTS[kind])} aria-label=${t(HINTS[kind])} onInput=${(e) => type(e.target.value)} />
     <div class="lenses">${KINDS.map(([k, word]) => html`<button key=${k} class="lens"
       aria-pressed=${kind === k} onClick=${() => pickKind(k)}>${t(word)}</button>`)}</div>
     <${Failure} error=${error} />
-    ${!enough && favourites.length > 0 && html`<div class="stars">${favourites.map((f) => html`<button
+    ${!enough && (favourites.length > 0 || (show === "favourites" && stars)) && html`<section class="sect" id="find-favourites"
+      tabindex="-1"><div class="sech"><span class="lab">${t("favourites")}</span></div>
+      ${favourites.length === 0 && html`<div class="mut small">${t("noFavourites")}</div>`}
+      <div class="stars">${favourites.map((f) => html`<button
       key=${f.kind + f.id} class="star" onClick=${() => openItem(f)}><${Avatar} item=${f} size=${56} />
-      <span class="star-name">${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>`}
+      <span class="star-name">${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>
+    </section>`}
     ${!enough && html`<a class="sec wide" href="#/rooms">${icon(ROOM_ICON, 18)}${t("freeRooms")}</a>`}
     </div><div class="pane-b">
     ${!enough && opened.length > 0 && html`<section class="sect">
@@ -190,10 +203,13 @@ export function Find({ q, kind: kindParam, onOut }) {
         <button class="linkish acc small" onClick=${forget}>${t("clear")}</button></div>
       <div class="box list">${opened.map((it) => html`<${ItemRow} key=${it.kind + it.id} item=${it} />`)}</div>
     </section>`}
-    ${!enough && teachers.length > 0 && html`<section class="sect">
+    ${!enough && (teachers.length > 0 || (show === "teachers" && mine)) && html`<section class="sect" id="find-teachers"
+      tabindex="-1">
       <div class="sech"><span class="lab">${t("myTeachers")}</span></div>
-      <div class="box list">${teachers.map((p) => html`<${ItemRow} key=${p.email} item=${{ kind: "person", id: p.email,
-        title: p.name, subtitle: [p.subtitle, p.courses.join(", ")].filter(Boolean).join(" · "), photo: p.photo || "" }} />`)}</div>
+      ${teachers.length === 0 && html`<div class="mut small">${t("noTeachers")}</div>`}
+      ${teachers.length > 0 && html`<div class="box list">${teachers.map((p) => html`<${ItemRow} key=${p.email} item=${{
+        kind: "person", id: p.email, title: p.name, subtitle: [p.subtitle, p.courses.join(", ")].filter(Boolean).join(" · "),
+        photo: p.photo || "" }} />`)}</div>`}
     </section>`}
     ${!enough && !opened.length && !favourites.length && !teachers.length && html`<div class="mut small">${t("findAbout")}</div>`}
     ${!enough && mineError && mineError.status === 409 && html`<${Failure} error=${mineError} />`}
@@ -575,7 +591,7 @@ export function Rooms({ onOut }) {
   const time = sel ? `${hm(sel.from)}–${hm(sel.to)}` : "";
 
   return html`<main class="screen flow">
-    <${Head} kicker="HSE App X" title=${t("freeRooms")} />
+    <${Head} kicker=${t("tools")} title=${t("freeRooms")} />
     <${Failure} error=${stateError || dayError || ownError} />
     <div class="panes"><div class="pane-a">
     ${state && building && html`

@@ -249,12 +249,12 @@ function machineScreen(at, out, load) {
   }
 }
 
-// --- HSE App X's directory (D93, D94) ---------------------------------------------------------------------
+// --- the directory (D93, D94) -------------------------------------------------------------------------
 
 function findScreen(at, out) {
   const p = at.params;
   switch (at.path) {
-    case "/find": return html`<${Find} q=${p.get("q")} kind=${p.get("kind")} onOut=${out} />`;
+    case "/find": return html`<${Find} q=${p.get("q")} kind=${p.get("kind")} show=${p.get("show")} onOut=${out} />`;
     case "/find/person": return html`<${Person} key=${p.get("email")} email=${p.get("email")} onOut=${out} />`;
     case "/find/tt": return html`<${Timetable} key=${p.toString()} kind=${p.get("kind")} id=${p.get("id")}
       title=${p.get("title")} start=${p.get("start")} days=${p.get("days")} onOut=${out} />`;

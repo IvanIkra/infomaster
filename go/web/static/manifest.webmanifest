@@ -6,8 +6,8 @@
   "start_url": "/web/",
   "scope": "/web/",
   "display": "standalone",
-  "background_color": "#F1EBE0",
-  "theme_color": "#FBF7F0",
+  "background_color": "#1a1918",
+  "theme_color": "#1a1918",
   "share_target": {
     "action": "/web/share", "method": "POST", "enctype": "multipart/form-data",
     "params": {"title": "title", "text": "text", "url": "url",
