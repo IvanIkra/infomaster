@@ -370,13 +370,26 @@ func (s *Subjects) Delete(name string) (bool, error) {
 	return n > 0, nil
 }
 
-// Restore puts an entry back as it was, Haiku's or manual: an undo of the MCP connector (§8.5).
-func (s *Subjects) Restore(name, title, abbr string, manual bool) error {
+// Restore puts an entry back as it was, Haiku's or manual: an undo of the MCP connector (§8.5). teachers nil keeps
+// the teachers the entry has now (a journal step from before D115 has none); otherwise they come back as they were.
+func (s *Subjects) Restore(name, title, abbr string, manual bool, teachers *TeacherList) error {
 	err := inTx(s.db, func(q Querier) error {
+		kept, err := s.With(q).Teachers(name)
+		if err != nil {
+			return err
+		}
+		if teachers != nil {
+			kept = *teachers
+		}
 		if _, err := q.Exec("delete from subjects where name = ?", Clean(name)); err != nil {
 			return err
 		}
-		return putIn(q, Clean(name), title, abbr, manual)
+		if err := putIn(q, Clean(name), title, abbr, manual); err != nil {
+			return err
+		}
+		_, err = q.Exec("update subjects set teachers = ?, teachers_manual = ? where name = ?",
+			encodeTeachers(kept.List), kept.Manual, Clean(name))
+		return err
 	})
 	if err != nil {
 		return err

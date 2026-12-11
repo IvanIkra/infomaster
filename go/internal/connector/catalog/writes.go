@@ -16,6 +16,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/processing/events"
 	"github.com/IvanIkra/infomaster/go/internal/processing/grades"
 	"github.com/IvanIkra/infomaster/go/internal/processing/schedule"
+	"github.com/IvanIkra/infomaster/go/internal/processing/subjects"
 	"github.com/IvanIkra/infomaster/go/internal/processing/todo"
 	"github.com/IvanIkra/infomaster/go/internal/pyjson"
 	"github.com/IvanIkra/infomaster/go/internal/pytext"
@@ -852,25 +853,51 @@ func (c *Catalog) updateChatSettings(t *tools.Context, args map[string]any) (too
 		Summary: "Chat «" + chat.Title + "»: " + changes(args, names), Undo: steps(undo)}, nil
 }
 
+// courseUndo is the step that puts a dictionary entry back as it was, its teachers (D115) too.
+func courseUndo(name string, before *subjects.Subject, teachers subjects.TeacherList) tools.Step {
+	list := make([]any, 0, len(teachers.List))
+	for _, t := range teachers.List {
+		list = append(list, map[string]any{"name": t.Name, "role": t.Role, "email": t.Email})
+	}
+	return step("_restore_course", "name", name, "title", before.Title, "abbr", before.Abbr, "manual", before.Manual,
+		"teachers", list, "teachers_manual", teachers.Manual)
+}
+
 func (c *Catalog) setCourse(t *tools.Context, args map[string]any) (tools.Output, error) {
 	dictionary := c.A.Services.Subjects
 	before, err := dictionary.Get(str(args, "name"))
 	if err != nil {
 		return tools.Output{}, err
 	}
-	entry, err := c.object(c.A.PutSubject(ctxOf(t), map[string]any{"name": args["name"], "title": args["title"],
-		"abbr": args["abbr"]}))
+	beforeTeachers, err := dictionary.Teachers(str(args, "name"))
+	if err != nil {
+		return tools.Output{}, err
+	}
+	body := map[string]any{"name": args["name"]}
+	for _, key := range []string{"title", "abbr", "teachers"} {
+		if value, ok := args[key]; ok {
+			body[key] = value
+		}
+	}
+	if _, ok := args["teachers"]; !ok && (args["title"] == nil || args["abbr"] == nil) {
+		return tools.Output{}, refuse("give the title and the abbreviation, or the teachers")
+	}
+	entry, err := c.object(c.A.PutSubject(ctxOf(t), body))
 	if err != nil {
 		return tools.Output{}, err
 	}
 	name := entry.Get("name")
 	undo := step("delete_course", "name", name)
 	if before != nil {
-		undo = step("_restore_course", "name", name, "title", before.Title, "abbr", before.Abbr,
-			"manual", before.Manual)
+		undo = courseUndo(actions.PyStr(name), before, beforeTeachers)
 	}
-	return tools.Output{Data: entry, Summary: "Dictionary: «" + actions.PyStr(name) + "» → " +
-		actions.PyStr(entry.Get("title")) + " (" + actions.PyStr(entry.Get("abbr")) + ")", Undo: steps(undo)}, nil
+	summary := "Dictionary: «" + actions.PyStr(name) + "» → " + actions.PyStr(entry.Get("title")) + " (" +
+		actions.PyStr(entry.Get("abbr")) + ")"
+	if _, ok := args["teachers"]; ok {
+		list, _ := entry.Get("teachers").([]any)
+		summary += fmt.Sprintf(", %d teacher(s)", len(list))
+	}
+	return tools.Output{Data: entry, Summary: summary, Undo: steps(undo)}, nil
 }
 
 func (c *Catalog) deleteCourse(t *tools.Context, args map[string]any) (tools.Output, error) {
@@ -879,13 +906,16 @@ func (c *Catalog) deleteCourse(t *tools.Context, args map[string]any) (tools.Out
 	if err != nil {
 		return tools.Output{}, err
 	}
+	teachers, err := c.A.Services.Subjects.Teachers(name)
+	if err != nil {
+		return tools.Output{}, err
+	}
 	if _, err := c.call(c.A.DeleteSubject(ctxOf(t), map[string]any{"name": name})); err != nil {
 		return tools.Output{}, err
 	}
 	out := tools.Output{Data: httpx.Object{{Key: "deleted", Value: name}}, Summary: "Dictionary: deleted «" + name + "»"}
 	if before != nil {
-		out.Undo = steps(step("_restore_course", "name", name, "title", before.Title, "abbr", before.Abbr,
-			"manual", before.Manual))
+		out.Undo = steps(courseUndo(name, before, teachers))
 	}
 	return out, nil
 }
@@ -915,8 +945,17 @@ func (c *Catalog) archiveCourse(_ *tools.Context, args map[string]any) (tools.Ou
 
 func (c *Catalog) restoreCourse(_ *tools.Context, args map[string]any) (tools.Output, error) {
 	manual, _ := args["manual"].(bool)
+	var teachers *subjects.TeacherList // an older journal step has none: the entry keeps its teachers
+	if raw, ok := args["teachers"]; ok {
+		list, err := subjects.ParseTeachers(raw)
+		if err != nil {
+			return tools.Output{}, err
+		}
+		kept, _ := args["teachers_manual"].(bool)
+		teachers = &subjects.TeacherList{List: list, Manual: kept}
+	}
 	return tools.Output{}, c.A.Services.Subjects.Restore(str(args, "name"), str(args, "title"), str(args, "abbr"),
-		manual)
+		manual, teachers)
 }
 
 // --- writes: settings ---------------------------------------------------------------------------

@@ -168,10 +168,19 @@ func (a *Actions) Subjects(_ context.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	teachers, err := a.Services.Subjects.AllTeachers()
+	if err != nil {
+		return nil, err
+	}
 	entries := []httpx.Object{}
 	for _, s := range all {
+		list := teachers[s.Name]
+		if list.List == nil {
+			list.List = []subjects.Teacher{}
+		}
 		entries = append(entries, httpx.Object{{Key: "name", Value: s.Name}, {Key: "title", Value: s.Title},
-			{Key: "abbr", Value: s.Abbr}, {Key: "manual", Value: s.Manual}})
+			{Key: "abbr", Value: s.Abbr}, {Key: "manual", Value: s.Manual}, {Key: "teachers", Value: list.List},
+			{Key: "teachers_manual", Value: list.Manual}})
 	}
 	var failure any
 	if text := a.Services.Subjects.LastError(); text != "" {
@@ -186,17 +195,61 @@ func text(body map[string]any, key string) string {
 	return value
 }
 
-// PutSubject adds or changes an entry by hand: {name, title, abbr}; it becomes manual.
+// PutSubject adds or changes an entry by hand: {name, title, abbr}; it becomes manual. teachers (D115) replaces the
+// course's list of teachers: a list is the owner's, [] gives it back to the fill from the timetable. With teachers
+// and neither title nor abbr, the entry itself stays as it is.
 func (a *Actions) PutSubject(_ context.Context, body map[string]any) (any, error) {
-	entry, err := a.Services.Subjects.SetManual(text(body, "name"), text(body, "title"), text(body, "abbr"))
-	var refused *subjects.Error
-	if errors.As(err, &refused) {
-		return nil, httpx.BadRequest(i18n.Reason(err, a.Lang()))
+	refuse := func(err error) error {
+		var refused *subjects.Error
+		if errors.As(err, &refused) {
+			return httpx.BadRequest(i18n.Reason(err, a.Lang()))
+		}
+		return err
 	}
+	dictionary := a.Services.Subjects
+	var list []subjects.Teacher
+	_, withTeachers := body["teachers"]
+	if withTeachers {
+		var err error
+		if list, err = subjects.ParseTeachers(body["teachers"]); err != nil {
+			return nil, refuse(err)
+		}
+	}
+	name := text(body, "name")
+	var entry subjects.Entry
+	if withTeachers && body["title"] == nil && body["abbr"] == nil {
+		known, err := dictionary.Get(name)
+		if err != nil {
+			return nil, err
+		}
+		if known == nil {
+			return nil, httpx.BadRequest(i18n.Tr(a.Lang(), "no such course in the dictionary: give its title and abbr",
+				"такого курса нет в словаре: укажите название и сокращение"))
+		}
+		entry = subjects.Entry{Name: subjects.Clean(name), Title: known.Title, Abbr: known.Abbr, Manual: known.Manual}
+	} else {
+		var err error
+		if entry, err = dictionary.SetManual(name, text(body, "title"), text(body, "abbr")); err != nil {
+			return nil, refuse(err)
+		}
+	}
+	if withTeachers {
+		if err := dictionary.SetTeachers(entry.Name, list); err != nil {
+			return nil, refuse(err)
+		}
+	}
+	now, err := dictionary.Teachers(entry.Name)
 	if err != nil {
 		return nil, err
 	}
-	return entry, nil
+	return subjectAnswer{Entry: entry, Teachers: now.List, TeachersManual: now.Manual}, nil
+}
+
+// subjectAnswer is an entry with its teachers (D115).
+type subjectAnswer struct {
+	subjects.Entry
+	Teachers       []subjects.Teacher `json:"teachers"`
+	TeachersManual bool               `json:"teachers_manual"`
 }
 
 // DeleteSubject drops an entry: {name}. Haiku names the course again when a source brings it next time.

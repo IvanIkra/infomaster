@@ -211,11 +211,12 @@ func TestActionsSubjects(t *testing.T) {
 
 	body := f.get("/subjects").json(t)
 	equal(t, body["subjects"], []any{map[string]any{"name": "Алгебра", "title": "Algebra", "abbr": "Alg",
-		"manual": false}})
+		"manual": false, "teachers": []any{}, "teachers_manual": false}})
 	equal(t, []any{body["error"], body["title_chars"], body["abbr_chars"]}, []any{nil, 13.0, 6.0})
 
 	saved := f.put("/subjects", map[string]any{"name": "Алгебра", "title": "Linear Alg", "abbr": "LA"})
-	equal(t, saved.json(t), map[string]any{"name": "Алгебра", "title": "Linear Alg", "abbr": "LA", "manual": true})
+	equal(t, saved.json(t), map[string]any{"name": "Алгебра", "title": "Linear Alg", "abbr": "LA", "manual": true,
+		"teachers": []any{}, "teachers_manual": false})
 	for _, bad := range []map[string]any{{"name": "", "title": "X", "abbr": "X"},
 		{"name": "Матан", "title": "Calculus", "abbr": "Calculus"}, {"name": "Матан", "title": "", "abbr": "C"},
 		{"name": "Матан", "title": 5, "abbr": "C"}} {
@@ -224,6 +225,23 @@ func TestActionsSubjects(t *testing.T) {
 	check(t, strings.Contains(f.put("/subjects", map[string]any{"name": "Матан", "title": "Calculus",
 		"abbr": "Calculus"}).text(), "the abbreviation"), "abbreviation")
 	equal(t, f.put("/subjects", "[").status, 400)
+
+	// The teachers (D115): alone they leave the entry as it is; a bad list changes nothing; [] gives them back.
+	people := []any{map[string]any{"name": "Ivan Testov", "role": "lecture", "email": "itestov@example.edu"},
+		map[string]any{"name": "Maria Probnaya"}}
+	withTeachers := f.put("/subjects", map[string]any{"name": "Алгебра", "teachers": people}).json(t)
+	equal(t, []any{withTeachers["title"], withTeachers["manual"], withTeachers["teachers_manual"]},
+		[]any{"Linear Alg", true, true})
+	equal(t, withTeachers["teachers"], []any{map[string]any{"name": "Ivan Testov", "role": "lecture",
+		"email": "itestov@example.edu"}, map[string]any{"name": "Maria Probnaya"}})
+	for _, bad := range []map[string]any{{"name": "Алгебра", "teachers": "Ivan"},
+		{"name": "Алгебра", "teachers": []any{map[string]any{"name": " "}}},
+		{"name": "Алгебра", "teachers": []any{map[string]any{"name": "X", "role": "boss"}}},
+		{"name": "Нет такого", "teachers": people}} {
+		equal(t, f.put("/subjects", bad).status, 400)
+	}
+	equal(t, must(sub.Teachers("Алгебра")).List[0].Name, "Ivan Testov")
+	equal(t, f.put("/subjects", map[string]any{"name": "Алгебра", "teachers": []any{}}).json(t)["teachers_manual"], false)
 
 	noErr(t, sub.TryResolve(context.Background(), []string{"Алгебра"}, "test"))
 	equal(t, must(sub.Get("Алгебра")).Title, "Linear Alg") // Haiku is not asked about a manual entry

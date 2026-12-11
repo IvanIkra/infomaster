@@ -116,7 +116,9 @@ create table if not exists subjects (   -- the course dictionary, one for everyt
     name text primary key,      -- as a source gives it, cleaned
     title text not null,        -- short English: the timetable, the iCal feed
     abbr text not null,         -- at most 6 characters: the prefix of deadline labels
-    manual integer not null default 0  -- set by the owner (D3): Haiku never overwrites it
+    manual integer not null default 0,  -- set by the owner (D3): Haiku never overwrites it
+    teachers text not null default '[]',        -- JSON [{name, role, email}]: who teaches the course (D115)
+    teachers_manual integer not null default 0  -- the list is the owner's: the HSE App X fill leaves it alone
 );
 create table if not exists classes (    -- the RUZ timetable (§5.2, §4.2): the current feed and the past classes
     id integer primary key,     -- c<id> in the batch prompt
