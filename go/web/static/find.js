@@ -107,6 +107,17 @@ export function openItem(item) {
   else go("/find/tt", { kind: item.kind, id: item.id, title: item.title });
 }
 
+// A teacher of a course (D115): their card opens when the email is known, else the name stands alone.
+export function TeacherRow({ teacher }) {
+  const item = { kind: "person", id: teacher.email || "", title: teacher.name, subtitle: "", photo: "" };
+  const role = teacher.role === "lecture" ? t("roleLecture") : teacher.role === "seminar" ? t("roleSeminar") : "";
+  const body = html`<span class="who"><${Avatar} item=${item} />
+    <span style="min-width:0"><b>${teacher.name}</b>${role && html`<div class="mut small">${role}</div>`}</span></span>`;
+  return teacher.email
+    ? html`<button class="row pick" onClick=${() => openItem(item)}>${body}</button>`
+    : html`<div class="row pick" style="cursor:default">${body}</div>`;
+}
+
 function ItemRow({ item }) {
   return html`<button class="row pick" onClick=${() => openItem(item)}>
     <span class="who"><${Avatar} item=${item} />

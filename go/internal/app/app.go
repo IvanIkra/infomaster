@@ -331,6 +331,7 @@ func (s *Service) build(options Options) error {
 	s.Schedule.OnMidterms = s.publishMidterms
 	s.HseApp.OnPoll = func(ctx context.Context, active, done []hseapp.Raw) error {
 		_, err := s.HseAppDeadlines.AfterPoll(ctx, active, done)
+		s.syncTeachers(ctx)
 		return err
 	}
 	s.HseApp.Notify = s.hseappNotice
@@ -537,6 +538,14 @@ func (s *Service) hseappChanged(_ context.Context, first bool) error {
 	}
 	s.refreshDeadlines()
 	return nil
+}
+
+// syncTeachers fills the courses' teachers from the owner's HSE App X timetable (D115): at most once a day, after a
+// good poll; a failure waits for the next poll and an hour.
+func (s *Service) syncTeachers(ctx context.Context) {
+	if _, err := s.Directory.SyncTeachers(ctx, s.Subjects); err != nil && !directory.IsNoLogin(err) {
+		slog.Warn("reading the teachers from the timetable failed", "err", err)
+	}
 }
 
 // dictionaryChanged is Subjects.OnManual: the Midterms take the new abbr now, not at the next RUZ poll; the list

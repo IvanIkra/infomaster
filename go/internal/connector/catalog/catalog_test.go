@@ -459,6 +459,30 @@ func TestUndoEventsAndSettings(t *testing.T) {
 	f.undoLast()
 	equal(t, must(sub.Get("Алгебра")).Abbr, "Alg")
 
+	// The teachers of a course (D115): alone they leave the entry as it is; undo brings the old list back.
+	lecturer := map[string]any{"name": "Ivan Testov", "role": "lecture", "email": "itestov@example.edu"}
+	noErr(t, sub.Put("Алгебра", "Algebra", "Alg", false))
+	_, err = sub.ApplyTeachers(map[string][]subjects.Teacher{"Алгебра": {{Name: "From Timetable"}}})
+	noErr(t, err)
+	f.data("set_course", map[string]any{"name": "Алгебра", "teachers": []any{lecturer}})
+	got := must(sub.Teachers("Алгебра"))
+	equal(t, []any{got.Manual, got.List[0].Email, must(sub.Get("Алгебра")).Manual}, []any{true, "itestov@example.edu", false})
+	entry := obj(list(f.data("list_courses", nil)["subjects"])[0])
+	equal(t, entry["teachers_manual"], true)
+	f.undoLast()
+	got = must(sub.Teachers("Алгебра"))
+	equal(t, []any{got.Manual, got.List[0].Name}, []any{false, "From Timetable"})
+	f.data("set_course", map[string]any{"name": "Алгебра", "teachers": []any{lecturer}})
+	f.data("delete_course", map[string]any{"name": "Алгебра"}) // a deleted entry comes back with its teachers
+	f.undoLast()
+	got = must(sub.Teachers("Алгебра"))
+	equal(t, []any{got.Manual, got.List[0].Name}, []any{true, "Ivan Testov"})
+	f.data("set_course", map[string]any{"name": "Алгебра", "teachers": []any{}}) // back to the automatic fill
+	equal(t, must(sub.Teachers("Алгебра")).Manual, false)
+	f.refused("set_course", map[string]any{"name": "Алгебра", "teachers": []any{map[string]any{"role": "lecture"}}})
+	f.refused("set_course", map[string]any{"name": "Алгебра"}) // nothing to set
+	noErr(t, sub.SetTeachers("Алгебра", nil))
+
 	f.data("update_notifications", map[string]any{"kinds": []any{"deadlines"}, "quiet": ""})
 	equal(t, must(f.conn.Changes.Recent(1, ""))[0].Summary, "Notifications: kinds → deadlines, quiet → none")
 	f.undoLast()

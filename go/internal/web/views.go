@@ -1277,9 +1277,29 @@ func (d *Data) Course(key string) (httpx.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	teachers, err := d.teachers(key, names)
+	if err != nil {
+		return nil, err
+	}
 	return httpx.Object{{Key: "key", Value: key}, {Key: "title", Value: title}, {Key: "next", Value: next},
 		{Key: "grades", Value: gradesView}, {Key: "documents", Value: documents}, {Key: "materials", Value: materials},
-		{Key: "sheets", Value: sheets}, {Key: "archived", Value: archived[key]}}, nil
+		{Key: "sheets", Value: sheets}, {Key: "archived", Value: archived[key]}, {Key: "teachers", Value: teachers}}, nil
+}
+
+// teachers are the teachers of a course's lens (D115): by every name the course goes by in the dictionary, the
+// timetable's too. The owner's lists win over the fill from HSE App X; each person is there once.
+func (d *Data) teachers(key string, names []string) ([]subjects.Teacher, error) {
+	all, err := d.Schedule.Subjects.All()
+	if err != nil {
+		return nil, err
+	}
+	names = slices.Clone(names)
+	for _, n := range all {
+		if n.Abbr == key && !slices.Contains(names, n.Name) {
+			names = append(names, n.Name)
+		}
+	}
+	return d.Schedule.Subjects.OfCourse(names)
 }
 
 func (d *Data) documents(names []string) ([]httpx.Object, error) {

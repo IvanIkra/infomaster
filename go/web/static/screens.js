@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, CHANGED, ICONS, WIDE, act, api, changed, go, html, icon, mark, toast, useMedia } from "./common.js";
 import { day, kind, moscowToday, t, today } from "./i18n.js";
 import { EntryFix } from "./fixes.js";
+import { TeacherRow } from "./find.js";
 
 const hm = (iso) => iso.slice(11, 16);
 const dateOf = (iso) => iso.slice(0, 10);
@@ -264,6 +265,10 @@ function CourseHead({ info, todayIso }) {
       ${shelf("grades", t("grades"), g.count ? t("worksN", { n: g.count }) : t("noGrades"), g.new)}
       ${shelf("raw", t("raw"), t("rawN", { n: info.materials.count }), info.materials.new)}
     </div>
+    ${info.teachers && info.teachers.length > 0 && html`<section class="stack" style="gap:8px">
+      <h2>${t("teachers")}</h2>
+      <div class="box list">${info.teachers.map((p) => html`<${TeacherRow} key=${p.email || p.name} teacher=${p} />`)}</div>
+    </section>`}
     <${ArchiveButton} info=${info} />
   </div>`;
 }

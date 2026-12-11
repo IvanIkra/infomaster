@@ -46,7 +46,7 @@ func tabloDB(t *testing.T) string {
 			('Prog  HW 1b', '2026-10-28', 'study'), ('Long gone', '2026-08-01', 'study'), ('Odd', '2026-10-25', 'fun')`,
 		`insert into hidden_deadlines values('` + todo.UID(hiddenOne) + `', 'tg', 'Calc', 'Calc HW 3', '2026-10-22'),
 			('hseapp-0000000000', 'hseapp', null, 'Old HW', '2026-07-01')`,
-		`insert into subjects values('Дискретная математика', 'Discrete Math', 'DM', 1), ('Алгебра', 'Algebra', 'Alg', 1),
+		`insert into subjects(name, title, abbr, manual) values('Дискретная математика', 'Discrete Math', 'DM', 1), ('Алгебра', 'Algebra', 'Alg', 1),
 			('Математический анализ', 'Calculus', 'Calc', 0), ('История', 'History', 'TooLongAbbr', 1)`} {
 		must(db.Exec(q))
 	}
@@ -61,8 +61,8 @@ func open(t *testing.T) *store.Store {
 
 func TestImport(t *testing.T) {
 	s := open(t)
-	must(s.DB.Exec("insert into subjects values('Алгебра', 'Linear Algebra', 'LA', 1)"))        // set here: wins
-	must(s.DB.Exec("insert into subjects values('Дискретная математика', 'Discrete', 'D', 0)")) // Haiku's
+	must(s.DB.Exec("insert into subjects(name, title, abbr, manual) values('Алгебра', 'Linear Algebra', 'LA', 1)"))        // set here: wins
+	must(s.DB.Exec("insert into subjects(name, title, abbr, manual) values('Дискретная математика', 'Discrete', 'D', 0)")) // Haiku's
 	must(0, s.PutJSON(outputs.ShownKey, []outputs.Entry{{Ref: "dl:1", Title: "Calc HW 3", Due: "2026-10-22",
 		Source: "tg", Course: course("Calc")}}))
 	source := must(Open(tabloDB(t)))

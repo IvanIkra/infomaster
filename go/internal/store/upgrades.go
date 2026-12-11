@@ -20,4 +20,6 @@ var upgrades = [][3]string{
 	{"sheets", "caption", "text"},
 	{"classes", "building", "text not null default ''"},
 	{"deadlines", "submit", "text"},
+	{"subjects", "teachers", "text not null default '[]'"},
+	{"subjects", "teachers_manual", "integer not null default 0"},
 }
