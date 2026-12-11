@@ -725,6 +725,55 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D118. PDF pages as images for Claude, 11.12.2026.** A scan or a page of formulas has no readable PDF text, and
+  the connector could not give a page as a picture. The sandboxed TeX builder (D84) now also draws pages: `POST
+  /render?from=N&to=M` runs `mutool draw` (Alpine's `mupdf-tools`, added once with `ADD="mupdf-tools"
+  scripts/tex-image.sh`) at 130 dpi, at most 1600 px a side, PNG or, for photographic pages, JPEG made in Go. Limits:
+  4 pages a call, a 64 MB PDF, 2 MB a picture (drawn again at 100, then 72 dpi), 8 MB a call, 30 s; renders have a
+  lock of their own, so one does not wait behind a build. The service never opens a PDF with a C renderer (D79): it
+  only counts the pages with its own reader. `get_sheet`, `get_material` and `get_document` take `pages` ("3",
+  "2-3") and attach the pictures with the page count; without the builder, or if it cannot draw, the call still
+  gives the text, and `page_images` says why.
+- **D117. The file of a chat message on request, 11.12.2026.** Claude twice could not get a file posted in a study
+  chat (a lab's archive, an exam's questions): the twin downloaded only the PDFs and images the batches read.
+  `get_message` now tells a message's files (kind, name, type, size), and `get_message_file` has the twin download
+  the file of a message of a chat it reads, of any type, when asked and never ahead: within `MESSAGE_FILE_MB` (50 by
+  default), four minutes, two downloads at once, kept in `files` (a PDF and an image as the batches keep them,
+  anything else as bytes under its hash) and given by a signed link, which serves only the safe types inline. An
+  image within the inline limit comes inline, a PDF with its first page, a zip with its directory's listing:
+  nothing is extracted, unsafe names are flagged, a declared size over 2 GB is warned of. `add_message_file_to_library`
+  takes it into the library with its undo. A letter's file is given only when it is its first PDF, kept when the
+  letter came: the mailbox is not asked again.
+- **D116. The owner's own solutions and a study profile, 11.12.2026.** A solution is a library material of kind
+  `solution` with `sheet_id`, `deadline_uid` and `problems` (`materials` columns, so the material tools, the journal
+  and the undo apply unchanged), added only through the connector (`add_material`, the upload by the usual signed
+  link): no web upload, no bot flow. It names the sheet (any version) or the deadline it solves; it is made
+  `processed`, so it is never raw material for the knowledge base. `get_sheet` lists `my_solutions` for Claude to read
+  before helping with a defence, and the sheet's card in the web app shows them read-only. The study profile
+  (`study_profile`: group, subgroup, and per course the variant and the problems the group solves) is a general
+  setting, set by `update_general_settings` with an undo; it comes with `get_cheatsheet`, `get_sheet`, a sheet's
+  `before_solving` and the batches' prompt.
+- **D115. The teachers of a course, 11.12.2026.** A dictionary entry keeps a list of teachers: name, role (lecture or
+  seminar) and the email when known, with `teachers_manual` beside `manual`. The owner's HSE App X timetable, two
+  weeks back and ahead, fills it at most once a day, after the poll; a course with no class in the window keeps its
+  list. A list set by `set_course` (`teachers`) is never overwritten; `[]` hands the course back to the fill; the
+  undo steps carry the old list. The course's screen lists the teachers and opens a person's card when the email is
+  known.
+- **D114. One tools menu and a dark palette, 11.12.2026.** The owner moved to infomaster as their main app and HSE
+  App X stopped being the model to copy: it stays a source of data. The header's magnifier became a tools button with
+  a dropdown (search, free rooms, my teachers, favourites, and the work handed in, D113); the sidebar (D112) renders
+  the same list (`tools.js`), and the UI no longer says «HSE App X» on these tools. The web app is dark only, in the
+  palette of the owner's other app (homedash): no light theme, `color-scheme: dark`, the theme and manifest colours
+  and the iOS status bar follow; the fonts, radii and layout are unchanged. The app's icons keep their old colours.
+- **D113. Study data kept for good; the work handed in, 11.12.2026.** Amends D29. The owner no longer marks anything
+  done in HSE App X, so infomaster holds the status itself, and «everything important is kept for long». The messages
+  and files of study chats and every letter are kept for good; other chats keep the 14 days. Own deadlines are no
+  longer deleted past their date. Work handed in has its own table (`handed_in`: the deadline's identity, when it was
+  marked, the owner's note), never pruned, filled once from the old hidden rows with reason done: it leaves the feed,
+  the lists, the reminders and the pushes, an HSE App X deadline the owner never closes there too. The connector has
+  `mark_handed_in`, `unmark_handed_in` and `list_handed_in`; `hide_deadline` with reason done marks it; the web app's
+  and the glasses' «done» do the same, journaled with undo. The web app's «Handed in» screen (the tools menu and
+  «Machine») lists it and takes a mark off.
 - **D112. The iPad on its side and the laptop use the whole width, 06.12.2026.** D111 only made the phone's column
   wider, and the owner pointed at the empty space on both sides. From 1024 px the app is laid out as a tablet's or a
   desktop's: a sidebar on the left (the views, the courses, the tools, «Add») instead of the phone's bar, chips and

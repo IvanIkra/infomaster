@@ -744,7 +744,7 @@ port, the client in `web/static/`.
 
 **Client.** Plain ES modules and an import map, no build: Preact and its hooks and htm in `static/vendor/` (with
 their licences), Lora and Nunito Sans in `static/fonts/` (Latin and Cyrillic subsets, SIL OFL), the look «Paper» in
-`app.css` with light and dark colours after the system, both languages in `i18n.js` (D41). The service worker
+`app.css`, dark only since D114 (the palette of the owner's homedash), both languages in `i18n.js` (D41). The service worker
 (`/web/sw.js`, scope `/web/`) fetches the app's own files from the network first and falls back to its cache, so an
 update shows on the next start and the app opens without a connection; `/web/api` is never cached. The manifest
 makes it installable; on iOS, notifications need the app on the Home Screen, and the app says so (an iPad, which
@@ -761,6 +761,12 @@ place; the feed is two columns (what is now, late and to check, or a course's le
 docked, and from 1600 px always; the search and the free rooms are two panes (what is asked, what is found), and
 «Machine», the news, a timetable and the lists of found rooms and people flow in columns. A mouse gets hover on rows
 and buttons; the iPad's touch does not. The widths are variables of `app.css` (`--w`, `--pad`, `--side`, `--dock`).
+
+**Tools and the work handed in** (D113, D114, D115). One button in the feed's header opens infomaster's tools
+(`tools.js`): the search of people, groups and rooms, the free rooms, my teachers, the favourites and «Handed in»
+(`#/handed-in`, `GET /web/api/fix/handed-in`, `POST /web/api/fix/handed-in/unmark`); the sidebar shows the same list.
+A deadline's «done» marks it handed in (`mark_handed_in`): it leaves the feed and stays on that screen for good. A
+course's screen lists its teachers (D115); a sheet's card on the shelves shows the owner's own solutions (D116).
 
 **Login** (`web/auth.py`). Only the owner:
 
@@ -1292,7 +1298,7 @@ own; Claude is an optional door, not the brain (D53).
     - 20.4 the iPad on its side and the laptop as a three-pane app (06.12.2026, D112): a sidebar, the screen, a card
       docked on the right; the search and the free rooms in two panes, «Machine» and the news in columns.
     - next, proposed: the final grades (`/v2/grades`), the notifications' feed of HSE App X as a source of news, the
-      timetable from the API instead of the iCal link, and a deadline done in infomaster done in HSE App X too.
+      timetable from the API instead of the iCal link. Since D114, HSE App X is a source of data, not the model.
 - Stage 21: the Even Hub plugin for the glasses (05.12.2026): the stock Even app 2.5.0 shows dashboard widgets and
   notifications of plugins, so infomaster's own part for the glasses is one plugin (the classes are in the stock
   calendar through the iCal feed). The plugin's package lives in `evenhub/` of this repository.
@@ -1325,6 +1331,13 @@ own; Claude is an optional door, not the brain (D53).
       cut by a pixel; plugin 0.4.1.
     - 21.9 the main screen's swipes taken by an empty container, so the date no longer scrolls (07.12.2026, D111);
       plugin 0.4.2.
+- Stage 22: infomaster as the owner's main app (11.12.2026), from the owner's notes: the work handed in kept in
+  infomaster and the study data kept for good (D113); one tools menu and the dark palette of homedash (D114); the
+  teachers of a course (D115); the owner's solutions and a study profile through the connector (D116); the file of a
+  chat message on request (D117); PDF pages as images through the TeX builder (D118). In `main`, not deployed: the
+  database gets new tables and columns (a copy first), and the builder needs `mupdf-tools`
+  (`ADD="mupdf-tools" scripts/tex-image.sh`). Not tried on the phone. Proposed later: the owner's own Telegram and mail
+  and messages sent for them after a yes on a draft, with a security review of their own.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

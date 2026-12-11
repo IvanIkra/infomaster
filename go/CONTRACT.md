@@ -914,11 +914,13 @@ not journaled (nj).
 | get_status | read | |
 | list_deadlines | read | |
 | list_hidden_deadlines | read | |
+| list_handed_in | read | Go only (D113) |
 | get_timetable | read | |
 | search_people, get_hse_timetable, find_free_rooms | read | the directory; Go only (D93, D94) |
 | list_news | read | |
 | search_messages | read | |
 | get_message | read | |
+| get_message_file | read | the files of messages; Go only (D117) |
 | list_chats | read | |
 | list_chat_senders | read | |
 | list_courses | read | |
@@ -929,6 +931,7 @@ not journaled (nj).
 | add_deadline | W | |
 | edit_deadline | W d | |
 | hide_deadline | W d | |
+| mark_handed_in, unmark_handed_in | W | Go only (D113): `handed_in`, kept for good |
 | confirm_deadline_date | W | |
 | set_deadline_course | W | |
 | delete_deadline | W d | |
@@ -954,6 +957,7 @@ not journaled (nj).
 | list_library, list_materials, get_material, list_classes, list_documents, get_cheatsheet, get_guide, get_document | read (order in the source: list_library, list_materials, get_material, list_classes, list_documents, get_document, get_cheatsheet, get_guide; get_guide is Go's own, D83) |
 | build_document_version | W, not journaled (Go's own, D84: the PDF by the TeX builder of TEX_URL) |
 | add_material | W |
+| add_message_file_to_library | W | the files of messages; Go only (D117) |
 | sort_material | W d i |
 | update_material | W d i |
 | remove_material | W d |
