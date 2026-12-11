@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/IvanIkra/infomaster/go/internal/collectors/files"
 	"github.com/IvanIkra/infomaster/go/internal/collectors/hseapp"
 	"github.com/IvanIkra/infomaster/go/internal/collectors/inbox"
 	"github.com/IvanIkra/infomaster/go/internal/collectors/telegram"
@@ -98,6 +99,7 @@ type Services struct {
 	Reminders    *reminders.Reminders
 	Library      *library.Library // with Links: the library's signed links and the connector's library tools
 	Links        *links.Links
+	Files        *files.Files // the files of chat messages Claude asks for (D117); nil: none
 }
 
 // Actions are the owner's actions over the services.

@@ -58,6 +58,7 @@ type Env struct {
 	MailPassword         string
 	MailHost             string
 	MailPort             int
+	MessageFileMB        int    // the biggest file of a chat message Claude may ask for, in MB (D117); 0: 50
 	TexURL               string // optional: the TeX builder (D84); without it a PDF is built where Claude runs
 }
 
@@ -102,11 +103,14 @@ func FromEnviron(get func(string) string) (Env, error) {
 	}{
 		{"TG_API_ID", "api_id", &env.APIID}, {"TG_OWNER_ID", "owner_id", &env.OwnerID},
 		{"HTTP_PUBLIC_PORT", "public_port", &env.PublicPort}, {"HTTP_INTERNAL_PORT", "internal_port", &env.InternalPort},
-		{"MAIL_PORT", "mail_port", &env.MailPort},
+		{"MAIL_PORT", "mail_port", &env.MailPort}, {"MESSAGE_FILE_MB", "message_file_mb", &env.MessageFileMB},
 	} {
 		if err := integer(f.name, f.field, f.out); err != nil {
 			return env, err
 		}
+	}
+	if env.MessageFileMB < 0 || env.MessageFileMB > 500 {
+		return env, &Error{"MESSAGE_FILE_MB must be between 1 and 500"}
 	}
 	env.APIHash, env.BotToken, env.APIToken = val("TG_API_HASH"), val("TG_BOT_TOKEN"), val("API_TOKEN")
 	env.MailUser, env.MailPassword = val("MAIL_USER"), val("MAIL_PASSWORD")

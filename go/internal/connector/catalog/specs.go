@@ -282,6 +282,14 @@ var specs = []spec{
 		description: "Delete a published document of the knowledge base (a book, a lecture, a seminar, a cheat sheet) with all its versions: it is listed nowhere and its links stop working. The owner can bring it back for 30 days, unless a new one of the same course, kind and class is made meanwhile. The guide is not deleted: publish a new version of it.",
 		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"doc_id\": {\"type\": \"integer\", \"description\": \"from list_documents: documents[].id\"}}, \"required\": [\"doc_id\"], \"additionalProperties\": false}"),
 		write:       true, destructive: true, idempotent: false, journal: true},
+	{name: "get_message_file", part: "catalog", title: "File of a message",
+		description: "The file of a chat message, fetched from Telegram by the twin now, when get_message or search_messages shows the message has one (files, file_details): any type, up to 50 MB by default, only of a chat the twin reads and a message it stored. Gives download_url, a signed link of 24 hours (Claude Code: curl -o <file> '<download_url>'), name, size and type; a photo or picture of at most 3.75 MB inline as an image (image: false leaves it out); a PDF's page count and first page; a zip's entries (names and declared sizes: nothing is unpacked). A letter (chat_id 0) gives its first PDF only. add_message_file_to_library puts the file in the library.",
+		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"chat_id\": {\"type\": \"integer\", \"description\": \"0 for a letter\"}, \"msg_id\": {\"type\": \"integer\"}, \"image\": {\"type\": \"boolean\"}}, \"required\": [\"chat_id\", \"msg_id\"], \"additionalProperties\": false}"),
+		write:       false, destructive: true, idempotent: true, journal: true},
+	{name: "add_message_file_to_library", part: "library", title: "Take a message's file into the library",
+		description: "Take the file of a chat message (get_message_file) into the library as a raw item, in a course and class if you name them, else in the inbox: get_material then reads it and gives its link for good, not for 24 hours. A message is taken once. The owner can undo it.",
+		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"chat_id\": {\"type\": \"integer\", \"description\": \"0 for a letter\"}, \"msg_id\": {\"type\": \"integer\"}, \"course\": {\"type\": \"string\", \"description\": \"the course as list_library names it; another name of it (a chat's) is mapped\"}, \"class_uid\": {\"type\": \"string\", \"description\": \"a RUZ class of the course, from list_classes\"}, \"title\": {\"type\": \"string\"}, \"note\": {\"type\": \"string\"}}, \"required\": [\"chat_id\", \"msg_id\"], \"additionalProperties\": false}"),
+		write:       true, destructive: false, idempotent: false, journal: true},
 }
 
 // ops are the undo ops Python registers, in its order.

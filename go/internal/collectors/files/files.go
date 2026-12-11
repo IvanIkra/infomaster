@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/IvanIkra/infomaster/go/internal/clock"
@@ -215,11 +216,20 @@ type Files struct {
 	// FetchURL is the PDF behind a link into a path: its name, "" when there is none, a *links.LinkError when it
 	// cannot be read now (links.Fetch). Nil: links are not followed.
 	FetchURL func(ctx context.Context, url, path string, limit int64) (string, error)
+	// DownloadWithin is Download within a size limit of bytes, for the files the owner asks for (D117). Nil: none.
+	DownloadWithin func(ctx context.Context, chatID, msgID int64, path string, limit int64) (bool, error)
+	// MessageFileMax is the biggest file fetched on request, in bytes; 0 is DefaultMessageFileMax.
+	MessageFileMax int64
+
+	slots  chan struct{} // the downloads on request running at once (D117)
+	flight map[string]*flight
+	mu     sync.Mutex
 }
 
 // New gives the files kept under dataDir/files.
 func New(s *store.Store, dataDir string) *Files {
-	return &Files{store: s, db: s.DB, DataDir: dataDir, Directory: filepath.Join(dataDir, "files")}
+	return &Files{store: s, db: s.DB, DataDir: dataDir, Directory: filepath.Join(dataDir, "files"),
+		slots: make(chan struct{}, OnRequestSlots), flight: map[string]*flight{}}
 }
 
 // Path is where the file is, while it is kept; "" otherwise.
@@ -604,6 +614,8 @@ func (f *Files) store_(part, kind string) (stored, error) {
 		values.pages = ptr(int64(extract.Pages))
 		values.firstPage = ptr(pytext.Cut(extract.First(), FirstPageChars))
 		extension = "pdf"
+	} else if kind == "file" { // any file the owner asked for (D117): kept as bytes, under no type of its own
+		extension = "bin"
 	} else {
 		data, err := os.ReadFile(part) // an image: within ImageMaxSize
 		if err != nil {
