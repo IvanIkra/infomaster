@@ -389,7 +389,7 @@ func TestUndoDeadlines(t *testing.T) {
 	equal(t, must(f.merged.Todo.Own())[0].Title, "Gym")
 	// a reason and the duplicate it is of
 	f.data("add_deadline", map[string]any{"title": "Calc HW 3 again", "due": "2026-10-28"})
-	check(t, strings.Contains(f.refused("hide_deadline", map[string]any{"uid": "ha-1", "reason": "done"}),
+	check(t, strings.Contains(f.refused("hide_deadline", map[string]any{"uid": "ha-1", "reason": "not_mine"}), // done marks it (D113)
 		"delete_deadline"), "own")
 }
 

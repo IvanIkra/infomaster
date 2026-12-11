@@ -37,7 +37,7 @@ create table if not exists chat_settings (
     value text not null,        -- JSON; no row means the default from infomaster.settings
     primary key (chat_id, name)
 );
-create table if not exists messages (   -- raw messages and mail, kept 14 days (D29)
+create table if not exists messages (   -- study chats' and mail kept for good, others 14 days (D29, D113)
     id integer primary key,
     source text not null,       -- tg, mail
     chat_id integer not null,   -- a letter: 0, the mailbox (collectors/mail.py)
@@ -110,6 +110,16 @@ create table if not exists hidden_deadlines (  -- deadlines of the sources hidde
     reason text,                -- done, not_mine, duplicate (the web app, §8.6); null: hidden elsewhere, no reason
     kept text                   -- of a duplicate: the uid of the deadline it was merged into
 );
+create table if not exists handed_in (  -- work the owner handed in, kept for good (D113); never pruned
+    uid text primary key,       -- as hidden_deadlines.uid: <source>-<sha1(source|title|due)[:10]>, or ha-<id> for an own one
+    source text not null,
+    course text,                -- the abbr the merge compares by, null when the dictionary had none
+    title text not null,
+    due text not null,
+    ref text,                   -- the row it came from (dl:<id>, hseapp:<id>, ha-<id>): marked through renames too
+    marked_at text,             -- Moscow local time; null: marked before D113, the time is unknown
+    note text                   -- a short word of the owner's, or null
+);
 drop table if exists bot_posts;      -- the forum's posts (§8.3 until D69): the forum is gone
 
 create table if not exists subjects (   -- the course dictionary, one for everything (§6.2, §2.2)
@@ -159,7 +169,7 @@ create index if not exists events_uid on events(uid);
 create index if not exists events_class on events(class_uid);
 
 create table if not exists files (      -- PDFs and images of chat messages, fetched when a batch needs them;
-                                        -- kept 14 days (D29)
+                                        -- kept as the messages are (D29, D113)
     id integer primary key,
     source text not null,       -- tg
     chat_id integer not null,

@@ -7,12 +7,14 @@
 //   - ticking off or deleting an own one deletes it; one from a source is hidden for good (`hidden_deadlines`), even
 //     when the source sends it again: that is how Haiku's mistakes go away. The row it came from is kept too, so a
 //     rename of that row (a Midterm named by the dictionary, an HSE App X label once Haiku answers) does not bring it
-//     back. The web app also keeps why (`reason`): done, not mine, or a duplicate of another (`kept`); HA, Tablo and
-//     the merge see every reason the same, as hidden;
+//     back. The web app also keeps why (`reason`): not mine, or a duplicate of another (`kept`); HA, Tablo and the
+//     merge see every reason the same, as hidden. Work handed in is no hidden one: it has its own table
+//     (`handed_in`, D113), kept for good, an own deadline's too;
 //   - editing one from a source hides it and keeps an own copy with the new title, date or list; editing an own one
 //     changes it.
 //
-// Rows 30 days past their date are removed at every change of the lists.
+// Hidden rows 30 days past their date are removed at every change of the lists; own deadlines and the work handed in
+// are the owner's, kept for good (D113).
 //
 // Writing methods do not commit: call them on a Todo bound to the caller's transaction (With); processing/merge does.
 package todo
@@ -21,6 +23,7 @@ import (
 	"crypto/sha1"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -36,10 +39,16 @@ import (
 var Categories = []string{"study", "personal"}
 
 // Reasons are why the owner hid a deadline (the web app).
-var Reasons = []string{"done", "not_mine", "duplicate"}
+var Reasons = []string{"not_mine", "duplicate"}
 
-// KeepDays: past that, an own or a hidden deadline is off every list anyway.
+// DoneReason is the reason of work handed in: it is marked (MarkHandedIn), not hidden (D113).
+const DoneReason = "done"
+
+// KeepDays: past that, a hidden deadline is off every list anyway.
 const KeepDays = 30
+
+// NoteLimit is the longest note of work handed in.
+const NoteLimit = 200
 
 // OwnPrefix starts the key of an own deadline.
 const OwnPrefix = "ha-"
@@ -226,6 +235,110 @@ func (t *Todo) HiddenRows() ([]HiddenRow, error) {
 	return out, rows.Err()
 }
 
+// HandedIn is a row of `handed_in`: work the owner handed in (D113).
+type HandedIn struct {
+	UID      string  `json:"uid"`
+	Source   string  `json:"source"`
+	Course   *string `json:"course"`
+	Title    string  `json:"title"`
+	Due      string  `json:"due"`
+	Ref      *string `json:"ref"`
+	MarkedAt *string `json:"marked_at"` // Moscow local time; nil for a mark made before D113
+	Note     *string `json:"note"`
+}
+
+const handedInColumns = "uid, source, course, title, due, ref, marked_at, note"
+
+// HandedInRows is the work handed in, the newest mark first (a mark of unknown time stands at its date).
+func (t *Todo) HandedInRows() ([]HandedIn, error) {
+	rows, err := t.db.Query("select " + handedInColumns + " from handed_in order by coalesce(marked_at, due) desc, uid")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []HandedIn{}
+	for rows.Next() {
+		var r HandedIn
+		if err := rows.Scan(&r.UID, &r.Source, &r.Course, &r.Title, &r.Due, &r.Ref, &r.MarkedAt, &r.Note); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// HandedInRow is one row by its uid; nil for none.
+func (t *Todo) HandedInRow(uid string) (*HandedIn, error) {
+	var r HandedIn
+	err := t.db.QueryRow("select "+handedInColumns+" from handed_in where uid = ?", uid).
+		Scan(&r.UID, &r.Source, &r.Course, &r.Title, &r.Due, &r.Ref, &r.MarkedAt, &r.Note)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return &r, err
+}
+
+// HandedInDeadlines are the work handed in as the merge compares it.
+func (t *Todo) HandedInDeadlines() ([]Deadline, error) {
+	rows, err := t.HandedInRows()
+	if err != nil {
+		return nil, err
+	}
+	out := []Deadline{}
+	for _, r := range rows {
+		due, err := ParseDate(r.Due)
+		if err != nil {
+			return nil, err
+		}
+		d := Deadline{Title: r.Title, Due: due, Category: "study", Source: r.Source, Course: r.Course}
+		if r.Ref != nil {
+			d.Ref = *r.Ref
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// MarkHandedIn marks a deadline handed in at `at` (Moscow local time), with the owner's note when given ("" for
+// none). One marked already keeps its time; a note given replaces the old one. An own deadline is marked, not
+// deleted: it stays the owner's.
+func (t *Todo) MarkHandedIn(d Deadline, at, note string) error {
+	note = strings.Join(pytext.Split(note), " ")
+	if pytext.Len(note) > NoteLimit {
+		return &ValueError{fmt.Sprintf("note: up to %d characters", NoteLimit)}
+	}
+	var noteValue, ref any
+	if note != "" {
+		noteValue = note
+	}
+	if d.Ref != "" {
+		ref = d.Ref
+	} else if d.Source == "ha" {
+		ref = d.Key
+	}
+	_, err := t.db.Exec("insert into handed_in(uid, source, course, title, due, ref, marked_at, note) "+
+		"values(?, ?, ?, ?, ?, ?, ?, ?) on conflict(uid) do update set note = coalesce(excluded.note, note)",
+		UID(d), d.Source, d.Course, d.Title, DueText(d.Due), ref, at, noteValue)
+	return err
+}
+
+// PutHandedIn puts a row back as it was (the undo of an unmark).
+func (t *Todo) PutHandedIn(r HandedIn) error {
+	_, err := t.db.Exec("insert or replace into handed_in("+handedInColumns+") values(?, ?, ?, ?, ?, ?, ?, ?)",
+		r.UID, r.Source, r.Course, r.Title, r.Due, r.Ref, r.MarkedAt, r.Note)
+	return err
+}
+
+// UnmarkHandedIn takes the mark off: the work is open again when its source still has it.
+func (t *Todo) UnmarkHandedIn(uid string) (bool, error) {
+	result, err := t.db.Exec("delete from handed_in where uid = ?", uid)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
+}
+
 // Add adds an own deadline. `course` is its key (the abbr), as the web app gives it; HA and the web app give "".
 func (t *Todo) Add(title string, due time.Time, category string, course string) (Deadline, error) {
 	title, err := Check(title, category)
@@ -250,8 +363,8 @@ func (t *Todo) Add(title string, due time.Time, category string, course string) 
 		Ref: key}, nil
 }
 
-// Remove: deleted or done, an own deadline goes away and one from a source is hidden, with the reason when given
-// ("" for none). `kept` is the uid a duplicate was merged into.
+// Remove: deleted or not the owner's, an own deadline goes away and one from a source is hidden, with the reason when
+// given ("" for none). `kept` is the uid a duplicate was merged into. Work handed in is MarkHandedIn, not this.
 func (t *Todo) Remove(d Deadline, reason, kept string) error {
 	if reason != "" && !slices.Contains(Reasons, reason) {
 		return &ValueError{"reason must be one of " + strings.Join(Reasons, ", ")}
@@ -310,22 +423,25 @@ func (t *Todo) Edit(d Deadline, title *string, due time.Time, category string) (
 		Ref: d.Key}, nil
 }
 
-// Unhide is «Вернуть» in the web app: the source's deadline is back unless another hidden row matches it.
+// Unhide is «Вернуть» in the web app: the source's deadline is back unless another hidden row matches it. A uid of
+// work handed in is unmarked instead: what was hidden as done before D113 is marked now, and the undo steps the
+// journal kept name it so.
 func (t *Todo) Unhide(uid string) (bool, error) {
 	result, err := t.db.Exec("delete from hidden_deadlines where uid = ?", uid)
 	if err != nil {
 		return false, err
 	}
 	n, err := result.RowsAffected()
-	return n > 0, err
+	if err != nil || n > 0 {
+		return n > 0, err
+	}
+	return t.UnmarkHandedIn(uid)
 }
 
-// Prune removes the rows KeepDays past their date.
+// Prune removes the hidden rows KeepDays past their date. Own deadlines stay, and so does the work handed in
+// (D113).
 func (t *Todo) Prune(today time.Time) error {
 	since := DueText(DateOf(today).AddDate(0, 0, -KeepDays))
-	if _, err := t.db.Exec("delete from hidden_deadlines where due < ?", since); err != nil {
-		return err
-	}
-	_, err := t.db.Exec("delete from own_deadlines where due < ?", since)
+	_, err := t.db.Exec("delete from hidden_deadlines where due < ?", since)
 	return err
 }

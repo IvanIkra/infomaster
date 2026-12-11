@@ -3,6 +3,7 @@ package todo
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"strings"
 	"testing"
 
 	"github.com/IvanIkra/infomaster/go/internal/store"
@@ -82,8 +83,58 @@ func TestOwnAndHidden(t *testing.T) {
 	}
 	mine, _ := lists.Own()
 	rows, _ = lists.HiddenRows()
-	if len(mine) != 0 || len(rows) != 0 {
+	if len(mine) != 1 || len(rows) != 0 { // the own one stays (D113)
 		t.Fatal("pruned")
+	}
+}
+
+func TestHandedInMarkUnmarkAndKeep(t *testing.T) {
+	s, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	lists := Open(s)
+	course := "DM"
+	work := Deadline{Title: "DM HW 3", Due: Date(2026, 11, 5), Category: "study", Source: "hseapp", Course: &course,
+		Ref: "hseapp:7"}
+	if err := lists.MarkHandedIn(work, "2026-11-04T10:00:00", "  on the   portal "); err != nil {
+		t.Fatal(err)
+	}
+	if err := lists.MarkHandedIn(work, "2026-11-04T11:00:00", ""); err != nil { // again: the first time stays
+		t.Fatal(err)
+	}
+	rows, _ := lists.HandedInRows()
+	if len(rows) != 1 || rows[0].UID != UID(work) || *rows[0].MarkedAt != "2026-11-04T10:00:00" ||
+		*rows[0].Note != "on the portal" || *rows[0].Ref != "hseapp:7" {
+		t.Fatalf("%+v", rows)
+	}
+	if err := lists.MarkHandedIn(work, "x", strings.Repeat("a", NoteLimit+1)); err == nil {
+		t.Fatal("a long note")
+	}
+	if err := lists.Remove(work, DoneReason, ""); err == nil {
+		t.Fatal("done is no hiding")
+	}
+	own, _ := lists.Add("Essay", Date(2026, 11, 6), "study", "")
+	if err := lists.MarkHandedIn(own, "2026-11-05T09:00:00", ""); err != nil {
+		t.Fatal(err)
+	}
+	if mine, _ := lists.Own(); len(mine) != 1 { // an own deadline marked is not deleted
+		t.Fatal(mine)
+	}
+	if err := lists.Prune(Date(2027, 6, 1)); err != nil { // long past: the marks and the own deadline stay
+		t.Fatal(err)
+	}
+	rows, _ = lists.HandedInRows()
+	mine, _ := lists.Own()
+	if len(rows) != 2 || rows[0].UID != own.Key || len(mine) != 1 {
+		t.Fatalf("%+v %v", rows, mine)
+	}
+	if ok, _ := lists.Unhide(UID(work)); !ok { // an old undo step names the uid as a hidden one
+		t.Fatal("unhide of a mark")
+	}
+	if ok, _ := lists.UnmarkHandedIn(UID(work)); ok {
+		t.Fatal("twice")
 	}
 }
 

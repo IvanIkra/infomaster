@@ -58,6 +58,26 @@ func deadlineTools(t *testing.T, h *harness) {
 		return tools.Output{Summary: "Restored a deadline",
 			Undo: []tools.Step{{Tool: "hide_deadline", Arguments: map[string]any{"uid": a["uid"], "reason": "not_mine"}}}}, err
 	})
+	stub(t, c, "mark_handed_in", []string{"uid", "note"}, func(_ *tools.Context, a map[string]any) (tools.Output, error) {
+		d, err := find(a["uid"].(string))
+		if err != nil {
+			return tools.Output{}, err
+		}
+		note, _ := a["note"].(string)
+		if err := h.merged.MarkHandedIn(*d, note); err != nil {
+			return tools.Output{}, err
+		}
+		return tools.Output{Summary: "Marked «" + d.Title + "» as handed in",
+			Undo: []tools.Step{{Tool: "unmark_handed_in", Arguments: map[string]any{"uid": a["uid"]}}}}, nil
+	})
+	stub(t, c, "unmark_handed_in", []string{"uid"}, func(_ *tools.Context, a map[string]any) (tools.Output, error) {
+		back, err := h.merged.UnmarkHandedIn(a["uid"].(string))
+		if err == nil && !back {
+			err = tools.Errorf("it is not marked")
+		}
+		return tools.Output{Summary: "Took the mark off",
+			Undo: []tools.Step{{Tool: "mark_handed_in", Arguments: map[string]any{"uid": a["uid"]}}}}, err
+	})
 	stub(t, c, "delete_deadline", []string{"uid"}, func(_ *tools.Context, a map[string]any) (tools.Output, error) {
 		d, err := find(a["uid"].(string))
 		if err != nil {
@@ -199,7 +219,7 @@ func TestDoneNotMineAndUndo(t *testing.T) {
 	sheet, quiz := todo.UID(h.item("Sheet 5")), todo.UID(h.item("Quiz 2"))
 	done := h.ask("POST", "/deadlines/done", map[string]any{"uid": sheet}, 200)
 	change := obj(done["change"])
-	if change["undo"] != true || !strings.Contains(change["summary"].(string), "as done") || change["note"] != "" {
+	if change["undo"] != true || !strings.Contains(change["summary"].(string), "as handed in") || change["note"] != "" {
 		t.Fatal(done)
 	}
 	h.ask("POST", "/deadlines/not-mine", map[string]any{"uid": quiz}, 200)
@@ -207,8 +227,12 @@ func TestDoneNotMineAndUndo(t *testing.T) {
 	for _, row := range must(h.merged.Todo.HiddenRows()) {
 		reasons[row.Title] = deref(row.Reason)
 	}
-	if reasons["Sheet 5"] != "done" || reasons["Quiz 2"] != "not_mine" {
+	if reasons["Quiz 2"] != "not_mine" || len(reasons) != 1 { // done is a mark of its own table (D113)
 		t.Fatal(reasons)
+	}
+	if marked := must(h.merged.Todo.HandedInRows()); len(marked) != 1 || marked[0].Title != "Sheet 5" ||
+		marked[0].MarkedAt == nil {
+		t.Fatal(marked)
 	}
 	if len(titles(h.read("/feed"))) != 0 || len(must(h.merged.Items())) != 0 {
 		t.Fatal("hidden")
@@ -224,15 +248,20 @@ func TestDoneNotMineAndUndo(t *testing.T) {
 	if !strings.Contains(again["error"].(string), "undone already") {
 		t.Fatal(again)
 	}
-	// An own deadline is deleted, and its undo adds it back.
+	// An own deadline done is marked, not deleted (D113), and its undo takes the mark off; not mine deletes it.
 	own := must(h.merged.Add("Dentist", todo.Date(2026, 10, 24), "personal", ""))
 	gone := h.ask("POST", "/deadlines/done", map[string]any{"uid": own.Key}, 200)
-	if len(must(h.merged.Todo.Own())) != 0 {
-		t.Fatal("deleted")
+	if len(must(h.merged.Todo.Own())) != 1 || len(must(h.merged.Todo.HandedInRows())) != 1 { // Sheet 5's mark is undone
+		t.Fatal("marked")
 	}
 	h.undo(gone["change"])
-	if owned := must(h.merged.Todo.Own()); len(owned) != 1 || owned[0].Title != "Dentist" {
+	if owned := must(h.merged.Todo.Own()); len(owned) != 1 || owned[0].Title != "Dentist" ||
+		len(must(h.merged.Todo.HandedInRows())) != 0 {
 		t.Fatal(owned)
+	}
+	h.ask("POST", "/deadlines/not-mine", map[string]any{"uid": own.Key}, 200)
+	if len(must(h.merged.Todo.Own())) != 0 {
+		t.Fatal("deleted")
 	}
 	for _, c := range must(h.connector.Changes.Recent(100, "")) {
 		if c.Via != changes.ViaWeb {

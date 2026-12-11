@@ -1014,10 +1014,13 @@ func (s *Sheets) told(q store.Querier, sheet *Sheet) (*deadlines.Deadline, error
 	return best, nil
 }
 
-// hidden: the owner hid the deadline (or changed it into an own copy): it is theirs now, it does not move.
+// hidden: the owner hid the deadline, changed it into an own copy or handed the work in (D113): it is theirs now, it
+// does not move.
 func hidden(q store.Querier, deadlineID int64) (bool, error) {
 	var one int
-	err := q.QueryRow("select 1 from hidden_deadlines where ref = ?", fmt.Sprintf("dl:%d", deadlineID)).Scan(&one)
+	ref := fmt.Sprintf("dl:%d", deadlineID)
+	err := q.QueryRow("select 1 from hidden_deadlines where ref = ? union all select 1 from handed_in where ref = ?",
+		ref, ref).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

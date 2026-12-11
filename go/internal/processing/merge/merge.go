@@ -19,6 +19,8 @@
 //     another date within 14 days: the letter's date stands;
 //   - hidden: everything but the own ones leaves when it is the same as a hidden one (ours also when it comes from the
 //     same row as a hidden one: a rename does not bring it back);
+//   - handed in (D113): the owner's mark leaves the work off every list, whoever sends it, HSE App X's too; an own
+//     deadline only by its own row;
 //   - shown: upcoming by date, then the overdue ones newest first for 3 days (1 for mail and the chats: they cannot
 //     tell that the work was handed in).
 //
@@ -186,6 +188,19 @@ func DropHidden(deadlines, hidden []Deadline) []Deadline {
 	})
 }
 
+// DropHandedIn hides the work the owner handed in (D113): as hidden ones are hidden, and an own deadline by its own row
+// only (an own one of the same title and date as work handed in is another thing).
+func DropHandedIn(deadlines, handed []Deadline) []Deadline {
+	return filter(deadlines, func(d Deadline) bool {
+		return !slices.ContainsFunc(handed, func(h Deadline) bool {
+			if d.Source == "ha" {
+				return h.Ref != "" && h.Ref == d.Ref
+			}
+			return Hides(h, d)
+		})
+	})
+}
+
 // OverdueDaysOf is how long a deadline stays shown past its date.
 func OverdueDaysOf(d Deadline) int {
 	if n, ok := OverdueDaysBySource[d.Source]; ok {
@@ -334,7 +349,8 @@ func (l *DeadlineList) Unhidden() ([]Deadline, error) {
 	return DropMoved(DropDone(MergeDeadlines(groups...), done)), nil
 }
 
-// All is the final list (Tablo's hub.deadlines()): merged, without what is done in HSE App X, moved or hidden.
+// All is the final list (Tablo's hub.deadlines()): merged, without what is done in HSE App X, moved, hidden or handed
+// in (D113).
 func (l *DeadlineList) All() ([]Deadline, error) {
 	unhidden, err := l.Unhidden()
 	if err != nil {
@@ -344,7 +360,11 @@ func (l *DeadlineList) All() ([]Deadline, error) {
 	if err != nil {
 		return nil, err
 	}
-	return DropHidden(unhidden, hidden), nil
+	handed, err := l.Todo.HandedInDeadlines()
+	if err != nil {
+		return nil, err
+	}
+	return DropHandedIn(DropHidden(unhidden, hidden), handed), nil
 }
 
 // Visible is what the screen, HA's to-do lists and the pinned list show, in their order.
@@ -410,6 +430,15 @@ func (l *DeadlineList) IsHidden(d Deadline) (bool, error) {
 	return slices.ContainsFunc(hidden, func(h Deadline) bool { return Hides(h, d) }), nil
 }
 
+// IsHandedIn reports whether the owner marked the deadline handed in.
+func (l *DeadlineList) IsHandedIn(d Deadline) (bool, error) {
+	handed, err := l.Todo.HandedInDeadlines()
+	if err != nil {
+		return false, err
+	}
+	return len(DropHandedIn([]Deadline{d}, handed)) == 0, nil
+}
+
 // --- the owner's changes ----------------------------------------------------------------
 
 // Add is a new own deadline, of a course (its key) when the web app gives one ("" for none); a *todo.ValueError for an
@@ -418,9 +447,13 @@ func (l *DeadlineList) Add(title string, due time.Time, category, course string)
 	return change(l, func(t *todo.Todo) (Deadline, error) { return t.Add(title, due, category, course) })
 }
 
-// Remove is done or deleted: an own one is deleted, one from a source is hidden for good (why, when the web app says:
-// done, not_mine, or duplicate of `kept`; "" for none).
+// Remove is deleted: an own one is deleted, one from a source is hidden for good (why, when the web app says:
+// not_mine, or duplicate of `kept`; "" for none). Done is no removal: the work is marked handed in (D113), an own
+// deadline too, and the mark stays.
 func (l *DeadlineList) Remove(d Deadline, reason, kept string) error {
+	if reason == todo.DoneReason {
+		return l.MarkHandedIn(d, "")
+	}
 	_, err := change(l, func(t *todo.Todo) (bool, error) { return true, t.Remove(d, reason, kept) })
 	return err
 }
@@ -429,6 +462,25 @@ func (l *DeadlineList) Remove(d Deadline, reason, kept string) error {
 // copy. A *todo.ValueError for an empty title.
 func (l *DeadlineList) Edit(d Deadline, title *string, due time.Time, category string) (Deadline, error) {
 	return change(l, func(t *todo.Todo) (Deadline, error) { return t.Edit(d, title, due, category) })
+}
+
+// MarkHandedIn marks the deadline handed in now (D113), with a short note when given.
+func (l *DeadlineList) MarkHandedIn(d Deadline, note string) error {
+	at := clock.LocalISO(l.Now())
+	_, err := change(l, func(t *todo.Todo) (bool, error) { return true, t.MarkHandedIn(d, at, note) })
+	return err
+}
+
+// UnmarkHandedIn takes the mark off: false when the uid is no work handed in. The work is back when its source still
+// has it, and that is no news.
+func (l *DeadlineList) UnmarkHandedIn(uid string) (bool, error) {
+	return change(l, func(t *todo.Todo) (bool, error) { return t.UnmarkHandedIn(uid) })
+}
+
+// PutHandedIn puts a mark back as it was, its time and note too (the undo of an unmark).
+func (l *DeadlineList) PutHandedIn(row todo.HandedIn) error {
+	_, err := change(l, func(t *todo.Todo) (bool, error) { return true, t.PutHandedIn(row) })
+	return err
 }
 
 // Unhide is «Вернуть» of the web app: one hidden row less.
@@ -466,7 +518,8 @@ func (l *DeadlineList) Restore(d Deadline) (bool, error) {
 	})
 }
 
-// Prune removes the own and hidden rows 30 days past their date: they are off every list.
+// Prune removes the hidden rows 30 days past their date: they are off every list. Own deadlines and the work handed in
+// stay (D113).
 func (l *DeadlineList) Prune() error {
 	today := l.Today()
 	return l.store.InTx(func(tx *sql.Tx) error { return l.Todo.With(tx).Prune(today) })

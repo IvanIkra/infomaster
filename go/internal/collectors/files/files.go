@@ -631,9 +631,10 @@ func (f *Files) store_(part, kind string) (stored, error) {
 }
 
 // Prune removes the rows of messages past their 14 days, and every file no row has: theirs, and those a replaced
-// file left.
+// file left. The rows of study chats and of letters stay with their files (D113), as their messages do.
 func (f *Files) Prune(now time.Time) (int64, error) {
-	result, err := f.db.Exec("delete from files where at < ?", clock.LocalISO(now.Add(-inbox.Retention)))
+	result, err := f.db.Exec("delete from files where at < ? and not "+inbox.StudyRows,
+		clock.LocalISO(now.Add(-inbox.Retention)))
 	if err != nil {
 		return 0, err
 	}

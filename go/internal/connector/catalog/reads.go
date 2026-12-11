@@ -39,6 +39,7 @@ var notRunning = &tools.ToolError{Msg: "this part of infomaster is not running"}
 func (c *Catalog) runs() map[string]tools.Run {
 	return map[string]tools.Run{
 		"get_status": c.getStatus, "list_deadlines": c.listDeadlines, "list_hidden_deadlines": c.listHidden,
+		"list_handed_in": c.listHandedIn, "mark_handed_in": c.markHandedIn, "unmark_handed_in": c.unmarkHandedIn,
 		"get_timetable": c.getTimetable, "list_news": c.listNews, "search_messages": c.searchMessages,
 		"get_message": c.getMessage, "list_chats": c.listChats, "list_chat_senders": c.listChatSenders,
 		"list_courses": c.listCourses, "get_settings": c.getSettings, "list_sheets": c.listSheets,
@@ -71,6 +72,7 @@ func (c *Catalog) runs() map[string]tools.Run {
 
 func (c *Catalog) ops() map[string]tools.Run {
 	return map[string]tools.Run{"_unhide_news": c.unhideNews, "_assume_again": c.assumeAgain,
+		"_mark_again":      c.markAgain,
 		"_set_course_back": c.setCourseBack, "_restore_course": c.restoreCourse, "_remove_own_sheet": c.removeOwnSheet,
 		"_restore_material": c.restoreMaterial, "_unpublish_version": c.unpublishVersion,
 		"_restore_document": c.restoreDocument}
@@ -188,14 +190,28 @@ func (c *Catalog) getStatus(_ *tools.Context, _ map[string]any) (tools.Output, e
 		{Key: "needs_attention", Value: found}, {Key: "sources", Value: statuses}, {Key: "llm", Value: budget}}), nil
 }
 
-func (c *Catalog) listDeadlines(_ *tools.Context, _ map[string]any) (tools.Output, error) {
+func (c *Catalog) listDeadlines(_ *tools.Context, args map[string]any) (tools.Output, error) {
 	state, err := c.object(c.A.DeadlinesList(context.TODO()))
 	if err != nil {
 		return tools.Output{}, err
 	}
-	return tools.Result(httpx.Object{{Key: "untrusted", Value: tools.Untrusted}, {Key: "today", Value: state.Get("today")},
+	result := httpx.Object{{Key: "untrusted", Value: tools.Untrusted}, {Key: "today", Value: state.Get("today")},
 		{Key: "items", Value: state.Get("items")}, {Key: "own", Value: state.Get("own")},
-		{Key: "hseapp", Value: state.Get("hseapp")}}), nil
+		{Key: "hseapp", Value: state.Get("hseapp")}}
+	if truthy(args, "handed_in") { // D113
+		result = append(result, httpx.Field{Key: "handed_in", Value: state.Get("handed_in")})
+	}
+	return tools.Result(result), nil
+}
+
+// listHandedIn is the work the owner handed in, kept for good (D113).
+func (c *Catalog) listHandedIn(_ *tools.Context, _ map[string]any) (tools.Output, error) {
+	state, err := c.object(c.A.DeadlinesList(context.TODO()))
+	if err != nil {
+		return tools.Output{}, err
+	}
+	return tools.Result(httpx.Object{{Key: "untrusted", Value: tools.Untrusted},
+		{Key: "handed_in", Value: state.Get("handed_in")}}), nil
 }
 
 func (c *Catalog) listHidden(_ *tools.Context, _ map[string]any) (tools.Output, error) {

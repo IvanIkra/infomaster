@@ -88,7 +88,7 @@ func Register(conn *connector.Connector, a *actions.Actions) *Catalog {
 		wired[name] = grades
 	}
 	// the ops follow the tool after which Python registers them
-	opsAfter := map[string][]string{"hide_news": {"_unhide_news"},
+	opsAfter := map[string][]string{"hide_news": {"_unhide_news"}, "unmark_handed_in": {"_mark_again"},
 		"set_deadline_course": {"_assume_again", "_set_course_back"}, "delete_course": {"_restore_course"},
 		"join_sheet": {"_remove_own_sheet"}, "remove_material": {"_restore_material"},
 		"publish_document_version": {"_unpublish_version"}, "delete_document": {"_restore_document"}}

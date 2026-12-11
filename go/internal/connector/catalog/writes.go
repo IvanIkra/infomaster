@@ -178,10 +178,18 @@ func (c *Catalog) hideDeadline(t *tools.Context, args map[string]any) (tools.Out
 	if err != nil {
 		return tools.Output{}, err
 	}
+	reason, kept := str(args, "reason"), str(args, "kept")
+	if reason == todo.DoneReason { // D113: done is no hiding but a mark that is kept for good, an own deadline's too
+		out, err := c.markHandedIn(t, map[string]any{"uid": uid})
+		if err != nil {
+			return out, err
+		}
+		out.Data = httpx.Object{{Key: "hidden", Value: todo.UID(d)}, {Key: "reason", Value: reason}}
+		return out, nil
+	}
 	if d.Source == "ha" {
 		return tools.Output{}, refuse("this is an own deadline: delete it with delete_deadline")
 	}
-	reason, kept := str(args, "reason"), str(args, "kept")
 	if reason == "duplicate" {
 		if kept == "" {
 			return tools.Output{}, refuse("a duplicate needs `kept`: the uid of the deadline that stays")
@@ -350,6 +358,12 @@ func (c *Catalog) unhideDeadline(t *tools.Context, args map[string]any) (tools.O
 		}
 	}
 	if row == nil {
+		if handed, err := c.A.Deadlines.Todo.HandedInRow(uid); err != nil || handed != nil {
+			if err != nil {
+				return tools.Output{}, err
+			}
+			return c.unmarkHandedIn(t, args) // what was hidden as done before D113, and the undo steps that name it
+		}
 		return tools.Output{}, refuse("no such hidden deadline: take the uid from list_hidden_deadlines")
 	}
 	if _, err := c.call(c.A.UnhideDeadline(ctxOf(t), uid)); err != nil {
@@ -368,6 +382,87 @@ func (c *Catalog) unhideDeadline(t *tools.Context, args map[string]any) (tools.O
 		out.Note = "its source no longer has it, so it is not back in the list"
 	}
 	return out, nil
+}
+
+// markHandedIn marks a deadline of the list as handed in (D113): kept for good, off every list and reminder.
+func (c *Catalog) markHandedIn(t *tools.Context, args map[string]any) (tools.Output, error) {
+	uid := str(args, "uid")
+	if row, err := c.A.Deadlines.Todo.HandedInRow(uid); err != nil {
+		return tools.Output{}, err
+	} else if row != nil {
+		return tools.Output{}, refuse("this work is marked as handed in already")
+	}
+	d, err := c.listed(uid)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	note := str(args, "note")
+	if _, err := c.call(c.A.MarkHandedIn(ctxOf(t), uid, note)); err != nil {
+		return tools.Output{}, err
+	}
+	var noteValue any
+	if note != "" {
+		noteValue = note
+	}
+	due := todo.DueText(d.Due)
+	return tools.Output{Data: httpx.Object{{Key: "handed_in", Value: todo.UID(d)}, {Key: "due", Value: due},
+		{Key: "note", Value: noteValue}},
+		Summary: fmt.Sprintf("Marked the deadline «%s» (%s) as handed in", d.Title, due),
+		Undo:    steps(step("unmark_handed_in", "uid", todo.UID(d)))}, nil
+}
+
+// unmarkHandedIn takes the mark off; the undo puts the row back as it was, its time and note too.
+func (c *Catalog) unmarkHandedIn(t *tools.Context, args map[string]any) (tools.Output, error) {
+	uid := str(args, "uid")
+	row, err := c.A.Deadlines.Todo.HandedInRow(uid)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	if row == nil {
+		return tools.Output{}, refuse("no such work handed in: take the uid from list_handed_in")
+	}
+	if _, err := c.call(c.A.UnmarkHandedIn(ctxOf(t), uid)); err != nil {
+		return tools.Output{}, err
+	}
+	found, err := c.A.Deadlines.Find(uid)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	out := tools.Output{Data: httpx.Object{{Key: "unmarked", Value: uid}, {Key: "back_in_list", Value: found != nil}},
+		Summary: "Took the handed-in mark off «" + row.Title + "» (" + row.Due + ")",
+		Undo: steps(step("_mark_again", "uid", row.UID, "source", row.Source, "course", orNil(row.Course),
+			"title", row.Title, "due", row.Due, "ref", orNil(row.Ref), "marked_at", orNil(row.MarkedAt),
+			"note", orNil(row.Note)))}
+	if found == nil {
+		out.Note = "its source no longer has it, so it is not back in the list"
+	}
+	return out, nil
+}
+
+func orNil(s *string) any {
+	if s == nil {
+		return nil
+	}
+	return *s
+}
+
+// markAgain is the undo of unmark_handed_in.
+func (c *Catalog) markAgain(_ *tools.Context, args map[string]any) (tools.Output, error) {
+	row := todo.HandedIn{UID: str(args, "uid"), Source: str(args, "source"), Title: str(args, "title"),
+		Due: str(args, "due")}
+	for name, field := range map[string]**string{"course": &row.Course, "ref": &row.Ref, "marked_at": &row.MarkedAt,
+		"note": &row.Note} {
+		if s, ok := args[name].(string); ok {
+			*field = &s
+		}
+	}
+	if existing, err := c.A.Deadlines.Todo.HandedInRow(row.UID); err != nil || existing != nil {
+		if err != nil {
+			return tools.Output{}, err
+		}
+		return tools.Output{}, refuse("the work is marked as handed in again since")
+	}
+	return tools.Output{}, c.A.Deadlines.PutHandedIn(row)
 }
 
 // --- writes: the timetable ---------------------------------------------------------------------

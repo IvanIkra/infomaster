@@ -1042,7 +1042,8 @@ func text(data map[string]any, name string) (string, error) {
 
 // deadlineAction is POST /deadlines/{action} {uid, ...}: done, not-mine, edit {title?, due?, category?}, confirm (an
 // assumed date), merge {keep} (uid is the duplicate that goes), course {course: a key of the lenses}. An own
-// deadline is deleted when it is done, not the owner's or a duplicate. The answer: the change, for its undo.
+// deadline is deleted when it is not the owner's or a duplicate; done {note?} marks it handed in (D113). The answer:
+// the change, for its undo.
 func deadlineAction(c *call) error {
 	body, err := c.body()
 	if err != nil {
@@ -1073,8 +1074,13 @@ func deadlineAction(c *call) error {
 	var tool string
 	var arguments map[string]any
 	switch action {
-	case "done", "not-mine":
-		tool, arguments = "hide_deadline", map[string]any{"uid": uid, "reason": strings.ReplaceAll(action, "-", "_")}
+	case "done": // D113: marked handed in and kept for good, an own deadline too
+		tool, arguments = "mark_handed_in", map[string]any{"uid": uid}
+		if note, ok := body["note"].(string); ok && note != "" {
+			arguments["note"] = note
+		}
+	case "not-mine":
+		tool, arguments = "hide_deadline", map[string]any{"uid": uid, "reason": "not_mine"}
 		if own {
 			tool, arguments = "delete_deadline", map[string]any{"uid": uid}
 		}
