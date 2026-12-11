@@ -7,6 +7,8 @@
 // one is refused as busy, so the small host never runs two. The source is one .tex file and nothing else: no
 // pictures, no bibliography.
 //
+// The same container draws pages of a PDF as pictures for Claude (render.go, D118).
+//
 // The service reaches it by Client (TEX_URL); the builder serves Handler (cmd/texbuild).
 package texbuild
 
@@ -151,10 +153,14 @@ func Excerpt(log string) string {
 }
 
 // Handler serves POST /build (the source in the body: 200 and the PDF, 422 and the log's errors, 503 while
-// another build runs) and GET /health.
-func Handler(c Compiler) http.Handler {
+// another build runs), POST /render (pages of a PDF as pictures, render.go) and GET /health.
+func Handler(c Compiler) http.Handler { return HandlerWith(c, Renderer{WorkDir: c.WorkDir}) }
+
+// HandlerWith is Handler with the renderer of pages given (cmd/texbuild sets its command from RENDER_COMMAND).
+func HandlerWith(c Compiler, r Renderer) http.Handler {
 	busy := make(chan struct{}, 1)
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /render", renderHandler(r))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
 	mux.HandleFunc("POST /build", func(w http.ResponseWriter, r *http.Request) {
 		select {

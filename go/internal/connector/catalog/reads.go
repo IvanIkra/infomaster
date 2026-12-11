@@ -443,7 +443,11 @@ func (c *Catalog) listSheets(_ *tools.Context, _ map[string]any) (tools.Output, 
 	return tools.Result(append(httpx.Object{{Key: "untrusted", Value: tools.Untrusted}}, state...)), nil
 }
 
-func (c *Catalog) getSheet(_ *tools.Context, args map[string]any) (tools.Output, error) {
+func (c *Catalog) getSheet(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	want, err := pagesWanted(args)
+	if err != nil {
+		return tools.Output{}, err
+	}
 	topic := c.A.Sheets
 	if topic == nil {
 		return tools.Output{}, notRunning
@@ -508,6 +512,11 @@ func (c *Catalog) getSheet(_ *tools.Context, args map[string]any) (tools.Output,
 			data = append(data, httpx.Field{Key: "first_page_image",
 				Value: "not available: the file is kept 14 days, and only a scanned page (one JPEG) can be given"})
 		}
+	}
+	if want != nil { // the pages as pictures, where the text is poor (D118)
+		drawn, field := c.drawPages(tc, path, *want)
+		images = append(images, drawn...)
+		data = append(data, field)
 	}
 	return tools.Output{Data: data, Images: images}, nil
 }

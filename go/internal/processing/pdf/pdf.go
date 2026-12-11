@@ -189,6 +189,15 @@ func ExtractText(path string, pages int) (Extract, error) {
 	return Extract{Pages: count, Texts: texts}, nil
 }
 
+// PageCount is the number of pages of a PDF, read the way its text is (a *PdfError for a file that is no PDF).
+func PageCount(path string) (int, error) {
+	doc, err := open(path)
+	if err != nil {
+		return 0, err
+	}
+	return doc.ctx.PageCount, nil
+}
+
 func newTextReader(data []byte) (r *textpdf.Reader, err error) {
 	defer func() {
 		if p := recover(); p != nil {
