@@ -49,7 +49,7 @@ var SettingTools = map[string]string{"general": "update_general_settings", "remi
 	"notifications": "update_notifications"}
 
 // General are the general settings «Processing» shows (actions.GENERAL without llm_prices).
-var General = []string{"batch_hours", "news_ttl_hours", "language", "about_me", "wiki_pages"}
+var General = []string{"batch_hours", "news_ttl_hours", "language", "about_me", "study_profile", "wiki_pages"}
 
 // BatchHours are the choices of batch_hours (settings.BATCH_HOURS): the batches are tied to the hours of the day
 // (D19), so N divides 24.

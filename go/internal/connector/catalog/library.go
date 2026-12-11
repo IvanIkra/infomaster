@@ -29,12 +29,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/IvanIkra/infomaster/go/internal/actions"
 	"github.com/IvanIkra/infomaster/go/internal/connector/tools"
 	"github.com/IvanIkra/infomaster/go/internal/httpx"
 	"github.com/IvanIkra/infomaster/go/internal/library"
 	"github.com/IvanIkra/infomaster/go/internal/library/links"
 	"github.com/IvanIkra/infomaster/go/internal/processing/pdf"
 	"github.com/IvanIkra/infomaster/go/internal/pytext"
+	"github.com/IvanIkra/infomaster/go/internal/settings"
 	"github.com/IvanIkra/infomaster/go/internal/texbuild"
 )
 
@@ -205,6 +207,10 @@ func brief(lib *library.Library, row *library.Material) (httpx.Object, error) {
 		{Key: "processed_at", Value: row.ProcessedAt}, {Key: "note", Value: row.Note},
 		{Key: "parent", Value: row.Parent}, {Key: "url", Value: row.URL}, {Key: "file", Value: file},
 		{Key: "preview", Value: preview(lib, row)}}
+	if row.Kind == library.Solution {
+		data = append(data, httpx.Field{Key: "sheet_id", Value: row.SheetID},
+			httpx.Field{Key: "deadline_uid", Value: row.DeadlineUID}, httpx.Field{Key: "problems", Value: row.Problems})
+	}
 	if row.Kind == "audio" || row.Kind == "video" {
 		children, err := lib.Children(row.ID)
 		if err != nil {
@@ -282,7 +288,14 @@ func (c *Catalog) listMaterials(_ *tools.Context, args map[string]any) (tools.Ou
 		course = &name
 	}
 	q := library.Query{Course: course, Inbox: inbox, Status: str(args, "status"), Kind: str(args, "kind"),
-		Limit: ListLimit}
+		Limit: ListLimit, DeadlineUID: strings.TrimSpace(str(args, "deadline_uid"))}
+	if id, ok := integer(args, "sheet_id"); ok {
+		chain, err := c.sheetChain(id)
+		if err != nil {
+			return tools.Output{}, err
+		}
+		q.SheetIDs = chain
+	}
 	if uid, ok := args["class_uid"].(string); ok && uid != "" {
 		q.ClassUID = &uid
 	}
@@ -361,6 +374,11 @@ func (c *Catalog) getMaterial(_ *tools.Context, args map[string]any) (tools.Outp
 			return tools.Output{}, err
 		}
 		data = append(data, hint...)
+		profile, err := c.profileField(deref(row.Course))
+		if err != nil {
+			return tools.Output{}, err
+		}
+		data = append(data, profile...)
 	}
 	data = append(data, b...)
 	var class any
@@ -448,8 +466,134 @@ func (c *Catalog) beforeSolving(course string) (httpx.Object, error) {
 	if err != nil || doc == nil || len(doc.Versions) == 0 {
 		return nil, err
 	}
-	return httpx.Object{{Key: "before_solving", Value: fmt.Sprintf("If you solve or help with these problems, "+
-		"first call get_cheatsheet with course %q and keep to its notation and the topics covered.", name)}}, nil
+	hint := fmt.Sprintf("If you solve or help with these problems, first call get_cheatsheet with course %q and keep "+
+		"to its notation and the topics covered.", name)
+	if entry, err := c.courseProfile(name); err == nil && entry != nil && entry.Variant != "" {
+		hint += fmt.Sprintf(" The owner's variant in this course is %q (study_profile): solve that one.", entry.Variant)
+	}
+	return httpx.Object{{Key: "before_solving", Value: hint}}, nil
+}
+
+// sameCourse tells two names of one course: by the timetable's name, else as the library compares.
+func (c *Catalog) sameCourse(a, b string) bool {
+	lib := c.A.Library
+	if lib == nil {
+		return a != "" && b != "" && pytext.Casefold(a) == pytext.Casefold(b)
+	}
+	ra, _ := lib.Course(a)
+	rb, _ := lib.Course(b)
+	return ra != "" && ra == rb || lib.SameCourse(a, b)
+}
+
+// courseProfile is the owner's entry of a course in the study profile (D116): nil for none.
+func (c *Catalog) courseProfile(names ...string) (*settings.CourseProfile, error) {
+	if c.A.Settings == nil {
+		return nil, nil
+	}
+	profile, err := c.A.Settings.StudyProfile()
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range names {
+		if name == "" {
+			continue
+		}
+		if entry := profile.Course(name, c.sameCourse); entry != nil {
+			return entry, nil
+		}
+	}
+	return nil, nil
+}
+
+// profileField is the study profile as a course's tools give it (D116): the group, the subgroup and, for the course
+// (under any of the names), the owner's variant and the problems their group solves. A course with no variant says
+// so: Claude then asks the owner and saves it (update_general_settings).
+func (c *Catalog) profileField(names ...string) (httpx.Object, error) {
+	if c.A.Settings == nil {
+		return nil, nil
+	}
+	profile, err := c.A.Settings.StudyProfile()
+	if err != nil {
+		return nil, err
+	}
+	entry, err := c.courseProfile(names...)
+	if err != nil {
+		return nil, err
+	}
+	var variant, problems any
+	if entry != nil {
+		variant, problems = nullIfEmpty(entry.Variant), nullIfEmpty(entry.Problems)
+	}
+	data := httpx.Object{{Key: "group", Value: nullIfEmpty(profile.Group)},
+		{Key: "subgroup", Value: nullIfEmpty(profile.Subgroup)}, {Key: "variant", Value: variant},
+		{Key: "problems_of_my_group", Value: problems}}
+	if variant == nil {
+		data = append(data, httpx.Field{Key: "hint", Value: "no variant is set for this course: if the work depends " +
+			"on one, ask the owner and save it with update_general_settings (study_profile)"})
+	}
+	return httpx.Object{{Key: "study_profile", Value: data}}, nil
+}
+
+func nullIfEmpty(text string) any {
+	if text == "" {
+		return nil
+	}
+	return text
+}
+
+// sheetChain is the ids of a sheet and of every version of it: a solution is linked to one of them.
+func (c *Catalog) sheetChain(id int64) ([]int64, error) {
+	topic := c.A.Sheets
+	if topic == nil {
+		return []int64{id}, nil
+	}
+	sheet, err := topic.Sheets.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if sheet == nil {
+		return nil, refuse("no such sheet: take its id from list_sheets")
+	}
+	first, err := topic.Sheets.First(sheet)
+	if err != nil {
+		return nil, err
+	}
+	versions, err := topic.Sheets.Versions(first)
+	if err != nil {
+		return nil, err
+	}
+	chain := []int64{id}
+	for _, v := range versions {
+		if v.ID != id {
+			chain = append(chain, v.ID)
+		}
+	}
+	return chain, nil
+}
+
+// solutionsOf are the owner's solutions linked to one of these sheets (D116), each with what Claude needs to open it.
+func (c *Catalog) solutionsOf(chain []int64) ([]httpx.Object, error) {
+	lib, ln, err := c.library()
+	if err != nil {
+		return []httpx.Object{}, nil // no library: no solutions
+	}
+	rows, err := lib.Items(library.Query{Kind: library.Solution, SheetIDs: chain, Limit: ListLimit})
+	if err != nil {
+		return nil, err
+	}
+	out := []httpx.Object{}
+	for _, row := range rows {
+		var download any
+		if lib.Path(row) != "" {
+			download = ln.Material(row, links.GetTTL)
+		}
+		b, err := brief(lib, row)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, append(b, httpx.Field{Key: "download_url", Value: download}))
+	}
+	return out, nil
 }
 
 func published(lib *library.Library, course *string) ([]library.DocumentSummary, error) {
@@ -711,15 +855,19 @@ func (c *Catalog) getCheatsheet(_ *tools.Context, args map[string]any) (tools.Ou
 	if err != nil {
 		return tools.Output{}, libraryError(err)
 	}
+	profile, err := c.profileField(course)
+	if err != nil {
+		return tools.Output{}, err
+	}
 	if doc == nil {
-		return tools.Result(httpx.Object{{Key: "course", Value: course}, {Key: "cheatsheet", Value: nil},
+		return tools.Result(append(httpx.Object{{Key: "course", Value: course}, {Key: "cheatsheet", Value: nil},
 			{Key: "hint", Value: "none yet: write one (Markdown) and save it with start_document_version, kind " +
-				"cheatsheet, source_text, then publish_document_version"}, guide}), nil
+				"cheatsheet, source_text, then publish_document_version"}}, append(profile, guide)...)), nil
 	}
 	offset, _ := integer(args, "offset")
-	return tools.Result(httpx.Object{{Key: "course", Value: course}, {Key: "doc_id", Value: doc.ID},
+	return tools.Result(append(httpx.Object{{Key: "course", Value: course}, {Key: "doc_id", Value: doc.ID},
 		{Key: "version", Value: newest.Version}, {Key: "published_at", Value: newest.PublishedAt},
-		{Key: "cheatsheet", Value: page(deref(source), offset, TextCharsMax)}, guide}), nil
+		{Key: "cheatsheet", Value: page(deref(source), offset, TextCharsMax)}}, append(profile, guide)...)), nil
 }
 
 func (c *Catalog) getGuide(_ *tools.Context, args map[string]any) (tools.Output, error) {
@@ -764,6 +912,10 @@ func (c *Catalog) addMaterial(_ *tools.Context, args map[string]any) (tools.Outp
 	if parent, ok := integer(args, "parent"); ok {
 		fields.Parent = &parent
 	}
+	solution, err := c.solutionLinks(&fields, args)
+	if err != nil {
+		return tools.Output{}, err
+	}
 	var kind string
 	var id int64
 	if has(args, "file_name") {
@@ -773,14 +925,18 @@ func (c *Catalog) addMaterial(_ *tools.Context, args map[string]any) (tools.Outp
 			media = mediaTypeOf(name)
 		}
 		kind = str(args, "kind")
-		if kind == "" {
+		if solution {
+			kind = library.Solution
+		} else if kind == "" {
 			kind = library.GuessKind(media, name)
 		}
 		fields.Status, fields.File = "uploading", library.File{Name: name, MediaType: media}
 		id, err = lib.Add(kind, fields)
 	} else {
 		kind = str(args, "kind")
-		if kind == "" {
+		if solution {
+			kind = library.Solution
+		} else if kind == "" {
 			kind = "text"
 			if has(args, "url") {
 				kind = "link"
@@ -798,6 +954,10 @@ func (c *Catalog) addMaterial(_ *tools.Context, args map[string]any) (tools.Outp
 	}
 	data := httpx.Object{{Key: "id", Value: id}, {Key: "kind", Value: kind}, {Key: "course", Value: row.Course},
 		{Key: "class_uid", Value: row.ClassUID}, {Key: "day", Value: row.Day}, {Key: "status", Value: row.Status}}
+	if kind == library.Solution {
+		data = append(data, httpx.Field{Key: "sheet_id", Value: row.SheetID},
+			httpx.Field{Key: "deadline_uid", Value: row.DeadlineUID}, httpx.Field{Key: "problems", Value: row.Problems})
+	}
 	place, err := where(lib, row.Course, row.ClassUID)
 	if err != nil {
 		return tools.Output{}, err
@@ -813,6 +973,86 @@ func (c *Catalog) addMaterial(_ *tools.Context, args map[string]any) (tools.Outp
 		summary += ", waiting for its upload"
 	}
 	return tools.Output{Data: data, Summary: summary, Undo: steps(step("remove_material", "id", id))}, nil
+}
+
+// solutionLinks reads what a solution of the owner is linked to (D116): the sheet it solves, the deadline it is for
+// and which problems. It reports whether the item is a solution (kind solution, or links given without a kind) and,
+// for one, puts the links in the item; with no course given the sheet's course is the item's. Anything else given
+// links is refused.
+func (c *Catalog) solutionLinks(item *library.Item, args map[string]any) (bool, error) {
+	sheetID, hasSheet := integer(args, "sheet_id")
+	uid := strings.TrimSpace(str(args, "deadline_uid"))
+	problems := str(args, "problems")
+	linked := hasSheet || uid != "" || strings.TrimSpace(problems) != ""
+	kind := str(args, "kind")
+	if kind != "" && kind != library.Solution {
+		if linked {
+			return false, refuse("sheet_id, deadline_uid and problems are for kind solution only")
+		}
+		return false, nil
+	}
+	if kind == "" && !linked {
+		return false, nil
+	}
+	if !hasSheet && uid == "" {
+		return false, refuse("a solution is linked to the problem sheet (sheet_id, from list_sheets) or the deadline " +
+			"(deadline_uid, from list_deadlines) it solves")
+	}
+	if hasSheet {
+		item.SheetID = &sheetID
+		sheet, err := c.checkSheet(sheetID)
+		if err != nil {
+			return false, err
+		}
+		if sheet != "" && item.Course == "" && item.ClassUID == "" {
+			item.Course = sheet
+		}
+	}
+	if uid != "" {
+		if err := c.checkDeadline(uid); err != nil {
+			return false, err
+		}
+		item.DeadlineUID = uid
+	}
+	item.Problems = problems
+	return true, nil
+}
+
+// checkSheet refuses a sheet that is not there (when the sheets run) and gives its course by the library's name.
+func (c *Catalog) checkSheet(id int64) (string, error) {
+	topic := c.A.Sheets
+	if topic == nil {
+		return "", nil
+	}
+	sheet, err := topic.Sheets.Get(id)
+	if err != nil {
+		return "", err
+	}
+	if sheet == nil {
+		return "", refuse("no sheet %d: take its id from list_sheets", id)
+	}
+	name := deref(sheet.Course)
+	if name != "" && c.A.Services.Subjects != nil {
+		if title, err := c.A.Services.Subjects.Title(name); err == nil && title != "" {
+			name = title
+		}
+	}
+	return name, nil
+}
+
+// checkDeadline refuses a uid that is on no list (when the deadlines run).
+func (c *Catalog) checkDeadline(uid string) error {
+	if c.A.Deadlines == nil {
+		return nil
+	}
+	if _, err := c.A.Listed(uid); err != nil {
+		var refused *httpx.HTTPError
+		if errors.As(err, &refused) {
+			return refuse("no deadline %q: take its uid from list_deadlines", uid)
+		}
+		return err
+	}
+	return nil
 }
 
 // ids are the ids of a list once each, in order.
@@ -890,7 +1130,7 @@ func (c *Catalog) sortMaterial(_ *tools.Context, args map[string]any) (tools.Out
 }
 
 // Updatable are the fields update_material changes.
-var Updatable = []string{"title", "kind", "author", "note", "status", "text"}
+var Updatable = []string{"title", "kind", "author", "note", "status", "text", "sheet_id", "deadline_uid", "problems"}
 
 func (c *Catalog) updateMaterial(_ *tools.Context, args map[string]any) (tools.Output, error) {
 	lib, _, err := c.library()
@@ -909,6 +1149,18 @@ func (c *Catalog) updateMaterial(_ *tools.Context, args map[string]any) (tools.O
 	if has(args, "text") && row.Path != nil && *row.Path != "" {
 		return tools.Output{}, refuse("this item is a file: its words are in the file; add a text or a transcript " +
 			"instead")
+	}
+	if has(args, "sheet_id") && args["sheet_id"] != nil {
+		if id, ok := integer(args, "sheet_id"); ok {
+			if _, err := c.checkSheet(id); err != nil {
+				return tools.Output{}, err
+			}
+		}
+	}
+	if uid := strings.TrimSpace(str(args, "deadline_uid")); uid != "" {
+		if err := c.checkDeadline(uid); err != nil {
+			return tools.Output{}, err
+		}
 	}
 	old, err := lib.Update(row.ID, spreadMap(args, names))
 	if err != nil {
@@ -929,7 +1181,7 @@ func (c *Catalog) updateMaterial(_ *tools.Context, args map[string]any) (tools.O
 			continue
 		}
 		data = append(data, httpx.Field{Key: name, Value: args[name]})
-		parts = append(parts, name+" → "+str(args, name))
+		parts = append(parts, name+" → "+actions.PyStr(args[name]))
 	}
 	return tools.Output{Data: data, Summary: "Changed " + label(row) + ": " + strings.Join(parts, ", "),
 		Undo: steps(undo)}, nil

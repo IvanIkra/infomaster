@@ -372,8 +372,8 @@ func (a *Actions) setAll(checked []httpx.Field) error {
 	return nil
 }
 
-// UpdateGeneral is any of batch_hours, news_ttl_hours, llm_prices, the language, about_me and wiki_pages; all are
-// checked before any is saved.
+// UpdateGeneral is any of batch_hours, news_ttl_hours, llm_prices, the language, about_me, study_profile and
+// wiki_pages; all are checked before any is saved.
 func (a *Actions) UpdateGeneral(_ context.Context, body map[string]any) (any, error) {
 	if len(body) == 0 || !only(body, General...) {
 		return nil, httpx.BadRequest("expected some of " + strings.Join(General, ", "))

@@ -921,3 +921,18 @@ func TestAnOfficialLetterGivesItsHandInLink(t *testing.T) {
 	up := f.upcoming()
 	expect(t, len(up) == 1 && up[0].Submit != nil && *up[0].Submit == link, "upcoming %+v", up)
 }
+
+func TestTheStudyProfileInThePrompt(t *testing.T) {
+	f := setup(t)
+	f.add(1, "ok")
+	f.llm.push(answer())
+	f.parseChat(chat)
+	lacks(t, f.prompt(0), "Study profile")
+	must(f.Settings.Set("study_profile", map[string]any{"group": "G-1", "subgroup": "2", "courses": []any{
+		map[string]any{"course": "Algebra", "variant": "14", "problems": "1-4, 7"}}}))
+	f.add(2, "ok")
+	f.llm.push(answer())
+	f.parseChat(chat)
+	prompt := f.prompt(1)
+	contains(t, prompt, "- group G-1, subgroup 2\n- Algebra: variant 14; the group solves problems 1-4, 7\n\nChat: ")
+}

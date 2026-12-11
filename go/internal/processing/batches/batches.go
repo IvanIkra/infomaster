@@ -1162,6 +1162,19 @@ func (b *Batches) prompt(chat *Box, s settings.Chat, messages []*message, c *Con
 		lines = append(lines, SplitLines(about)...)
 		lines = append(lines, "")
 	}
+	// the structured profile (D116): the group and, per course, the variant and the problems the group solves
+	profile, err := b.Settings.StudyProfile()
+	if err != nil {
+		return "", err
+	}
+	if !profile.Empty() {
+		lines = append(lines, "Study profile of the student (what is meant for another group, subgroup, variant or "+
+			"set of problems does not count):")
+		for _, line := range profile.Lines() {
+			lines = append(lines, "- "+line)
+		}
+		lines = append(lines, "")
+	}
 	lines = append(lines, header)
 	if s.Note != "" {
 		lines = append(lines, "Note on the chat:")

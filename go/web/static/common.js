@@ -75,7 +75,7 @@ const KIND_ICONS = {
   Talk: ICONS.mic,
   Deadline: '<path d="M7 3h10M7 21h10M8 3v3l4 6 4-6V3M8 21v-3l4-6 4 6v3"/>',
   photo: ICONS.camera, audio: ICONS.mic, video: ICONS.video, notes: ICONS.note, slides: ICONS.slides,
-  sheet: ICONS.sheet, link: ICONS.link, text: ICONS.note, transcript: ICONS.note, file: ICONS.file,
+  sheet: ICONS.sheet, link: ICONS.link, text: ICONS.note, transcript: ICONS.note, file: ICONS.file, solution: ICONS.check,
 };
 export const mark = (kind, size = 16) => html`<span class=${"k ki" + (kind === "Deadline" ? " due" : "")}>
   ${icon(KIND_ICONS[kind] || KIND_ICONS.Class, size)}</span>`;

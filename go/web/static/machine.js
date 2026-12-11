@@ -148,6 +148,12 @@ const TEXTS = {
   aboutMe: ["About me, for the models", "Обо мне — для моделей"],
   aboutMeHint: ["Group, subgroup, English group, electives: what is meant for others does not count.",
                 "Группа, подгруппа, группа английского, майноры: что адресовано другим, не учитывается."],
+  studyProfile: ["Study profile", "Учебный профиль"],
+  studyProfileHint: ["Group, subgroup and the variants of your courses; it is set through the connector.",
+                     "Группа, подгруппа и варианты по курсам; задаётся через коннектор."],
+  groupWord: ["Group", "Группа"],
+  variantWord: ["variant", "вариант"],
+  problemsWord: ["problems", "задачи"],
   wikiPages: ["Course wiki pages", "Страницы вики курсов"],
   wikiFailed: ["Not read, tried again on the next round: {error}", "Не прочиталась, попробую в следующий раз: {error}"],
   wikiHint: ["New sheets and homework of these pages come as letters. One address a line.",
@@ -707,6 +713,9 @@ export function Wiki({ onOut }) {
   <//>`;
 }
 
+// The study profile (D116) is shown when it says something; it is changed through the connector.
+const profileShown = (p) => !!p && !!(p.group || p.subgroup || (p.courses && p.courses.length));
+
 export function Processing({ at, onOut }) {
   const { data, error, busy, run } = useMachine("/machine/settings", onOut);
   const set = (group, values) => run(() => api("PATCH", `/machine/settings/${group}`, values));
@@ -729,6 +738,14 @@ export function Processing({ at, onOut }) {
       <textarea class="field area" style="margin:10px 0" maxlength="500" disabled=${busy} value=${g.about_me}
         onChange=${(e) => set("general", { about_me: e.target.value })}></textarea>
     <//>
+    ${profileShown(g.study_profile) && html`<${Section} title=${m("studyProfile")} foot=${m("studyProfileHint")}>
+      ${(g.study_profile.group || g.study_profile.subgroup) && html`<div class="row"><div><b>${m("groupWord")}</b></div>
+        <span class="mut">${[g.study_profile.group, g.study_profile.subgroup].filter(Boolean).join(" · ")}</span></div>`}
+      ${g.study_profile.courses.map((c) => html`<div class="row" key=${c.course}>
+        <div style="min-width:0;overflow-wrap:anywhere"><b>${c.course}</b>
+          <div class="mut small">${[c.variant && `${m("variantWord")} ${c.variant}`,
+            c.problems && `${m("problemsWord")} ${c.problems}`].filter(Boolean).join(" · ")}</div></div></div>`)}
+    <//>`}
     ${data.reminders && html`<${Section} title=${m("reminders")}>
       <div class="row"><div><b>${m("remindersOn")}</b></div>
         <${Switch} on=${data.reminders.enabled} busy=${busy} label=${m("remindersOn")}

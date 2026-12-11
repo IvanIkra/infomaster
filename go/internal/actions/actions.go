@@ -59,7 +59,8 @@ const (
 )
 
 // General are the general settings of no other group.
-var General = []string{"batch_hours", "news_ttl_hours", "llm_prices", "language", "about_me", "wiki_pages"}
+var General = []string{"batch_hours", "news_ttl_hours", "llm_prices", "language", "about_me", "study_profile",
+	"wiki_pages"}
 
 // GradeSettings are the grades' settings by the names the actions give them, in order.
 var GradeSettings = []struct{ Key, Name string }{{"student", "grades_student"}, {"sheets", "grades_sheets"},

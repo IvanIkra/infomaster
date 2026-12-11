@@ -437,3 +437,26 @@ func TestSheetsToHandIn(t *testing.T) {
 		t.Fatal("done is not to hand in")
 	}
 }
+
+// The owner's solutions of a sheet are shown on its card, read only (D116).
+func TestASheetCardShowsMySolutions(t *testing.T) {
+	sh := shelvesOf(t, true)
+	sh.twoSheets()
+	if n := len(list(sh.shelf("GET", "/sheets/1", nil, 200)["solutions"])); n != 0 {
+		t.Fatal(n)
+	}
+	text, sheet := "x = 1", int64(1)
+	id := must(sh.lib.Add("solution", library.Item{Source: "connector", Course: calcName, Title: "My IDZ 3",
+		Text: &text, SheetID: &sheet, Problems: "1-4, 7"}))
+	shown := list(sh.shelf("GET", "/sheets/1", nil, 200)["solutions"])
+	if len(shown) != 1 {
+		t.Fatal(shown)
+	}
+	mine := obj(shown[0])
+	if mine["id"] != id || mine["title"] != "My IDZ 3" || mine["problems"] != "1-4, 7" || mine["file_url"] != nil {
+		t.Fatal(mine)
+	}
+	if n := len(list(sh.shelf("GET", "/sheets/2", nil, 200)["solutions"])); n != 0 {
+		t.Fatal(n)
+	}
+}
