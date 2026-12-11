@@ -10,7 +10,7 @@ import { Card, CheckQueue, Feed, Week } from "./screens.js";
 import { Notifications } from "./notifications.js";
 import { AddSheet } from "./add.js";
 import { NewsCard, NewsList } from "./news.js";
-import { Hidden } from "./fixes.js";
+import { HandedIn, Hidden } from "./fixes.js";
 import { Find, Person, Room, Rooms, Timetable } from "./find.js";
 import { DocsList, GradesList, Inbox, ItemCard, RawList, SheetCard, SheetList, ShelfHome } from "./shelves.js";
 import { Chat, Chats, ConnectorScreen, Courses, Gradebook, Gradebooks, HseApp, Journal, Llm, Machine, Wiki,
@@ -254,6 +254,7 @@ function machineScreen(at, out, load) {
 function findScreen(at, out) {
   const p = at.params;
   switch (at.path) {
+    case "/handed-in": return html`<${HandedIn} onOut=${out} />`;
     case "/find": return html`<${Find} q=${p.get("q")} kind=${p.get("kind")} show=${p.get("show")} onOut=${out} />`;
     case "/find/person": return html`<${Person} key=${p.get("email")} email=${p.get("email")} onOut=${out} />`;
     case "/find/tt": return html`<${Timetable} key=${p.toString()} kind=${p.get("kind")} id=${p.get("id")}

@@ -11,11 +11,13 @@ export const TOOLS = [
   { id: "rooms", href: "#/rooms", icon: ICONS.door, label: "freeRooms" },
   { id: "teachers", href: "#/find?show=teachers", icon: ICONS.teacher, label: "myTeachers" },
   { id: "favourites", href: "#/find?show=favourites", icon: ICONS.star, label: "favourites" },
+  { id: "handed", href: "#/handed-in", icon: ICONS.check, label: "handedIn" }, // D113
 ];
 
 // Which tool is on screen at `at` ({path, params}), if any.
 export function toolAt(at) {
   if (at.path === "/rooms") return "rooms";
+  if (at.path === "/handed-in") return "handed";
   if (at.path.startsWith("/find")) {
     const show = at.path === "/find" && at.params.get("show");
     return show === "teachers" || show === "favourites" ? show : "search";

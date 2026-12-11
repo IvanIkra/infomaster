@@ -38,6 +38,8 @@ func (w *WebApp) fixRoutes() []route {
 		{"POST", "/remove", false, removeEvent},
 		{"GET", "/hidden", false, hidden},
 		{"POST", "/hidden/deadline", false, unhideDeadline},
+		{"GET", "/handed-in", false, handedIn},
+		{"POST", "/handed-in/unmark", false, unmarkHandedIn},
 		{"POST", "/grade", false, grade},
 		{"POST", "/grade/reset", false, resetGrade},
 	}
@@ -232,6 +234,32 @@ func unhideDeadline(c *call) error {
 		return err
 	}
 	return fixAct(c, "unhide_deadline", map[string]any{"uid": uid})
+}
+
+// handedIn is the work handed in (D113), the newest mark first.
+func handedIn(c *call) error {
+	data, err := c.data()
+	if err != nil {
+		return err
+	}
+	found, err := data.HandedIn()
+	if err != nil {
+		return err
+	}
+	return c.json(found)
+}
+
+// unmarkHandedIn is {uid}: the handed-in mark off, the work back in the lists. The connector's unmark_handed_in.
+func unmarkHandedIn(c *call) error {
+	values, err := c.body()
+	if err != nil {
+		return err
+	}
+	uid, err := fixUID(values)
+	if err != nil {
+		return err
+	}
+	return fixAct(c, "unmark_handed_in", map[string]any{"uid": uid})
 }
 
 // grade is {id, value, label?}: a grade changed by the owner. The connector's change_grade.

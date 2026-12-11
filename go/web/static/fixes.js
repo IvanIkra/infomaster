@@ -50,6 +50,11 @@ const TEXTS = {
   noHiddenEvents: ["No hidden events ahead.", "Скрытых событий впереди нет."],
   restore: ["Restore", "Вернуть"],
   restored: ["Restored", "Возвращено"],
+  handedInSub: ["Your work marked as handed in, kept for good", "Работы, отмеченные сданными; хранятся всегда"],
+  noHandedIn: ["Nothing is marked as handed in yet.", "Сданного пока нет."],
+  markedAt: ["marked {when}", "отмечено {when}"],
+  unmark: ["Not handed in", "Не сдано"],
+  unmarked: ["Back in the list", "Снова в списке"],
   grade: ["Grade, 0 to 10", "Оценка, от 0 до 10"],
   label: ["Work", "Работа"],
   sheetHas: ["The sheet has {value}", "В таблице — {value}"],
@@ -278,6 +283,38 @@ export function Hidden({ onOut }) {
           : html`<div class="note">${f("noHiddenEvents")}</div>`}
       </section>
     </div>`}
+  </main>`;
+}
+
+// --- the work handed in (D113) ----------------------------------------------------------------------------------
+
+export function HandedIn({ onOut }) {
+  const [data, setData] = useState(null);
+  const { busy, error, run } = useRun();
+  const [loadError, setLoadError] = useState("");
+  const load = async () => {
+    try { setData(await api("GET", "/fix/handed-in")); setLoadError(""); } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onOut(); else setLoadError(e.message);
+    }
+  };
+  useEffect(() => {
+    load();
+    window.addEventListener("infomaster:changed", load);
+    return () => window.removeEventListener("infomaster:changed", load);
+  }, []);
+  const unmark = (uid) => run(() => fixIt("/handed-in/unmark", { uid }, f("unmarked")));
+  const when = (iso) => capital(day(iso.slice(0, 10), { day: "numeric", month: "short" }));
+  return html`<main class="screen">
+    <header class="top">
+      <a class="rb" href=${backTo("#/")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+      <div><h1>${t("handedIn")}</h1><div class="mut small">${f("handedInSub")}</div></div>
+    </header>
+    <div class="err" role="alert">${loadError || error}</div>
+    ${data && (data.handed_in.length ? html`<div class="box list">${data.handed_in.map((d) => html`<div class="row"
+        key=${d.uid}><div><b>${d.title}</b><div class="mut small">${[shortWhen(d.due), d.course,
+          d.marked_at && f("markedAt", { when: when(d.marked_at) }), d.note, d.from].filter(Boolean).join(" · ")}</div></div>
+        <button class="sec" disabled=${busy} onClick=${() => unmark(d.uid)}>${f("unmark")}</button></div>`)}</div>`
+      : html`<div class="note">${f("noHandedIn")}</div>`)}
   </main>`;
 }
 

@@ -2,7 +2,7 @@
 // over from the Mini App. A change of a setting is journaled on the server; the note at the top offers its undo.
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, CHANGED, ICONS, api, backTo, changed, go, html, icon, toast } from "./common.js";
-import { getLang, moscowToday, setLang } from "./i18n.js";
+import { getLang, moscowToday, setLang, t } from "./i18n.js";
 
 const TEXTS = {
   machine: ["Machine", "Машина"],
@@ -404,6 +404,7 @@ export function Machine({ onOut, onLang }) {
       <//>
       <${Section} title=${m("setup")} foot=${m("secrets")}>
         <${Go} href="#/machine/journal" title=${m("journal")} />
+        <${Go} href="#/handed-in" title=${t("handedIn")} />
         <${Go} href="#/machine/hidden" title=${m("hiddenRow")} />
         ${data.has.twin && html`<${Go} href="#/machine/chats" title=${m("twin")} />`}
         ${data.has.hseapp && html`<${Go} href="#/machine/hseapp" title=${m("hseapp")} />`}

@@ -257,6 +257,37 @@ func TestHiddenDeadlineRestored(t *testing.T) {
 	}
 }
 
+// The work handed in is listed with its note and the time of the mark, and its mark comes off (D113).
+func TestHandedInListedAndUnmarked(t *testing.T) {
+	h, _ := fixer(t)
+	h.addRow("Sheet 5", "2026-10-22", "", "Discrete Mathematics")
+	sheet := todo.UID(h.item("Sheet 5"))
+	h.ask("POST", "/deadlines/done", map[string]any{"uid": sheet, "note": "on paper"}, 200)
+	listed := list(h.read("/fix/handed-in")["handed_in"])
+	if len(listed) != 1 {
+		t.Fatal(listed)
+	}
+	row := obj(listed[0])
+	if row["title"] != "Sheet 5" || row["due"] != "2026-10-22" || row["course"] != "DM" || row["note"] != "on paper" ||
+		row["marked_at"] == nil {
+		t.Fatal(row)
+	}
+	if len(titles(h.read("/feed"))) != 0 {
+		t.Fatal("in the feed")
+	}
+	unmarked := h.ask("POST", "/fix/handed-in/unmark", map[string]any{"uid": sheet}, 200)
+	if obj(unmarked["change"])["undo"] != true || len(list(h.read("/fix/handed-in")["handed_in"])) != 0 {
+		t.Fatal(unmarked)
+	}
+	if got := titles(h.read("/feed")); len(got) != 1 || got[0] != "Sheet 5" {
+		t.Fatal(got)
+	}
+	h.undo(unmarked["change"])
+	if len(list(h.read("/fix/handed-in")["handed_in"])) != 1 {
+		t.Fatal("marked again")
+	}
+}
+
 func TestGradesCorrectedArguments(t *testing.T) {
 	h, seen := fixer(t)
 	h.ask("POST", "/fix/grade", map[string]any{"id": "k1", "value": 9.5}, 200)

@@ -1048,6 +1048,33 @@ func (d *Data) Fix(entry schedule.Entry) (any, error) {
 
 // Hidden is what the owner hid, to bring back: the deadlines, the newest due date first, and the events from today
 // on (an event an own copy stands in for is not listed: «As it was» on the copy brings it back).
+// HandedIn is the work handed in (D113), the newest mark first: uid, title, due, course (a lens key), when it was
+// marked (nil for a mark made before D113), the owner's note and where it came from.
+func (d *Data) HandedIn() (httpx.Object, error) {
+	rows, err := d.Merged.Todo.HandedInRows()
+	if err != nil {
+		return nil, err
+	}
+	listed := []httpx.Object{}
+	for _, row := range rows {
+		var course, from any
+		if row.Course != nil && *row.Course != "" {
+			key, err := d.Key(*row.Course)
+			if err != nil {
+				return nil, err
+			}
+			course = nullable(key)
+		}
+		if phrase, ok := SourceNames[row.Source]; ok {
+			from = d.told(phrase)
+		}
+		listed = append(listed, httpx.Object{{Key: "uid", Value: row.UID}, {Key: "title", Value: row.Title},
+			{Key: "due", Value: row.Due}, {Key: "course", Value: course}, {Key: "marked_at", Value: row.MarkedAt},
+			{Key: "note", Value: row.Note}, {Key: "from", Value: from}})
+	}
+	return httpx.Object{{Key: "handed_in", Value: listed}}, nil
+}
+
 func (d *Data) Hidden() (httpx.Object, error) {
 	now := d.Now()
 	reasons := map[string]i18n.Phrase{"done": i18n.P("done", "сдан"), "not_mine": i18n.P("not mine", "не мой"),

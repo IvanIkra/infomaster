@@ -269,6 +269,7 @@ const TEXTS = {
               "Поиск по студентам и сотрудникам, группам и аудиториям — с их расписанием."],
   tools: ["Tools", "Инструменты"],
   favourites: ["Favourites", "Избранное"],
+  handedIn: ["Handed in", "Сдано"],
   noFavourites: ["Nothing starred yet. A star on a card puts it here.", "Пока пусто. Звезда на карточке добавляет её сюда."],
   noTeachers: ["No teachers yet: they appear from the timetable.", "Преподавателей пока нет: они появятся из расписания."],
   recentSearches: ["Recent", "Недавние"],
