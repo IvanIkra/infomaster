@@ -49,7 +49,7 @@ func mk[T any](def T, check func(any) (T, error)) spec {
 var Names = []string{
 	"llm_daily_limit_usd", "llm_prices", "batch_hours", "news_ttl_hours", "hseapp_enabled", "pdf_pages", "pdf_tokens",
 	"images_daily", "deadline_reminders", "reminder_eve", "reminder_day", "grades_student", "grades_sheets",
-	"grades_window_days", "language", "about_me", "wiki_pages", "push_kinds", "push_quiet",
+	"grades_window_days", "language", "about_me", "study_profile", "wiki_pages", "push_kinds", "push_quiet",
 }
 
 var specs = map[string]spec{
@@ -78,6 +78,8 @@ var specs = map[string]spec{
 	// What the student tells the batches about themselves (D52): group, subgroup, English group,
 	// electives, so that what is meant for others does not count.
 	"about_me": mk("", text(AboutMeChars)),
+	// The structured part (D116): group, subgroup, and per course the variant and the problems the group solves.
+	"study_profile": mk(StudyProfile{Courses: []CourseProfile{}}, studyProfile),
 	// Course pages of the faculty's wiki (D60): their new sheets and homework come as notices in the mailbox.
 	"wiki_pages": mk([]string{}, wikiPages),
 	// The web app's notifications (§8.6, D65): which kinds are pushed, and the hours they come without a sound.

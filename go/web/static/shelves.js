@@ -34,6 +34,9 @@ const TEXTS = {
   noDue: ["no due date", "срока нет"],
   fileGone: ["file gone", "файла нет"],
   versions: ["Versions", "Версии"],
+  mySolutions: ["My solutions", "Мои решения"],
+  open: ["Open", "Открыть"],
+  problemsOf: ["problems {p}", "задачи {p}"],
   summary: ["What it asks", "О чём"],
   caption: ["Your caption", "Ваша подпись"],
   editSheet: ["Edit", "Изменить"],
@@ -131,7 +134,7 @@ const TEXTS = {
 const KINDS = { photo: ["photo", "фото"], audio: ["audio", "аудио"], video: ["video", "видео"],
                 notes: ["notes", "конспект"], slides: ["slides", "слайды"], sheet: ["sheet", "листочек"],
                 link: ["link", "ссылка"], text: ["text", "текст"], transcript: ["transcript", "расшифровка"],
-                file: ["file", "файл"] };
+                file: ["file", "файл"], solution: ["solution", "решение"] };
 const s = (key, values) => {
   const pair = TEXTS[key];
   let text = pair ? pair[getLang() === "ru" ? 1 : 0] : key;
@@ -610,6 +613,14 @@ export function SheetCard({ id, onClose, onOut }) {
         ${data.status === "failed" && html`<div class="err">${s("notRead")}${data.error ? ": " + data.error : ""}</div>`}
         ${data.pdf ? html`<a class="btn" href=${data.pdf} target="_blank" rel="noopener">${icon(ICONS.sheet)}${s("openPdf")}</a>`
           : data.status === "posted" && html`<div class="note">${s("noPdf")}</div>`}
+        ${data.solutions && data.solutions.length > 0 && html`<div class="stack" style="gap:0">
+          <span class="lab">${s("mySolutions")}</span>
+          ${data.solutions.map((x) => html`<div class="doc" key=${x.id}>
+            <span style="min-width:0;overflow-wrap:anywhere"><b>${x.title || x.name || kindOf("solution")}</b>
+              <div class="mut small">${[x.problems && s("problemsOf", { p: x.problems }),
+                x.day && dayOf(x.day)].filter(Boolean).join(" · ")}</div></span>
+            ${x.file_url ? html`<a class="sec" href=${x.file_url} target="_blank" rel="noopener">${s("open")}</a>`
+              : html`<span class="chip plain">${s("fileGone")}</span>`}</div>`)}</div>`}
         ${isOpen(data) && (data.work.submit || data.work.uid) && html`<div class="acts">
           ${data.work.submit && html`<a class="sec submit" href=${data.work.submit} target="_blank"
             rel="noopener noreferrer">${icon(ICONS.link, 18)}${t("submitWork")}<small class="host">${hostOf(

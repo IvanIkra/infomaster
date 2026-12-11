@@ -949,8 +949,27 @@ func (c *Catalog) settingChange(tool, what string, args map[string]any, name fun
 func same(name string) string { return name }
 
 func (c *Catalog) updateGeneralSettings(t *tools.Context, args map[string]any) (tools.Output, error) {
-	return c.settingChange("update_general_settings", "General settings", args, same,
+	out, err := c.settingChange("update_general_settings", "General settings", args, same,
 		func(body map[string]any) (any, error) { return c.A.UpdateGeneral(ctxOf(t), body) })
+	if err != nil || !has(args, "study_profile") {
+		return out, err
+	}
+	// the profile is an object: a line of it, not Python's map in a map's order (D116)
+	profile, err := c.A.Settings.StudyProfile()
+	if err != nil {
+		return out, err
+	}
+	parts := []string{}
+	for _, name := range order("update_general_settings", args) {
+		if name == "study_profile" {
+			parts = append(parts, fmt.Sprintf("study_profile → group %q, subgroup %q, %d course(s)", profile.Group,
+				profile.Subgroup, len(profile.Courses)))
+		} else {
+			parts = append(parts, name+" → "+actions.PyStr(args[name]))
+		}
+	}
+	out.Summary = "General settings: " + strings.Join(parts, ", ")
+	return out, nil
 }
 
 func (c *Catalog) updateReminders(t *tools.Context, args map[string]any) (tools.Output, error) {

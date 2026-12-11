@@ -479,3 +479,48 @@ func TestAllKeepsLinksAsTheyAre(t *testing.T) {
 		t.Fatal(text, err)
 	}
 }
+
+func TestStudyProfile(t *testing.T) {
+	s := newSettings(t, open(t))
+	if p, err := s.StudyProfile(); err != nil || !p.Empty() || p.Courses == nil {
+		t.Fatalf("%+v %v", p, err)
+	}
+	kept, err := s.Set("study_profile", map[string]any{"group": " G-1 ", "subgroup": "2", "courses": []any{
+		map[string]any{"course": "Algebra", "variant": " 14 ", "problems": "1-4,  7"},
+		map[string]any{"course": "Calculus"}, // neither a variant nor problems: dropped
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := kept.(StudyProfile)
+	if p.Group != "G-1" || len(p.Courses) != 1 || p.Courses[0] != (CourseProfile{"Algebra", "14", "1-4, 7"}) {
+		t.Fatalf("%+v", p)
+	}
+	again, _ := s.StudyProfile() // stored and read back
+	if again.Group != "G-1" || len(again.Courses) != 1 || again.Courses[0].Variant != "14" {
+		t.Fatalf("%+v", again)
+	}
+	same := func(a, b string) bool { return strings.EqualFold(a, b) }
+	if again.Course("algebra", same) == nil || again.Course("Logic", same) != nil {
+		t.Fatal("the course is found by its name")
+	}
+	want := "group G-1, subgroup 2|Algebra: variant 14; the group solves problems 1-4, 7"
+	if got := strings.Join(again.Lines(), "|"); got != want {
+		t.Fatal(got)
+	}
+	bad := []any{
+		"G-1",
+		map[string]any{"oops": 1},
+		map[string]any{"group": strings.Repeat("x", 41)},
+		map[string]any{"courses": []any{map[string]any{"variant": "1"}}},
+		map[string]any{"courses": []any{map[string]any{"course": "A", "variant": "1"},
+			map[string]any{"course": "a", "variant": "2"}}},
+		map[string]any{"courses": []any{map[string]any{"course": "A", "variant": strings.Repeat("x", 201)}}},
+		map[string]any{"courses": []any{map[string]any{"course": "A", "color": "red"}}},
+	}
+	for _, value := range bad {
+		if _, err := s.Set("study_profile", value); !isSettingsError(err) {
+			t.Fatalf("%v: %v", value, err)
+		}
+	}
+}

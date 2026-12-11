@@ -49,7 +49,7 @@ create table if not exists materials (  -- raw material of the courses (D58): ke
     course text,                -- a name of the timetable (classes.subject) or as a source names it; null: the inbox
     class_uid text,             -- its RUZ class (classes.uid); null: the course as a whole, or not known
     day text,                   -- YYYY-MM-DD: of its class, else of its arrival
-    kind text not null,         -- photo, audio, video, notes, slides, sheet, link, text, transcript, file
+    kind text not null,         -- photo, audio, video, notes, slides, sheet, link, text, transcript, file, solution
     title text not null default '',
     author text not null default '',  -- who wrote or sent it: "owner", a classmate's name, a chat's
     text text,                  -- a text's or a link's words; a transcript
@@ -67,7 +67,10 @@ create table if not exists materials (  -- raw material of the courses (D58): ke
     note text not null default '',  -- why it is in the inbox; what Claude made of it
     created_at text not null,
     processed_at text,
-    removed_at text             -- removed by the owner or Claude: listed nowhere, the file goes after REMOVED_KEEP
+    removed_at text,            -- removed by the owner or Claude: listed nowhere, the file goes after REMOVED_KEEP
+    sheet_id integer,           -- a solution (D116): the problem sheet it solves (any version of it)
+    deadline_uid text,          -- a solution: the deadline it is for
+    problems text               -- a solution: which problems it covers, free text ("1-4, 7"); null: all
 );
 create index if not exists materials_course on materials(course, day);
 create index if not exists materials_origin on materials(source, chat_id, msg_id);
@@ -99,11 +102,20 @@ create index if not exists knowledge_doc on knowledge_versions(doc_id, version);
 
 // Kinds of materials, their sources, the kinds of documents.
 var (
-	Kinds     = []string{"photo", "audio", "video", "notes", "slides", "sheet", "link", "text", "transcript", "file"}
+	Kinds = []string{"photo", "audio", "video", "notes", "slides", "sheet", "link", "text", "transcript", "file",
+		Solution}
 	Sources   = []string{"chat", "bot", "miniapp", "connector", "sheet", "web"}
 	DocKinds  = []string{"book", "lecture", "seminar", "cheatsheet", "guide"}
 	ClassDocs = []string{"lecture", "seminar"} // a document of one class
 )
+
+// Solution is the kind of the owner's own solution of a homework (D116): a scan, a photo, a PDF or TeX of theirs, linked
+// to the problem sheet or the deadline it solves. It is made for Claude to prepare the owner for a defence, never raw
+// material for the knowledge base: it is made `processed`, so that it is counted among no new items.
+const Solution = "solution"
+
+// ProblemsChars is the longest text of the problems a solution covers.
+const ProblemsChars = 200
 
 // Guide is the kind of the one document over all courses: the rules the knowledge base is written by.
 const Guide = "guide"
@@ -285,16 +297,20 @@ type Material struct {
 	CreatedAt   string  `json:"created_at"`
 	ProcessedAt *string `json:"processed_at"`
 	RemovedAt   *string `json:"removed_at"`
+	SheetID     *int64  `json:"sheet_id"`     // a solution: the sheet it solves
+	DeadlineUID *string `json:"deadline_uid"` // a solution: the deadline it is for
+	Problems    *string `json:"problems"`     // a solution: which problems it covers
 }
 
 const materialColumns = "id, course, class_uid, day, kind, title, author, text, url, path, name, media_type, size, " +
-	"sha256, parent, source, chat_id, msg_id, status, note, created_at, processed_at, removed_at"
+	"sha256, parent, source, chat_id, msg_id, status, note, created_at, processed_at, removed_at, sheet_id, " +
+	"deadline_uid, problems"
 
 func scanMaterial(scan func(...any) error) (*Material, error) {
 	var m Material
 	err := scan(&m.ID, &m.Course, &m.ClassUID, &m.Day, &m.Kind, &m.Title, &m.Author, &m.Text, &m.URL, &m.Path, &m.Name,
 		&m.MediaType, &m.Size, &m.Sha256, &m.Parent, &m.Source, &m.ChatID, &m.MsgID, &m.Status, &m.Note, &m.CreatedAt,
-		&m.ProcessedAt, &m.RemovedAt)
+		&m.ProcessedAt, &m.RemovedAt, &m.SheetID, &m.DeadlineUID, &m.Problems)
 	return &m, err
 }
 
@@ -315,8 +331,12 @@ func New(s *store.Store, dataDir string) (*Library, error) {
 	if _, err := s.DB.Exec(Schema); err != nil {
 		return nil, fmt.Errorf("library schema: %w", err)
 	}
-	if err := s.AddColumn("knowledge", "removed_at", "text"); err != nil { // a database of before D92
-		return nil, fmt.Errorf("library schema: %w", err)
+	for _, c := range [][3]string{{"knowledge", "removed_at", "text"}, // a database of before D92
+		{"materials", "sheet_id", "integer"}, {"materials", "deadline_uid", "text"}, // of before D116
+		{"materials", "problems", "text"}} {
+		if err := s.AddColumn(c[0], c[1], c[2]); err != nil {
+			return nil, fmt.Errorf("library schema: %w", err)
+		}
 	}
 	return &Library{Store: s, db: s.DB, DataDir: dataDir, Root: filepath.Join(dataDir, "library"), Now: clock.NowUTC,
 		SameCourse: func(a, b string) bool {
@@ -702,6 +722,30 @@ type Item struct {
 	At       time.Time
 	Status   string
 	File     File
+	// A solution's links (D116): its sheet (any version) and its deadline, and which problems it covers.
+	SheetID     *int64
+	DeadlineUID string
+	Problems    string
+}
+
+// links checks and normalises what a solution is linked to: at least a sheet or a deadline; and only a solution has
+// links.
+func links(kind string, sheetID *int64, deadlineUID, problems string) (*int64, string, string, error) {
+	deadlineUID, problems = pytext.Strip(deadlineUID), pytext.Strip(problems)
+	if kind != Solution {
+		if sheetID != nil || deadlineUID != "" || problems != "" {
+			return nil, "", "", refuse("only a solution is linked to a sheet or a deadline")
+		}
+		return nil, "", "", nil
+	}
+	if sheetID == nil && deadlineUID == "" {
+		return nil, "", "", refuse("a solution is linked to the problem sheet (sheet_id) or the deadline " +
+			"(deadline_uid) it solves")
+	}
+	if pytext.Len(problems) > ProblemsChars {
+		return nil, "", "", refuse("problems: at most %d characters", ProblemsChars)
+	}
+	return sheetID, deadlineUID, problems, nil
 }
 
 func null(text string) any {
@@ -734,6 +778,10 @@ func (l *Library) Add(kind string, item Item) (int64, error) {
 			return 0, refuse("no item %d", *item.Parent)
 		}
 	}
+	sheetID, deadlineUID, problems, err := links(kind, item.SheetID, item.DeadlineUID, item.Problems)
+	if err != nil {
+		return 0, err
+	}
 	at := item.At
 	if at.IsZero() {
 		at = l.Now()
@@ -741,17 +789,26 @@ func (l *Library) Add(kind string, item Item) (int64, error) {
 	status := item.Status
 	if status == "" {
 		status = "new"
+		if kind == Solution {
+			status = "processed"
+		}
+	}
+	var processedAt any
+	if kind == Solution && status == "processed" {
+		processedAt = clock.LocalISO(at)
 	}
 	course, classUID, day, err := l.place(item.Course, item.ClassUID, at)
 	if err != nil {
 		return 0, err
 	}
 	result, err := l.db.Exec("insert into materials(course, class_uid, day, kind, title, author, text, url, path, name, "+
-		"media_type, size, sha256, parent, source, chat_id, msg_id, status, note, created_at) "+
-		"values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"media_type, size, sha256, parent, source, chat_id, msg_id, status, note, created_at, processed_at, "+
+		"sheet_id, deadline_uid, problems) "+
+		"values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		course, classUID, day, kind, pytext.Strip(item.Title), pytext.Strip(item.Author), item.Text, item.URL,
 		null(item.File.Path), null(item.File.Name), null(item.File.MediaType), item.File.Size, null(item.File.Sha256),
-		item.Parent, item.Source, item.ChatID, item.MsgID, status, item.Note, clock.LocalISO(at))
+		item.Parent, item.Source, item.ChatID, item.MsgID, status, item.Note, clock.LocalISO(at), processedAt,
+		sheetID, null(deadlineUID), null(problems))
 	if err != nil {
 		return 0, err
 	}
@@ -906,8 +963,12 @@ func (l *Library) Fill(itemID int64, chunks io.Reader) (*Material, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := l.db.Exec("update materials set path = ?, size = ?, sha256 = ?, status = 'new' where id = ?",
-		file.Path, size, sha, itemID); err != nil {
+	status, processedAt := "new", any(nil) // a solution is never new raw material (D116)
+	if row.Kind == Solution {
+		status, processedAt = "processed", clock.LocalISO(l.Now())
+	}
+	if _, err := l.db.Exec("update materials set path = ?, size = ?, sha256 = ?, status = ?, processed_at = ? "+
+		"where id = ?", file.Path, size, sha, status, processedAt, itemID); err != nil {
 		return nil, err
 	}
 	return l.Get(itemID, false, false)
@@ -948,6 +1009,9 @@ type Query struct {
 	Status   string
 	Kind     string
 	Limit    int // 0: 200
+	// Solutions (D116) of these sheets (all the versions of one), and of this deadline.
+	SheetIDs    []int64
+	DeadlineUID string
 }
 
 // Items are the items, the newest first.
@@ -974,6 +1038,16 @@ func (l *Library) Items(q Query) ([]*Material, error) {
 	if q.Kind != "" {
 		where = append(where, "kind = ?")
 		values = append(values, q.Kind)
+	}
+	if len(q.SheetIDs) > 0 {
+		where = append(where, "sheet_id in ("+marks(len(q.SheetIDs))+")")
+		for _, id := range q.SheetIDs {
+			values = append(values, id)
+		}
+	}
+	if q.DeadlineUID != "" {
+		where = append(where, "deadline_uid = ?")
+		values = append(values, q.DeadlineUID)
 	}
 	limit := q.Limit
 	if limit == 0 {
@@ -1040,6 +1114,15 @@ func (m *Material) field(name string) (any, bool) {
 		return ptr(m.Name), true
 	case "source":
 		return m.Source, true
+	case "sheet_id":
+		if m.SheetID == nil {
+			return nil, true
+		}
+		return *m.SheetID, true
+	case "deadline_uid":
+		return ptr(m.DeadlineUID), true
+	case "problems":
+		return ptr(m.Problems), true
 	}
 	return nil, false
 }
@@ -1105,8 +1188,16 @@ func (l *Library) Update(itemID int64, fields map[string]any) (map[string]any, e
 			old["class_uid"], _ = row.field("class_uid")
 		}
 	}
-	if kind, ok := values["kind"]; ok && !slices.Contains(Kinds, asText(kind)) {
-		return nil, refuse("kind is one of %s", strings.Join(Kinds, ", "))
+	if kind, ok := values["kind"]; ok {
+		if !slices.Contains(Kinds, asText(kind)) {
+			return nil, refuse("kind is one of %s", strings.Join(Kinds, ", "))
+		}
+		if (asText(kind) == Solution) != (row.Kind == Solution) {
+			return nil, refuse("a solution stays one, and nothing else becomes one: add the solution as a new item")
+		}
+	}
+	if err := l.updateLinks(row, values, old); err != nil {
+		return nil, err
 	}
 	if status, ok := values["status"]; ok {
 		switch asText(status) {
@@ -1119,7 +1210,7 @@ func (l *Library) Update(itemID int64, fields map[string]any) (map[string]any, e
 		}
 	}
 	allowed := []string{"course", "class_uid", "day", "title", "author", "kind", "text", "note", "status",
-		"processed_at"}
+		"processed_at", "sheet_id", "deadline_uid", "problems"}
 	var unknown, names []string
 	for name := range values {
 		if !slices.Contains(allowed, name) {
@@ -1150,6 +1241,61 @@ func deref(s *string) any {
 		return nil
 	}
 	return *s
+}
+
+// updateLinks checks the links a change gives a solution (D116): they are a solution's only, and it keeps its sheet or
+// its deadline; the values are made what the columns keep (an empty text is null).
+func (l *Library) updateLinks(row *Material, values, old map[string]any) error {
+	names := []string{"sheet_id", "deadline_uid", "problems"}
+	given := false
+	for _, name := range names {
+		_, ok := values[name]
+		given = given || ok
+	}
+	if !given {
+		return nil
+	}
+	if row.Kind != Solution {
+		return refuse("only a solution is linked to a sheet or a deadline")
+	}
+	var sheetID *int64
+	if row.SheetID != nil {
+		sheetID = row.SheetID
+	}
+	deadlineUID := deref(row.DeadlineUID)
+	problems := deref(row.Problems)
+	if v, ok := values["sheet_id"]; ok {
+		sheetID = nil
+		if n, ok := v.(int64); ok {
+			sheetID = &n
+		} else if n, ok := v.(int); ok {
+			n64 := int64(n)
+			sheetID = &n64
+		} else if v != nil {
+			return refuse("sheet_id is a sheet's id")
+		}
+	}
+	if v, ok := values["deadline_uid"]; ok {
+		deadlineUID = asText(v)
+	}
+	if v, ok := values["problems"]; ok {
+		problems = asText(v)
+	}
+	sheetID, uid, text, err := links(Solution, sheetID, asText(deadlineUID), asText(problems))
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if _, ok := old[name]; !ok {
+			old[name], _ = row.field(name)
+		}
+	}
+	values["sheet_id"] = nil
+	if sheetID != nil {
+		values["sheet_id"] = *sheetID
+	}
+	values["deadline_uid"], values["problems"] = null(uid), null(text)
+	return nil
 }
 
 // Remove takes an item out of every list; the file stays RemovedKeep for an undo (Restore). Its transcripts go with

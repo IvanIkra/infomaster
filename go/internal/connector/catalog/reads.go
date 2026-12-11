@@ -488,7 +488,25 @@ func (c *Catalog) getSheet(_ *tools.Context, args map[string]any) (tools.Output,
 	if err != nil {
 		return tools.Output{}, err
 	}
+	names := []string{deref(sheet.Course)}
+	if text, ok := title.(string); ok {
+		names = append(names, text)
+	}
+	profile, err := c.profileField(names...)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	chain := []int64{}
+	for _, v := range versions {
+		chain = append(chain, v.ID)
+	}
+	solutions, err := c.solutionsOf(chain)
+	if err != nil {
+		return tools.Output{}, err
+	}
 	data := append(httpx.Object{{Key: "untrusted", Value: tools.Untrusted}}, hint...)
+	data = append(data, profile...)
+	data = append(data, httpx.Field{Key: "my_solutions", Value: solutions})
 	data = append(data, httpx.Object{{Key: "id", Value: sheet.ID},
 		{Key: "name", Value: sheet.Name}, {Key: "course", Value: sheet.Course}, {Key: "title", Value: title},
 		{Key: "number", Value: sheet.Number}, {Key: "due", Value: sheet.Due}, {Key: "status", Value: sheet.Status},

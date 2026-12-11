@@ -594,8 +594,44 @@ func sheetCard(c *call) error {
 	if err != nil {
 		return err
 	}
+	solutions, err := c.solutions(chain)
+	if err != nil {
+		return err
+	}
 	return c.jsonLang(append(entry, httpx.Field{Key: "versions_list", Value: versions},
-		httpx.Field{Key: "candidates", Value: candidates}, httpx.Field{Key: "courses", Value: courses}))
+		httpx.Field{Key: "candidates", Value: candidates}, httpx.Field{Key: "courses", Value: courses},
+		httpx.Field{Key: "solutions", Value: solutions}))
+}
+
+// solutions are the owner's own solutions of a sheet, any of its versions (D116): added through the connector, only
+// shown here, each by a signed link when its file is kept.
+func (c *call) solutions(chain []*SheetVersion) ([]httpx.Object, error) {
+	data, err := c.data()
+	if err != nil {
+		return nil, err
+	}
+	out := []httpx.Object{}
+	if data.Library == nil {
+		return out, nil
+	}
+	ids := []int64{}
+	for _, v := range chain {
+		ids = append(ids, v.ID)
+	}
+	rows, err := data.Library.Items(library.Query{Kind: library.Solution, SheetIDs: ids, Limit: ShelfItems})
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		var url any
+		if data.Links != nil && data.Library.Path(row) != "" {
+			url = data.Links.Material(row, links.GetTTL)
+		}
+		out = append(out, httpx.Object{{Key: "id", Value: row.ID}, {Key: "title", Value: row.Title},
+			{Key: "name", Value: row.Name}, {Key: "problems", Value: row.Problems}, {Key: "day", Value: row.Day},
+			{Key: "file_url", Value: url}})
+	}
+	return out, nil
 }
 
 // asciiName is a file name for a header: non-ASCII characters, " and ? replaced by _.
