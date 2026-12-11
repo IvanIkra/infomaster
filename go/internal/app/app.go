@@ -200,7 +200,11 @@ func (s *Service) build(options Options) error {
 	// PDFs come through the twin when a batch needs them; the sheets among them are published (§6.3).
 	s.Files = files.New(st, s.DataDir)
 	s.Files.Download = s.twinDownload(files.MaxSize) // the size of now, not the stored one
-	s.Files.FetchURL = links.Fetch                   // PDFs behind links of study chats and letters (D59)
+	s.Files.DownloadWithin = s.twinDownloadWithin
+	if env.MessageFileMB > 0 {
+		s.Files.MessageFileMax = int64(env.MessageFileMB) << 20
+	}
+	s.Files.FetchURL = links.Fetch // PDFs behind links of study chats and letters (D59)
 	s.Sheets = sheets.New(st, s.Settings, s.ChatSettings, s.Inbox, s.Files, s.Deadlines, s.Subjects, s.LLM, nil)
 	s.SheetPublisher = outsheets.New(s.Sheets)
 	s.PublishSheets = s.SheetPublisher.Publish
@@ -246,6 +250,11 @@ func (s *Service) build(options Options) error {
 		return err
 	}
 	s.Links.Kept = s.Files.ByHash // a sheet's kept PDF by a signed link (D69)
+	// A chat message's file Claude asked for (D117): by its row, under a name that is safe to serve.
+	s.Links.Stored = func(id int64) (string, string, string) {
+		path, name, mediaType := s.Files.Served(id)
+		return path, library.SafeName(name, "file"), mediaType
+	}
 	// Its sources (§6.8): materials the batches find in study chats (files by the twin, after the run), every
 	// sheet's PDF, and what the owner sends the bot (files by the bot itself).
 	if s.Feed, err = feed.New(st, s.Library, s.Inbox, nil); err != nil {
@@ -358,6 +367,7 @@ func (s *Service) ports() {
 		Directory: s.Directory,
 		Settings:  s.Settings, Sheets: s.SheetPublisher, Grades: s.Grades, Twin: s.Twin, Calendar: s.Calendar,
 		Reminders: s.Reminders, Links: s.Links, // the links' routes come with it
+		Files: s.Files,
 	})
 	catalog.Register(s.Connector, s.Actions) // the tools, before the port serves
 	s.Connector.Attach(mux, s.Actions)       // the MCP connector (§8.5)
@@ -471,6 +481,11 @@ func (s *Service) twinDownload(limit int64) func(ctx context.Context, chatID, ms
 		}
 		return ok, err
 	}
+}
+
+// twinDownloadWithin is the twin's download within a limit the call gives, for the files Claude asks for (D117).
+func (s *Service) twinDownloadWithin(ctx context.Context, chatID, msgID int64, path string, limit int64) (bool, error) {
+	return s.twinDownload(limit)(ctx, chatID, msgID, path)
 }
 
 // sameCourse is Schedule.SameCourse for the library; the plain names when the dictionary cannot be read.

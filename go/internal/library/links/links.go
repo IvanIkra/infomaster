@@ -4,8 +4,9 @@
 // Claude Code on the owner's machine moves a lecture's recording or a built PDF with `curl`; the web app opens a PDF
 // the same way. A link names one file and one direction and expires; it is signed with a key kept in the database, so
 // the service's restart keeps the links it gave. On the public port, next to the web app:
-//   - GET /library/<token>/<name>: a material's file, a version's source or PDF, or a sheet's PDF the sheets keep for
-//     14 days (D69: it opens outside the app's session, as an iPhone's Home Screen app opens a link in Safari);
+//   - GET /library/<token>/<name>: a material's file, a version's source or PDF, a sheet's PDF the sheets keep for
+//     14 days (D69: it opens outside the app's session, as an iPhone's Home Screen app opens a link in Safari), or
+//     the file of a chat message that Claude asked for (D117, by its `files` row);
 //   - PUT /library/<token>: the bytes of a draft material or of a draft version's source or PDF (POST too).
 package links
 
@@ -63,6 +64,9 @@ type Links struct {
 	key       []byte
 	// Kept is a sheet's PDF by its hash, while the sheets keep it; "" when it is gone.
 	Kept func(sha256 string) string
+	// Stored is the file of a `files` row (D117): its path, its name and its media type; "" when it is gone. The
+	// type is served through ServedType, whatever it says.
+	Stored func(id int64) (path, name, mediaType string)
 }
 
 // New loads the key from the store, making one the first time.
@@ -107,6 +111,12 @@ type versionPayload struct {
 type keptPayload struct {
 	A string `json:"a"`
 	K string `json:"k"`
+	E int64  `json:"e"`
+}
+
+type storedPayload struct {
+	A string `json:"a"`
+	F int64  `json:"f"`
 	E int64  `json:"e"`
 }
 
@@ -182,6 +192,22 @@ func (l *Links) KeptPDF(sha, name string, ttl int64) string {
 		name = "sheet.pdf"
 	}
 	return l.PublicURL + "/library/" + token + "/" + pytext.Quote(name, "/")
+}
+
+// StoredFile is the download link of the file of a `files` row (a chat message's file asked for, D117); "" when there
+// is no such file. The name the link ends with is the one Stored gives (the wiring cleans it).
+func (l *Links) StoredFile(id int64, ttl int64) string {
+	if l.Stored == nil {
+		return ""
+	}
+	path, name, _ := l.Stored(id)
+	if path == "" {
+		return ""
+	}
+	if name == "" {
+		name = "file"
+	}
+	return l.PublicURL + "/library/" + l.Sign(storedPayload{"get", id, l.expires(ttl)}) + "/" + pytext.Quote(name, "/")
 }
 
 // VersionUpload is the upload link of a draft version's part.
@@ -277,7 +303,21 @@ func (l *Links) Download(w http.ResponseWriter, r *http.Request) {
 	var path, name, mediaType string
 	_, material := payload["m"]
 	_, kept := payload["k"]
+	_, stored := payload["f"]
 	switch {
+	case stored:
+		id, _ := number(payload, "f")
+		if l.Stored != nil {
+			path, name, mediaType = l.Stored(id)
+		}
+		if path == "" {
+			notFound(w, "the file is gone")
+			return
+		}
+		if name == "" {
+			name = "file"
+		}
+		mediaType = ServedType(mediaType)
 	case material:
 		id, _ := number(payload, "m")
 		row, err := l.Library.Get(id, false, false)

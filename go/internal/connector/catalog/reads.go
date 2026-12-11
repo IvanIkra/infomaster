@@ -66,7 +66,8 @@ func (c *Catalog) runs() map[string]tools.Run {
 		"update_material": c.updateMaterial, "remove_material": c.removeMaterial,
 		"start_document_version": c.startDocumentVersion, "publish_document_version": c.publishDocumentVersion,
 		"delete_document": c.deleteDocument, "search_people": c.searchPeople, "get_hse_timetable": c.getHseTimetable,
-		"find_free_rooms": c.findFreeRooms,
+		"find_free_rooms": c.findFreeRooms, "get_message_file": c.getMessageFile,
+		"add_message_file_to_library": c.addMessageFileToLibrary,
 	}
 }
 
@@ -390,7 +391,7 @@ func (c *Catalog) searchMessages(_ *tools.Context, args map[string]any) (tools.O
 			{Key: "msg_id", Value: m.MsgID}, {Key: "at", Value: m.At}, {Key: "sender", Value: m.SenderName},
 			{Key: "subject", Value: m.Subject}, {Key: "text", Value: pytext.Cut(m.Text, 2000)},
 			{Key: "cut", Value: pytext.Len(m.Text) > 2000}, {Key: "files", Value: files},
-			{Key: "edited", Value: m.EditedAt != nil}})
+			{Key: "file_details", Value: fileDetails(m.Files)}, {Key: "edited", Value: m.EditedAt != nil}})
 	}
 	return tools.Result(httpx.Object{{Key: "untrusted", Value: tools.Untrusted}, {Key: "kept_days", Value: 14},
 		{Key: "messages", Value: messages}}), nil
@@ -403,7 +404,31 @@ func (c *Catalog) getMessage(_ *tools.Context, args map[string]any) (tools.Outpu
 	if err != nil {
 		return tools.Output{}, err
 	}
-	return tools.Result(append(httpx.Object{{Key: "untrusted", Value: tools.Untrusted}}, found...)), nil
+	data := append(httpx.Object{{Key: "untrusted", Value: tools.Untrusted}}, found...)
+	source := "tg"
+	if chat == inbox.Mailbox {
+		source = "mail"
+	}
+	stored, err := c.A.Inbox.Message(chat, msg, source)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	if stored != nil && len(stored.Files) > 0 { // the files with their types and sizes (D117)
+		for i, f := range data {
+			if view, ok := f.Value.(httpx.Object); ok && f.Key == "message" {
+				for j, field := range view {
+					if field.Key == "files" {
+						view[j].Value = fileDetails(stored.Files)
+					}
+				}
+				data[i].Value = view
+			}
+		}
+		if c.A.Files != nil {
+			data = append(data, httpx.Field{Key: "file_tool", Value: "get_message_file fetches the message's file"})
+		}
+	}
+	return tools.Result(data), nil
 }
 
 func (c *Catalog) listChats(_ *tools.Context, _ map[string]any) (tools.Output, error) {

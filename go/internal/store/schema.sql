@@ -184,7 +184,7 @@ create table if not exists files (      -- PDFs and images of chat messages, fet
     pages integer,
     first_page text,            -- read locally; "" for a scan
     error text,
-    kind text not null default 'pdf',  -- pdf, image
+    kind text not null default 'pdf',  -- pdf, image, file (any file the owner asked for, D117)
     reading text,               -- of an image: JSON {shows, text} as Haiku read it; "" when it could not; null unread
     unique (source, chat_id, msg_id)
 );
