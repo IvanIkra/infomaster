@@ -3,8 +3,10 @@
 # change: scripts/deploy.sh leaves it alone. TeX itself (infomaster-tex-base) is installed in a container held to one
 # CPU at the lowest priority, once; REBASE=1 installs it again. ADD="texmf-dist-…" installs more of Alpine's TeX
 # collections on top of it the same way, in a minute or two (`apk search texmf-dist` lists them; add them to
-# `packages` below too, for the next REBASE). Settings as scripts/deploy.sh, and CMU_FONTS (default ~/Library/Fonts):
-# where the CMU Serif .otf faces are.
+# `packages` below too, for the next REBASE). The builder also draws a PDF's pages as pictures for Claude (D118) with
+# mutool from Alpine's mupdf-tools: an image installed before that gets it with `ADD="mupdf-tools" scripts/tex-image.sh`
+# (a few MB, seconds; the texbuild binary is rebuilt with the /render route as always). Settings as scripts/deploy.sh,
+# and CMU_FONTS (default ~/Library/Fonts): where the CMU Serif .otf faces are.
 set -eu
 cd "$(dirname "$0")/.."
 if [ -f .env ]; then eval "$(grep -E '^DEPLOY_[A-Z]+=[A-Za-z0-9._/-]*$' .env || true)"; fi
@@ -24,7 +26,7 @@ cp Dockerfile.tex "$out/Dockerfile"
 rsync -az --delete "$out/" "$host:$dir/.tex-image/"
 rsync -a compose.yaml "$host:$dir/"
 packages="texlive-xetex texmf-dist-latexrecommended texmf-dist-latexextra texmf-dist-langcyrillic"
-packages="$packages texmf-dist-fontsrecommended texmf-dist-mathscience fontconfig"
+packages="$packages texmf-dist-fontsrecommended texmf-dist-mathscience fontconfig mupdf-tools"
 ssh "$host" "cd $dir && set -e
   if [ -n '${REBASE:-}' ] || ! docker image inspect infomaster-tex-base >/dev/null 2>&1; then
     docker rm -f infomaster-tex-install >/dev/null 2>&1 || true

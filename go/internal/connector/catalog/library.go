@@ -26,6 +26,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -338,7 +339,7 @@ func materialText(lib *library.Library, row *library.Material) (*string, string)
 		text := strings.ToValidUTF8(string(data), "�")
 		return &text, "file"
 	}
-	if deref(row.MediaType) == "application/pdf" || strings.HasSuffix(strings.ToLower(deref(row.Name)), ".pdf") {
+	if isPDF(row) {
 		found, err := pdf.ExtractText(path, PDFPages)
 		if err != nil {
 			return nil, err.Error()
@@ -353,7 +354,15 @@ func materialText(lib *library.Library, row *library.Material) (*string, string)
 	return nil, ""
 }
 
-func (c *Catalog) getMaterial(_ *tools.Context, args map[string]any) (tools.Output, error) {
+func isPDF(row *library.Material) bool {
+	return deref(row.MediaType) == "application/pdf" || strings.HasSuffix(strings.ToLower(deref(row.Name)), ".pdf")
+}
+
+func (c *Catalog) getMaterial(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	want, err := pagesWanted(args)
+	if err != nil {
+		return tools.Output{}, err
+	}
 	lib, ln, err := c.library()
 	if err != nil {
 		return tools.Output{}, err
@@ -433,6 +442,15 @@ func (c *Catalog) getMaterial(_ *tools.Context, args map[string]any) (tools.Outp
 			}
 			images = append(images, tools.Image{Data: bytes, Media: media})
 			data = append(data, httpx.Field{Key: "image", Value: "attached"})
+		}
+	}
+	if want != nil {
+		if isPDF(row) {
+			drawn, field := c.drawPages(tc, path, *want)
+			images = append(images, drawn...)
+			data = append(data, field)
+		} else {
+			data = append(data, httpx.Field{Key: "page_images", Value: "not available: only a PDF has pages"})
 		}
 	}
 	children, err := lib.Children(row.ID)
@@ -751,7 +769,11 @@ func (c *Catalog) findDocument(lib *library.Library, args map[string]any) (*libr
 	return doc, nil
 }
 
-func (c *Catalog) getDocument(_ *tools.Context, args map[string]any) (tools.Output, error) {
+func (c *Catalog) getDocument(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	want, err := pagesWanted(args)
+	if err != nil {
+		return tools.Output{}, err
+	}
 	lib, ln, err := c.library()
 	if err != nil {
 		return tools.Output{}, err
@@ -801,10 +823,95 @@ func (c *Catalog) getDocument(_ *tools.Context, args map[string]any) (tools.Outp
 		}
 		text = page(*source, offset, size)
 	}
-	return tools.Result(httpx.Object{{Key: "id", Value: doc.ID}, {Key: "course", Value: doc.Course},
+	out := tools.Output{}
+	if want != nil { // the version's PDF as pictures: to look at what the build made
+		if pdfPath := lib.PartPath(version, "pdf"); pdfPath != "" {
+			var field httpx.Field
+			out.Images, field = c.drawPages(tc, pdfPath, *want)
+			data = append(data, field)
+		} else {
+			data = append(data, httpx.Field{Key: "page_images", Value: "not available: this version has no PDF"})
+		}
+	}
+	out.Data = httpx.Object{{Key: "id", Value: doc.ID}, {Key: "course", Value: doc.Course},
 		{Key: "kind", Value: doc.Kind}, {Key: "class_uid", Value: doc.ClassUID}, {Key: "day", Value: doc.Day},
 		{Key: "title", Value: doc.Title}, {Key: "versions", Value: versions}, {Key: "chosen", Value: data},
-		{Key: "source", Value: text}}), nil
+		{Key: "source", Value: text}}
+	return out, nil
+}
+
+// pagesWanted is the pages of a PDF a call asks for: "3" or "2-3" (at most texbuild.MaxRenderPages); nil for none.
+func pagesWanted(args map[string]any) (*[2]int, error) {
+	if !truthy(args, "pages") {
+		return nil, nil
+	}
+	m := pageRange.FindStringSubmatch(strings.TrimSpace(str(args, "pages")))
+	if m == nil {
+		return nil, refuse("pages: give a page (3) or a range (2-3), counted from 1")
+	}
+	from, _ := strconv.Atoi(m[1])
+	to := from
+	if m[2] != "" {
+		to, _ = strconv.Atoi(m[2])
+	}
+	if from < 1 || to < from {
+		return nil, refuse("pages: counted from 1, the first before the last (2-3)")
+	}
+	if to-from+1 > texbuild.MaxRenderPages {
+		return nil, refuse("pages: at most %d pages in a call: ask for the next ones in another", texbuild.MaxRenderPages)
+	}
+	return &[2]int{from, to}, nil
+}
+
+var pageRange = regexp.MustCompile(`^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$`)
+
+// drawPages is the pages of the PDF at path as pictures, and the field that says what came (D118): the page numbers
+// and the PDF's page count, or why there are none. The builder draws them (internal/texbuild, mupdf-tools in its
+// image): the service never opens a PDF with a C renderer. The page count is read here, the way the text is.
+func (c *Catalog) drawPages(tc *tools.Context, path string, want [2]int) ([]tools.Image, httpx.Field) {
+	field := func(value any) httpx.Field { return httpx.Field{Key: "page_images", Value: value} }
+	missing := func(why string) ([]tools.Image, httpx.Field) {
+		return nil, field("not available: " + why)
+	}
+	if c.Tex == nil {
+		return missing("this server has no TeX builder (TEX_URL) to draw pages: the PDF's text, and download_url " +
+			"where there is one, are what can be had")
+	}
+	if path == "" {
+		return missing("the file is not kept any more")
+	}
+	from, to := want[0], want[1]
+	count, err := pdf.PageCount(path)
+	if err == nil {
+		if from > count {
+			return missing(fmt.Sprintf("the PDF has %d page(s)", count))
+		}
+		to = min(to, count)
+	} // else the file is no PDF this service reads: the renderer may still, and tells
+	drawn, err := c.Tex.Render(ctxOf(tc), path, from, to)
+	var failed *texbuild.Failure
+	switch {
+	case errors.As(err, &failed):
+		return missing("the renderer refused the file: " + failed.Log)
+	case err != nil:
+		return missing(err.Error())
+	}
+	var images []tools.Image
+	pages := []int{}
+	for _, p := range drawn.Pages {
+		images = append(images, tools.Image{Data: p.Data, Media: p.Media})
+		pages = append(pages, p.Page)
+	}
+	var total any
+	if count > 0 {
+		total = count
+	}
+	result := httpx.Object{{Key: "attached", Value: pages}, {Key: "page_count", Value: total}}
+	if len(drawn.LeftOut) > 0 {
+		result = append(result, httpx.Field{Key: "left_out", Value: drawn.LeftOut},
+			httpx.Field{Key: "note", Value: "left out for the size of the pictures: ask for them in another call"})
+	}
+	return images, field(result)
 }
 
 // newestText is the newest published version of a text-only document (a cheat sheet, the guide) with its Markdown;

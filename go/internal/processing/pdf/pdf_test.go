@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -138,5 +139,15 @@ func TestFirstPageJPEG(t *testing.T) {
 	}
 	if got, err := FirstPageJPEG(write(t, "text.pdf", makePDF([]string{"Problem sheet 1"}))); err != nil || got != nil {
 		t.Fatal(got, err)
+	}
+}
+
+func TestPageCount(t *testing.T) {
+	if n, err := PageCount(write(t, "a.pdf", sheet3)); err != nil || n != 2 {
+		t.Fatalf("count: %d %v", n, err)
+	}
+	var bad *PdfError
+	if _, err := PageCount(write(t, "b.pdf", []byte("not a pdf"))); !errors.As(err, &bad) {
+		t.Fatalf("not a PDF: %v", err)
 	}
 }
