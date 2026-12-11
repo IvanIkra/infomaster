@@ -70,7 +70,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/web/passkey"
 )
 
-// PruneEvery is the time between removals of raw messages past their 14 days.
+// PruneEvery is the time between removals of raw messages past their 14 days (study chats' and the mail stay, D113).
 const PruneEvery = 6 * time.Hour
 
 // Notifier is what the service pushes (§8.6, D69): *web.Notifier; tests record it instead.
@@ -684,12 +684,12 @@ func (s *Service) pruneOnce() {
 	if removed, err := s.Inbox.Prune(clock.NowUTC()); err != nil {
 		slog.Error("pruning raw messages failed", "err", err)
 	} else if removed > 0 {
-		slog.Info(fmt.Sprintf("removed %d raw messages older than 14 days", removed))
+		slog.Info(fmt.Sprintf("removed %d raw messages of other chats older than 14 days", removed))
 	}
 	if removed, err := s.Files.Prune(clock.NowUTC()); err != nil {
 		slog.Error("pruning downloaded files failed", "err", err)
 	} else if removed > 0 {
-		slog.Info(fmt.Sprintf("removed %d downloaded files older than 14 days", removed))
+		slog.Info(fmt.Sprintf("removed %d downloaded files of other chats older than 14 days", removed))
 	}
 	if removed, err := s.Library.Prune(); err != nil {
 		slog.Error("pruning the library failed", "err", err)

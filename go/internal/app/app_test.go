@@ -703,7 +703,7 @@ func TestEvenHub(t *testing.T) {
 		t.Fatalf("deadlines: %d %s", rec.Code, rec.Body)
 	}
 
-	// «Done» on the glasses: an own deadline is deleted through the connector, journaled `via` glasses (D106)
+	// «Done» on the glasses: the deadline is marked handed in through the connector, journaled `via` glasses (D106, D113)
 	var listed struct {
 		Items []struct {
 			ID string `json:"id"`
@@ -723,7 +723,7 @@ func TestEvenHub(t *testing.T) {
 		t.Fatalf("after done: %s", body)
 	}
 	journal, err := s.Connector.Changes.Recent(5, "")
-	if err != nil || len(journal) == 0 || journal[0].Via != "glasses" || journal[0].Tool != "delete_deadline" {
+	if err != nil || len(journal) == 0 || journal[0].Via != "glasses" || journal[0].Tool != "mark_handed_in" {
 		t.Fatalf("the journal: %v %+v", err, journal)
 	}
 	for _, path := range []string{"/evenhub/home", "/evenhub/grades", "/evenhub/news"} {

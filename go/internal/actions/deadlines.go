@@ -75,8 +75,22 @@ func (a *Actions) deadlinesState() (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	handedRows, err := merged.Todo.HandedInRows()
+	if err != nil {
+		return nil, err
+	}
+	handedIn, marked := []httpx.Object{}, map[string]bool{}
+	for _, row := range handedRows {
+		marked[row.UID] = true
+		handedIn = append(handedIn, httpx.Object{{Key: "uid", Value: row.UID}, {Key: "title", Value: row.Title},
+			{Key: "due", Value: row.Due}, {Key: "source", Value: row.Source}, {Key: "course", Value: row.Course},
+			{Key: "marked_at", Value: row.MarkedAt}, {Key: "note", Value: row.Note}})
+	}
 	own := []httpx.Object{}
 	for _, d := range ownList {
+		if marked[d.Key] { // handed in: it is in `handed_in` now
+			continue
+		}
 		own = append(own, httpx.Object{{Key: "uid", Value: d.Key}, {Key: "title", Value: d.Title},
 			{Key: "due", Value: todo.DueText(d.Due)}, {Key: "category", Value: d.Category}})
 	}
@@ -94,7 +108,7 @@ func (a *Actions) deadlinesState() (any, error) {
 		return nil, err
 	}
 	return httpx.Object{{Key: "items", Value: items}, {Key: "own", Value: own}, {Key: "hidden", Value: hidden},
-		{Key: "today", Value: todo.DueText(today)},
+		{Key: "handed_in", Value: handedIn}, {Key: "today", Value: todo.DueText(today)},
 		{Key: "hseapp", Value: httpx.Object{{Key: "login_needed", Value: truthy(field(hse, "login_needed"))},
 			{Key: "error", Value: field(hse, "error")}}}}, nil
 }
@@ -252,6 +266,36 @@ func (a *Actions) UnhideDeadline(_ context.Context, uid string) (any, error) {
 	}
 	if !found {
 		return nil, httpx.NotFound(i18n.Tr(a.Lang(), "no such hidden deadline", "такого скрытого дедлайна нет"))
+	}
+	return a.deadlinesState()
+}
+
+// MarkHandedIn marks a deadline of the list handed in, with the owner's short note when given (D113): it leaves
+// every list, an own one too (which stays the owner's), and shows in «Handed in» until it is unmarked.
+func (a *Actions) MarkHandedIn(_ context.Context, uid, note string) (any, error) {
+	if pytext.Len(note) > todo.NoteLimit {
+		return nil, a.badRequest(fmt.Sprintf("the note is up to %d characters", todo.NoteLimit),
+			fmt.Sprintf("заметка — до %d символов", todo.NoteLimit))
+	}
+	d, err := a.Listed(uid)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Deadlines.MarkHandedIn(d, note); err != nil {
+		return nil, err
+	}
+	return a.deadlinesState()
+}
+
+// UnmarkHandedIn is «Not handed in»: the mark goes, and the work is back in the lists if its source still has it.
+func (a *Actions) UnmarkHandedIn(_ context.Context, uid string) (any, error) {
+	found, err := a.Deadlines.UnmarkHandedIn(uid)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, httpx.NotFound(i18n.Tr(a.Lang(), "this work is not marked as handed in",
+			"эта работа не отмечена как сданная"))
 	}
 	return a.deadlinesState()
 }

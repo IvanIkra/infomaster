@@ -57,8 +57,23 @@ func (s *Store) upgrade() error {
 	if _, err := s.DB.Exec("drop table if exists evenhub_queue"); err != nil {
 		return err
 	}
-	_, err := s.DB.Exec("delete from kv where key = 'evenhub.device'")
-	return err
+	if _, err := s.DB.Exec("delete from kv where key = 'evenhub.device'"); err != nil {
+		return err
+	}
+	return s.moveDone()
+}
+
+// moveDone moves the deadlines hidden as done into the table of the work handed in (D113), once: no such row is left
+// in hidden_deadlines after it. Their time is not known (marked_at stays null).
+func (s *Store) moveDone() error {
+	return s.InTx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec("insert or ignore into handed_in(uid, source, course, title, due, ref) " +
+			"select uid, source, course, title, due, ref from hidden_deadlines where reason = 'done'"); err != nil {
+			return err
+		}
+		_, err := tx.Exec("delete from hidden_deadlines where reason = 'done'")
+		return err
+	})
 }
 
 // AddColumn adds a column to a table of a database made before it, if it has not got it yet.

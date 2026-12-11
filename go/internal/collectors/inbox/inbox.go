@@ -24,11 +24,18 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/store"
 )
 
-// Retention (D29): from the message's last edit, or from the message when never edited.
+// Retention (D29): from the message's last edit, or from the message when never edited. It is the time the messages of
+// chats that are no study ones are kept; those of study chats and the letters are kept for good (D113).
 const Retention = 14 * 24 * time.Hour
 
 // Mailbox is the chat_id of the letters.
 const Mailbox = 0
+
+// StudyRows is the SQL condition of a row of `messages` or `files` that is kept for good (D113): of a chat whose
+// `study` flag is on (the same rows chat_settings.FlaggedIDs finds), and every letter, since the mailbox is study
+// whole (batches.MailboxSettings) and its letters, with their PDFs, are the deadlines' and news's evidence.
+const StudyRows = "(chat_id = 0 or chat_id in (select chat_id from chat_settings where name = 'study' and " +
+	"value = 'true'))"
 
 // AccountWideIDs: ids of private chats and basic groups are unique across the account, so their deletions come
 // without a chat.
@@ -596,9 +603,11 @@ func (in *Inbox) Search(text string, chatID *int64, since, until string, limit i
 	return found, nil
 }
 
-// Prune removes raw messages older than 14 days (D29), counted from their last edit (D74).
+// Prune removes the raw messages older than 14 days (D29), counted from their last edit (D74), except those of study
+// chats and the letters: they stay (D113).
 func (in *Inbox) Prune(now time.Time) (int64, error) {
-	result, err := in.db.Exec("delete from messages where coalesce(edited_at, at) < ?", clock.LocalISO(now.Add(-Retention)))
+	result, err := in.db.Exec("delete from messages where coalesce(edited_at, at) < ? and not "+StudyRows,
+		clock.LocalISO(now.Add(-Retention)))
 	if err != nil {
 		return 0, err
 	}

@@ -493,8 +493,8 @@ func TestRowsLongPastArePruned(t *testing.T) {
 	}
 	f.clock.moment = f.clock.moment.AddDate(0, 0, 1)
 	must(f.Add("Newer own", D(2026, 11, 26), "study", "")) // every change cleans up
-	if len(must(f.Todo.HiddenRows())) != 0 || !slices.Equal(titles(must(f.Todo.Own())), []string{"New own",
-		"Newer own"}) {
+	if len(must(f.Todo.HiddenRows())) != 0 || !slices.Equal(titles(must(f.Todo.Own())), []string{"Old own",
+		"New own", "Newer own"}) { // an own deadline is the owner's: it stays (D113)
 		t.Fatal("pruned")
 	}
 }
@@ -504,8 +504,58 @@ func TestPruneAlone(t *testing.T) {
 	must(f.Add("Old own", D(2026, 10, 21), "study", ""))
 	f.clock.moment = f.clock.moment.AddDate(0, 0, 32)
 	noErr(t, f.Prune())
-	if len(must(f.Todo.Own())) != 0 {
-		t.Fatal("own")
+	if len(must(f.Todo.Own())) != 1 {
+		t.Fatal("own") // an own deadline is the owner's: kept for good (D113)
+	}
+}
+
+// D113: work handed in leaves the list, whoever sends it (HSE App X's too, though the app never hears of it), the
+// mark outlives every prune, and the work is back when the mark is taken off.
+func TestHandedInLeavesTheListAndStays(t *testing.T) {
+	f := setup(t).named()
+	f.hseapp([]hrow{{"h1", "DM HW 3", "2026-10-22", "Дискретная математика"},
+		{"h2", "Записаться на майнор", "2026-10-30", ""}}, nil)
+	f.add("Calc KR-1", "2026-10-23", "tg", "матан", 1)
+	own := must(f.Add("Dentist", D(2026, 10, 24), "personal", ""))
+	if len(f.all()) != 4 {
+		t.Fatal(titles(f.all()))
+	}
+	byTitle := func(title string) Deadline {
+		for _, d := range f.all() {
+			if d.Title == title {
+				return d
+			}
+		}
+		t.Fatalf("no %s in %v", title, titles(f.all()))
+		return Deadline{}
+	}
+	hse := byTitle("DM HW 3")
+	noErr(t, f.MarkHandedIn(hse, "on the portal"))
+	noErr(t, f.Remove(byTitle("Calc KR-1"), todo.DoneReason, "")) // Remove with done is the mark too
+	noErr(t, f.Remove(own, todo.DoneReason, ""))                  // an own one too, and it is not deleted
+	if got := titles(f.all()); !slices.Equal(got, []string{"Записаться на майнор"}) {
+		t.Fatal(got)
+	}
+	if len(must(f.Todo.Own())) != 1 || len(must(f.Todo.HandedInRows())) != 3 {
+		t.Fatal("kept")
+	}
+	if handed := must(f.IsHandedIn(hse)); !handed {
+		t.Fatal("is handed in")
+	}
+	f.clock.moment = f.clock.moment.AddDate(0, 0, 90)
+	noErr(t, f.Prune())
+	if len(must(f.Todo.HandedInRows())) != 3 || len(must(f.Todo.Own())) != 1 {
+		t.Fatal("pruned")
+	}
+	if !must(f.UnmarkHandedIn(todo.UID(hse))) || must(f.UnmarkHandedIn("nothing")) {
+		t.Fatal("unmark")
+	}
+	if len(must(f.Todo.HandedInRows())) != 2 {
+		t.Fatal("rows")
+	}
+	f.clock.moment = f.clock.moment.AddDate(0, 0, -90)
+	if got := titles(f.all()); !slices.Contains(got, "DM HW 3") {
+		t.Fatal(got)
 	}
 }
 
