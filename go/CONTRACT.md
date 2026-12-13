@@ -553,6 +553,7 @@ texts; their wording is in the source.
 | `grades_student` | str | `""` | at most 100 code points; whitespace collapsed (`" ".join(s.split())`) |
 | `grades_sheets` | list | `[]` | `[{url, label, name?}]`, see `:139-163`: the url must give a sheet id (§6), no duplicate ids; `label` is collapsed and at most 10; `name` at most 60 and kept only when non-empty |
 | `grades_window_days` | int | `7` | 1..60 |
+| `course_formulas` | object | `{}` | Go only (D119): `{course key: {"components": [{"name", "weight", "parts": [{"name", "sheet_id"?, "tab"?, "column"?, "header"?, "max"?}]}], "round": 0..2\|null}}`; 1..20 components, weight in (0, 10], 1..40 parts in all with names of their own, `sheet_id`, `tab` and `column` together or none (a work no sheet has yet) |
 | `language` | str | `"en"` | `en` or `ru` |
 | `about_me` | str | `""` | text rule: lines kept, spaces inside a line collapsed, empty lines dropped, at most 500 code points |
 | `wiki_pages` | list[str] | `[]` | at most 10; each `^https?://[^/\s]+/\S+$` after strip; duplicates dropped, order kept |
@@ -719,7 +720,7 @@ Request and response shapes. The body is JSON unless the table says so, and ever
 | GET `/deadline?uid=` | | `Data.deadline_card` (`views.py:218-253`); 404 `no such deadline` |
 | GET `/class?uid=` | | `Data.class_card` (`views.py:264-284`); 404 |
 | GET `/course?key=` | | `Data.course` (`views.py:373-389`); 404 |
-| POST `/course/calc` | `{"key", "book", "target"?, "values": {cell: number\|null}, "solve"?: {"cell", "goal"}}` | `Data.calc` (`views.py:485-510`); 404 |
+| POST `/course/calc` | `{"key", "book", "target"?, "values": {cell: number\|null}, "solve"?: {"cell", "goal"}}` | `Data.calc` (`views.py:485-510`); 404. `book` may be `"course"`, the course formula's own row (D119) |
 | GET `/news` | | `Data.news_list` (`views.py:353-358`) plus `"problems"` |
 | GET `/news/{news_id}` | | `Data.news_card` (`views.py:360-371`) |
 | POST `/news/{news_id}/hide` | | change answer (below), via the tool `hide_news` |
@@ -949,6 +950,14 @@ not journaled (nj).
 | update_reminders | W d i | settings and reminders |
 | edit_sheet, delete_sheet, join_sheet (W d), update_pdf_limits (W d i) | | settings and sheets |
 | update_grade_settings (W d), add_gradebook (W), remove_gradebook (W d), update_gradebook (W d i), read_gradebook_now (W i), set_tab_layout (W d i), reset_tab_layout (W d), add_grade (W), change_grade (W d i), delete_grade (W d) | | grades |
+| get_course_formula (read), set_course_formula (W d i), link_course_formula (W d i) | | grades; Go only (D119) |
+
+The course formula tools (D119) take `course` (the abbreviation). `set_course_formula {course, components, round?}`
+replaces the formula (`components: []` removes it) and checks that every linked part is a tab and column of one of
+the course's gradebooks. `link_course_formula {course, part, sheet_id?, tab?, column?, max?}` points one part at a cell,
+or unlinks it. All three answer `{"course", "gradebooks": [{"sheet_id", "name"}], "formula", "now", "best",
+"components": [{"name", "brings", "parts": [{"name", "value", "best", "pending", "broken"?}]}], "weights_sum"}`
+(`get_course_formula` adds `untrusted`; `formula` alone, null, when none is set).
 
 `connector/library.py:512-620` (only when the library is wired; fragments at `:496-509`):
 
@@ -1016,6 +1025,7 @@ Private ops (not listed, not schema-checked):
 | `_restore_material` | `{id}` | `library.py:413-425, 600` |
 | `_unpublish_version` | `{version_id, processed: [ids]}` | `library.py:478-492, 620` |
 | `_restore_document` | `{doc_id, removed_at}` | Go only (D92), after `delete_document` |
+| `_restore_course_formula` | `{course, formula: object\|null}` | Go only (D119), after `set_course_formula` and `link_course_formula`: the formula there was |
 | `_ask_again` | `{id}` (a Check question id) | `web/__init__.py:157-163, 508` |
 
 Changes journaled without a tool have these `tool` names: `put_aside`, `add_material` (`{"ids": [...]}`) and

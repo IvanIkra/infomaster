@@ -85,14 +85,16 @@ func Register(conn *connector.Connector, a *actions.Actions) *Catalog {
 	}
 	for _, name := range []string{"list_grades", "get_gradebook", "update_grade_settings", "add_gradebook",
 		"remove_gradebook", "update_gradebook", "read_gradebook_now", "set_tab_layout", "reset_tab_layout",
-		"add_grade", "change_grade", "delete_grade"} {
+		"add_grade", "change_grade", "delete_grade", "get_course_formula", "set_course_formula",
+		"link_course_formula"} {
 		wired[name] = grades
 	}
 	// the ops follow the tool after which Python registers them
 	opsAfter := map[string][]string{"hide_news": {"_unhide_news"}, "unmark_handed_in": {"_mark_again"},
 		"set_deadline_course": {"_assume_again", "_set_course_back"}, "delete_course": {"_restore_course"},
 		"join_sheet": {"_remove_own_sheet"}, "remove_material": {"_restore_material"},
-		"publish_document_version": {"_unpublish_version"}, "delete_document": {"_restore_document"}}
+		"publish_document_version": {"_unpublish_version"}, "delete_document": {"_restore_document"},
+		"set_course_formula": {"_restore_course_formula"}}
 	ops := c.ops()
 	for i := range specs {
 		s := &specs[i]

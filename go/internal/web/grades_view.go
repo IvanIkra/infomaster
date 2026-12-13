@@ -9,66 +9,18 @@ import (
 	"strconv"
 	"strings"
 
-	collector "github.com/IvanIkra/infomaster/go/internal/collectors/grades"
 	"github.com/IvanIkra/infomaster/go/internal/httpx"
 	"github.com/IvanIkra/infomaster/go/internal/processing/calc"
+	"github.com/IvanIkra/infomaster/go/internal/processing/coursegrade"
 	fx "github.com/IvanIkra/infomaster/go/internal/processing/formulas"
 	"github.com/IvanIkra/infomaster/go/internal/processing/grades"
-	"github.com/IvanIkra/infomaster/go/internal/processing/subjects"
 	"github.com/IvanIkra/infomaster/go/internal/pyjson"
-	"github.com/IvanIkra/infomaster/go/internal/pytext"
 	"github.com/IvanIkra/infomaster/go/internal/settings"
 )
 
-type book struct {
-	settings.GradeSheet
-	ID string
-}
-
-// books are the gradebooks of a course: by the course their view names, their label, or a name of the course.
-func (d *Data) books(key string, names []string) ([]book, error) {
-	found := []book{}
-	if d.Grades == nil {
-		return found, nil
-	}
-	sheets, err := d.Grades.Settings.GradeSheets()
-	if err != nil {
-		return nil, err
-	}
-	for _, sheet := range sheets {
-		sid, err := collector.SheetID(sheet.URL)
-		if err != nil {
-			continue
-		}
-		view, err := d.Grades.View(sid)
-		if err != nil {
-			return nil, err
-		}
-		course := view.Course
-		if course == "" {
-			course = sheet.Label
-		}
-		key2, err := d.Key(course)
-		if err != nil {
-			return nil, err
-		}
-		match := key2 == key && key2 != ""
-		for _, name := range names {
-			if match {
-				break
-			}
-			if match, err = d.Schedule.SameCourse(course, name); err != nil {
-				return nil, err
-			}
-		}
-		if !match && pytext.Casefold(subjects.Clean(sheet.Label)) == pytext.Casefold(key) {
-			match = true
-		}
-		if match {
-			found = append(found, book{sheet, sid})
-		}
-	}
-	return found, nil
+// courses is where the course formulas and a course's gradebooks are read (processing/coursegrade).
+func (d *Data) courses() coursegrade.Source {
+	return coursegrade.Source{Grades: d.Grades, Schedule: d.Schedule}
 }
 
 func floatPtr(f *pyjson.Float) any {
@@ -99,7 +51,7 @@ func (d *Data) courseGrades(key string, names []string) (httpx.Object, error) {
 	}
 	var tally []counted
 	var courseNow any // the course's grade by the first gradebook that counts one (D89)
-	found, err := d.books(key, names)
+	found, err := d.courses().Books(key, names)
 	if err != nil {
 		return nil, err
 	}
@@ -337,9 +289,73 @@ func (d *Data) courseGrades(key string, names []string) (httpx.Object, error) {
 		}
 		average = pyjson.Float(round1(sum / float64(len(values))))
 	}
-	return httpx.Object{{Key: "count", Value: len(values)}, {Key: "pending", Value: pending}, {Key: "new", Value: fresh},
+	// The course's grade is its formula's (D119). Without one, one sheet of several is not the course's grade.
+	formula, has, err := d.courseFormula(key)
+	if err != nil {
+		return nil, err
+	}
+	noFormula := false
+	if has {
+		if courseNow, err = d.formulaNow(formula); err != nil {
+			return nil, err
+		}
+	} else if len(found) > 1 {
+		courseNow, noFormula = nil, true
+	}
+	out := httpx.Object{{Key: "count", Value: len(values)}, {Key: "pending", Value: pending}, {Key: "new", Value: fresh},
 		{Key: "average", Value: average}, {Key: "now", Value: courseNow}, {Key: "works", Value: works},
-		{Key: "books", Value: booksOut}}, nil
+		{Key: "books", Value: booksOut}}
+	if noFormula {
+		out = append(out, httpx.Field{Key: "no_formula", Value: true})
+	}
+	return out, nil
+}
+
+// courseBook is the calculator's id of the course formula, beside its gradebooks' sheet ids.
+const courseBook = "course"
+
+func (d *Data) courseFormula(key string) (settings.CourseFormula, bool, error) {
+	if d.Grades == nil {
+		return settings.CourseFormula{}, false, nil
+	}
+	all, err := d.Grades.Settings.CourseFormulas()
+	if err != nil {
+		return settings.CourseFormula{}, false, err
+	}
+	formula, has := all[key]
+	return formula, has, nil
+}
+
+func (d *Data) courseTab() string {
+	if d.lang() == "ru" {
+		return "Итог курса"
+	}
+	return "Course grade"
+}
+
+// formulaNow is the course's grade by its formula, with what every component brings.
+func (d *Data) formulaNow(formula settings.CourseFormula) (httpx.Object, error) {
+	result, err := d.courses().Evaluate(formula, d.courseTab())
+	if err != nil {
+		return nil, err
+	}
+	short := func(x float64) pyjson.Float { return pyjson.Float(fx.Round(x, 2)) }
+	components := []httpx.Object{}
+	for _, c := range result.Components {
+		parts := []httpx.Object{}
+		for _, p := range c.Parts {
+			parts = append(parts, httpx.Object{{Key: "name", Value: p.Name}, {Key: "book", Value: nullable(p.Book)},
+				{Key: "tab", Value: nullable(p.Tab)}, {Key: "value", Value: short(p.Value)},
+				{Key: "pending", Value: p.Pending}, {Key: "linked", Value: p.SheetID != ""},
+				{Key: "broken", Value: nullable(p.Broken)}})
+		}
+		components = append(components, httpx.Object{{Key: "name", Value: c.Name},
+			{Key: "weight", Value: pyjson.Float(c.Weight)}, {Key: "value", Value: short(c.Value)},
+			{Key: "brings", Value: short(c.Brings)}, {Key: "pending", Value: c.Pending}, {Key: "parts", Value: parts}})
+	}
+	return httpx.Object{{Key: "book", Value: courseBook}, {Key: "name", Value: d.courseTab()},
+		{Key: "value", Value: result.Value}, {Key: "best", Value: result.Best}, {Key: "how", Value: result.How},
+		{Key: "components", Value: components}}, nil
 }
 
 // shownValue is a formula's value as JSON: a number as Python's float, a bool as 1.0 or 0.0.
@@ -365,18 +381,25 @@ type Solve struct {
 	Goal float64
 }
 
-// Calc is the calculator of a gradebook of the course (17.6): the targets it may aim at, the target counted with the
-// given values over the sheet's, its inputs, and with solve the least value of that input that brings the target to
-// the goal. Nil for a gradebook that is not the course's, or a target it has not.
-func (d *Data) Calc(key, bookID, target string, given map[string]*float64, solve *Solve) (httpx.Object, error) {
-	if d.Grades == nil {
-		return nil, nil
+// calculatorBook is the spreadsheet a calculator stands on: a gradebook of the course, or the course formula's own
+// (courseBook). Nil for neither.
+func (d *Data) calculatorBook(key, bookID string) (*calc.Book, error) {
+	if bookID == courseBook {
+		formula, has, err := d.courseFormula(key)
+		if err != nil || !has {
+			return nil, err
+		}
+		result, err := d.courses().Evaluate(formula, d.courseTab())
+		if err != nil {
+			return nil, err
+		}
+		return result.Sheet, nil
 	}
 	names, err := d.names(key)
 	if err != nil {
 		return nil, err
 	}
-	found, err := d.books(key, names)
+	found, err := d.courses().Books(key, names)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +414,20 @@ func (d *Data) Calc(key, bookID, target string, given map[string]*float64, solve
 	if err != nil {
 		return nil, err
 	}
-	sheet := calc.NewBook(view)
+	return calc.NewBook(view), nil
+}
+
+// Calc is the calculator of a gradebook of the course or of its course formula (17.6, D119): the targets it may aim at, the target counted with the
+// given values over the sheet's, its inputs, and with solve the least value of that input that brings the target to
+// the goal. Nil for a gradebook that is not the course's, or a target it has not.
+func (d *Data) Calc(key, bookID, target string, given map[string]*float64, solve *Solve) (httpx.Object, error) {
+	if d.Grades == nil {
+		return nil, nil
+	}
+	sheet, err := d.calculatorBook(key, bookID)
+	if err != nil || sheet == nil {
+		return nil, err
+	}
 	targets := sheet.Targets()
 	if target == "" {
 		target = sheet.DefaultTarget(targets)

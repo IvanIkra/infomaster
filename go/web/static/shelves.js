@@ -115,6 +115,12 @@ const TEXTS = {
   ofMax: ["of {max}", "из {max}"],
   notYetShort: ["not graded", "не оценено"],
   nowTitle: ["The grade now", "Итог сейчас"],
+  sheetNowTitle: ["This sheet's total", "Итог по этой таблице"],
+  courseParts: ["What makes up the course grade", "Из чего складывается итог по курсу"],
+  weightIs: ["weight {w}", "вес {w}"],
+  notLinked: ["not in a sheet yet", "ещё нет в таблицах"],
+  brokenLink: ["the cell is not found", "ячейка не найдена"],
+  roundedTo: ["together {v}, rounded to {r}", "вместе {v}, округляется до {r}"],
   avgOfWorks: ["average of works {v}", "среднее по работам {v}"],
   bestIs: ["the rest at the maximum: up to {v}", "если остальное на максимум — до {v}"],
   bringsTitle: ["What each work brings", "Что даёт каждая работа"],
@@ -377,6 +383,9 @@ export function GradesList({ course, onOut }) {
         <big>${g.average === null ? "—" : String(g.average).replace(".", getDecimal())}<small> / 10</small></big>
         <small>${[g.count > 0 && t("worksN", { n: g.count }), g.pending > 0 && s("pendingN", { n: g.pending })]
           .filter(Boolean).join(" · ") || t("noGrades")}</small></div>`}
+      ${g.no_formula && html`<div class="hint">${t("noFormula")}</div>`}
+      ${g.now && g.now.components && html`<${CourseNow} now=${g.now} />
+        <${Calculator} course=${course} book=${g.now.book} />`}
       ${g.books.map((b) => {
         const st = state(b.id), works = g.works.filter((w) => w.book === b.id);
         const tabs = [...new Set(works.map((w) => w.tab))];
@@ -391,7 +400,8 @@ export function GradesList({ course, onOut }) {
               ${icon(ICONS.edit, 16)}${s("bookSettings")}</a>
             <a class="sec" href=${b.url} target="_blank" rel="noopener">${icon(ICONS.link, 16)}${m("open")}</a>
           </div>
-          ${b.now && html`<${GradeNow} now=${b.now} />`}
+          ${b.now && html`<${GradeNow} now=${b.now}
+            title=${g.books.length > 1 || (g.now && g.now.components) ? s("sheetNowTitle") : s("nowTitle")} />`}
           ${tabs.map((tab) => html`<div key=${tab} class="box">
             ${tab && html`<div class="lab" style="padding-top:10px">${tab}</div>`}
             ${works.filter((w) => w.tab === tab).map((w) => html`<${GradeRow} key=${w.id} w=${w} />`)}</div>`)}
@@ -422,9 +432,9 @@ const numOf = (v) => (v === null || v === undefined || v === "" ? "—" : typeof
 // How a gradebook counts the course's grade now (D89): its value as the sheet counts it, the formula in words, every
 // work it is counted from with what that work brings (when the formula is a sum of shares), and how high it can still
 // go with what is not graded yet at the maximum.
-function GradeNow({ now }) {
+function GradeNow({ now, title }) {
   return html`<div class="box calc">
-    <div class="lab">${s("nowTitle")} · ${now.tab} · ${now.name}</div>
+    <div class="lab">${title} · ${now.tab} · ${now.name}</div>
     <div class="res"><big>${numOf(now.value)}</big>
       ${now.best !== null && html`<span class="mut small">${s("bestIs", { v: numOf(now.best) })}</span>`}</div>
     ${now.how && html`<div class="how">${now.how.text && html`<span>${now.how.text}</span>`}
@@ -440,6 +450,25 @@ function GradeNow({ now }) {
         && html`<div class="mut small">${s("sumIs", { v: dec(sum), r: numOf(now.value) })}</div>`;
     })()}
     ${!now.shares && html`<div class="note">${s("noShares")}</div>`}
+  </div>`;
+}
+
+// The course grade by the course formula (D119): every component with its weight, its grade on 0-10 and what it
+// brings; a component of several parts, or one not readable, lists them.
+function CourseNow({ now }) {
+  const sum = Math.round(now.components.reduce((a, c) => a + c.brings, 0) * 100) / 100;
+  const note = (p) => (p.broken ? s("brokenLink") : !p.linked ? s("notLinked") : p.pending ? s("notYetShort") : "");
+  return html`<div class="box calc">
+    <div class="lab">${s("courseParts")}</div>
+    <dl class="pairs">${now.components.map((c) => html`
+      <dt key=${"t" + c.name}>${c.name}<small class="mut"> · ${s("weightIs", { w: dec(c.weight) })}</small></dt>
+      <dd key=${"d" + c.name}>${numOf(c.value)} <span class="acc">+${dec(c.brings)}</span>
+        ${c.parts.length === 1 ? note(c.parts[0]) && html`<small class="mut"> · ${note(c.parts[0])}</small>`
+          : c.parts.map((p) => html`<div class="mut small" key=${p.name}>${p.name}: ${numOf(p.value)}
+              ${note(p) && ` · ${note(p)}`}</div>`)}</dd>`)}</dl>
+    <div class="how"><code>${now.how}</code></div>
+    ${typeof now.value === "number" && Math.abs(sum - now.value) > 0.005
+      && html`<div class="mut small">${s("roundedTo", { v: dec(sum), r: numOf(now.value) })}</div>`}
   </div>`;
 }
 
@@ -499,7 +528,7 @@ function Calculator({ course, book }) {
       <label class="lab" for=${"ct-" + book}>${s("calcTarget")}</label>
       <select id=${"ct-" + book} class="field" value=${data.target}
         onChange=${(e) => { setTarget(e.target.value); setValues({}); setTexts({}); setNeed({ cell: "", goal: need.goal }); }}>
-        ${data.targets.map((tg) => html`<option key=${tg.cell} value=${tg.cell}>${tg.tab} · ${tg.name}</option>`)}
+        ${data.targets.map((tg) => html`<option key=${tg.cell} value=${tg.cell}>${book === "course" ? tg.name : `${tg.tab} · ${tg.name}`}</option>`)}
       </select>
       <div class="res"><big>${num(data.value)}</big>
         ${changedAny && html`<span class="mut small">${s("calcSheet", {
@@ -507,7 +536,8 @@ function Calculator({ course, book }) {
       ${data.how && html`<div class="how"><code>${data.how}</code></div>`}
       <div class="lab">${s("calcFrom")}</div>
       <div class="ins">${data.inputs.map((i) => html`
-        <label key=${"l" + i.cell} for=${"ci-" + i.cell}>${i.name}<small>${[i.tab, i.max && s("ofMax", { max: dec(i.max) }),
+        <label key=${"l" + i.cell} for=${"ci-" + i.cell}>${i.name}<small>${[book !== "course" && i.tab,
+          i.max && s("ofMax", { max: dec(i.max) }),
           i.pending && s("notYetShort")].filter(Boolean).join(" · ")}</small></label>
         <input key=${"i" + i.cell} id=${"ci-" + i.cell} class=${"field" + (i.changed ? " changed" : "")}
           inputmode="decimal" value=${i.cell in texts ? texts[i.cell] : (i.sheet === null ? "" : num(i.sheet))}
@@ -520,7 +550,8 @@ function Calculator({ course, book }) {
         ${s("calcOn")}
         <select class="field" aria-label=${s("calcOn")} value=${need.cell}
           onChange=${(e) => setNeed({ ...need, cell: e.target.value })}>
-          ${data.inputs.map((i) => html`<option key=${i.cell} value=${i.cell}>${i.name} (${i.tab})</option>`)}
+          ${data.inputs.map((i) => html`<option key=${i.cell} value=${i.cell}>
+            ${book === "course" ? i.name : `${i.name} (${i.tab})`}</option>`)}
         </select></div>
       ${sol && html`<div class="answer">${sol.need === null ? s("calcNever", { max: dec(sol.max) })
         : sol.need === 0 ? s("calcAlready")

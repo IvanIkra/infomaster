@@ -114,6 +114,7 @@ const TEXTS = {
   course: ["course lens", "линза курса"],
   byCourse: ["Average", "Среднее"],
   gradeNow: ["Grade now", "Итог сейчас"],
+  noFormula: ["No course formula is set", "Формула курса не задана"],
   worksN: ["{n} works", "работ: {n}"],
   newN: ["+{n} new", "+{n} новых"],
   noGrades: ["no grades yet", "оценок пока нет"],
