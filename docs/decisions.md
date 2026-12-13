@@ -725,6 +725,21 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   a MIN, an IF on a threshold or a constant term shows the inputs without shares and points to the calculator. The
   hero and the lens's tile show «Grade now» with the average beside it; a gradebook without formulas (2 of the 7
   now) keeps the average.
+- **D119. A course formula over all of a course's gradebooks, 13.12.2026.** The grade now (D89) is one gradebook's
+  own total, and a course graded in several sheets has no sheet with the course's formula: the hero showed the
+  seminar homework average as the grade of Algebra. The owner gives the formula, as the syllabus has it (Claude sets
+  it on the owner's request): a weighted sum of components, each the mean of its parts, optionally rounded. A part is
+  a cell of the own row of any of the course's gradebooks, or a name alone for a work no sheet has yet. It is kept in
+  the setting `course_formulas` by course key and changed only through the connector (`set_course_formula`,
+  `link_course_formula`, each with undo; `get_course_formula` reads it). The values are read with their own sheets
+  and put on 0–10, the owner's corrected grades over the sheet's; a part not linked, not found, or a zero with no
+  grade behind it counts 0 now and the maximum at best; a total over works not graded yet takes its own sheet's best.
+  The formula is evaluated as a one-row spreadsheet of its own by the same engine (`processing/coursegrade`), so the
+  calculator and «how much is needed» work across sheets. A part remembers its column's header and follows it when
+  the teacher adds a column before it. Without a formula a course with several gradebooks shows the average of works
+  and says that no formula is set; each sheet's total stays with its sheet. Not chosen: reading the formula from
+  the cheat sheet by the model (a wrong grade from a misread is worse than a formula set once).
+
 - **D118. PDF pages as images for Claude, 11.12.2026.** A scan or a page of formulas has no readable PDF text, and
   the connector could not give a page as a picture. The sandboxed TeX builder (D84) now also draws pages: `POST
   /render?from=N&to=M` runs `mutool draw` (Alpine's `mupdf-tools`, added once with `ADD="mupdf-tools"

@@ -50,6 +50,7 @@ var Names = []string{
 	"llm_daily_limit_usd", "llm_prices", "batch_hours", "news_ttl_hours", "hseapp_enabled", "pdf_pages", "pdf_tokens",
 	"images_daily", "deadline_reminders", "reminder_eve", "reminder_day", "grades_student", "grades_sheets",
 	"grades_window_days", "language", "about_me", "study_profile", "wiki_pages", "push_kinds", "push_quiet",
+	"course_formulas",
 }
 
 var specs = map[string]spec{
@@ -85,6 +86,8 @@ var specs = map[string]spec{
 	// The web app's notifications (§8.6, D65): which kinds are pushed, and the hours they come without a sound.
 	"push_kinds": mk(slices.Clone(PushKinds), pushKinds),
 	"push_quiet": mk("", quietHours),
+	// How a course counts its grade over its gradebooks (D119), by course key.
+	"course_formulas": mk(map[string]CourseFormula{}, courseFormulas),
 }
 
 // ChatNames are the chat settings, in their order.

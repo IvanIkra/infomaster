@@ -105,16 +105,7 @@ func deref(text *string) string {
 }
 
 // Key is the course key of a name: its abbreviation, or the name until the dictionary has one; "" for none.
-func (d *Data) Key(name string) (string, error) {
-	if name == "" || subjects.Clean(name) == "" {
-		return "", nil
-	}
-	abbr, err := d.Schedule.Subjects.Abbr(name)
-	if err != nil || abbr != "" {
-		return abbr, err
-	}
-	return subjects.Clean(name), nil
-}
+func (d *Data) Key(name string) (string, error) { return d.courses().Key(name) }
 
 // Title is the course's title for a key: the dictionary's, else the key itself; "" for "".
 func (d *Data) Title(key string) (string, error) {
@@ -1200,28 +1191,7 @@ func (d *Data) NewsCard(newsID int64) (httpx.Object, error) {
 }
 
 // names are the timetable's names of a course key, sorted.
-func (d *Data) names(key string) ([]string, error) {
-	classes, err := d.Schedule.Ruz.Classes("", "9999")
-	if err != nil {
-		return nil, err
-	}
-	set := map[string]bool{}
-	for _, item := range classes {
-		found, err := d.Key(item.Subject)
-		if err != nil {
-			return nil, err
-		}
-		if found == key {
-			set[item.Subject] = true
-		}
-	}
-	out := make([]string, 0, len(set))
-	for name := range set {
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return out, nil
-}
+func (d *Data) names(key string) ([]string, error) { return d.courses().Names(key) }
 
 // Course is a course's lens: its title, next class, grades and shelves (knowledge base, sheets, raw material); nil
 // for no such course.

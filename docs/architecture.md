@@ -762,6 +762,13 @@ docked, and from 1600 px always; the search and the free rooms are two panes (wh
 «Machine», the news, a timetable and the lists of found rooms and people flow in columns. A mouse gets hover on rows
 and buttons; the iPad's touch does not. The widths are variables of `app.css` (`--w`, `--pad`, `--side`, `--dock`).
 
+**The course's grade** (D89, D119). A course's grades open with its grade now. With a course formula
+(`course_formulas`, set through the connector) it is the formula's, over every gradebook of the course: each component
+with its weight, its grade on 0–10 and what it brings, the parts not graded or not in a sheet yet counted as 0, the
+highest still reachable beside it, and a calculator over the components. Without one, a course with one gradebook
+shows that gradebook's total (D89); with several it shows the average of works and says that no formula is set, and
+every gradebook's own total stays under its name. The lens's tile and the glasses show the same number.
+
 **Tools and the work handed in** (D113, D114, D115). One button in the feed's header opens infomaster's tools
 (`tools.js`): the search of people, groups and rooms, the free rooms, my teachers, the favourites and «Handed in»
 (`#/handed-in`, `GET /web/api/fix/handed-in`, `POST /web/api/fix/handed-in/unmark`); the sidebar shows the same list.
@@ -798,7 +805,7 @@ way, and the key is what they share, so a course's lens is one filter over all o
 - `GET /web/api/class?uid=`: a class's or an event's card: its course, the deadlines handed in at it, the message
   that changed it, how much material the library has for it;
 - `GET /web/api/course?key=`: a course's lens: the next class, the grades of its gradebooks (a plain average of the
-  works on the 0–10 scale, and the course's grade now by the first gradebook with formulas, D89), its knowledge base
+  works on the 0–10 scale, and the course's grade now by the course formula or the one gradebook, D89, D119), its knowledge base
   documents with links, the counts of its sheets and raw material.
 
 **Changes** (step 16.3, D62). The owner's changes are the connector's write tools (§8.5), called through
@@ -1003,8 +1010,10 @@ saved. The lens bar has no cross: «All» goes back from a course.
 
 **The grade now** (D89). `grades.books[].now` is the course's grade as the gradebook counts it: `value`, `how`,
 `parts` (each input with `brings`, its share before rounding, when the formula is a sum of shares; `shares` says
-so) and `best` (every input not graded yet at its maximum); `grades.now` is the first gradebook's. `#/grades` opens
-with it and the lens's tile shows it, the average beside it.
+so) and `best` (every input not graded yet at its maximum). `grades.now` is the only gradebook's, or the course
+formula's (D119: `book` `course`, `components` with what each brings; `POST /course/calc` takes `book` `course`);
+with several gradebooks and no formula it is null and `no_formula` is true. `#/grades` opens with it and the lens's
+tile shows it, the average beside it.
 
 **Deleting a document** (D92). `POST /web/api/documents/{doc_id}/delete` is `delete_document`: a course's
 knowledge base has a cross by each document; it asks first, and the toast undoes it.
@@ -1338,6 +1347,10 @@ own; Claude is an optional door, not the brain (D53).
   database gets new tables and columns (a copy first), and the builder needs `mupdf-tools`
   (`ADD="mupdf-tools" scripts/tex-image.sh`). Not tried on the phone. Proposed later: the owner's own Telegram and mail
   and messages sent for them after a yes on a draft, with a security review of their own.
+
+- Stage 23: the course grade over several gradebooks (13.12.2026, D119): a course formula set through the connector,
+  evaluated with the gradebooks' engine, the hero, the lens's tile and the calculator on it. No new tables: one
+  setting.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

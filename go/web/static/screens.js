@@ -248,7 +248,7 @@ function CourseHead({ info, todayIso }) {
         : html`<span class="lab">${t("byCourse")}</span>
         <big>${g.average === null ? "—" : String(g.average).replace(".", getDecimal())}<small> / 10</small></big>
         <small>${g.count ? t("worksN", { n: g.count }) + (g.new ? " · " + t("newN", { n: g.new }) : "")
-          : t("noGrades")}</small>`}
+          : t("noGrades")}</small>${g.no_formula && html`<small>${t("noFormula")}</small>`}`}
       </button>
       ${n ? html`<button class="stat" onClick=${() => openItem(n)}>
         <span class="lab">${t("nextClass")}</span>

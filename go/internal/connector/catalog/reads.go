@@ -59,7 +59,9 @@ func (c *Catalog) runs() map[string]tools.Run {
 		"update_gradebook": c.updateGradebook, "read_gradebook_now": c.readGradebookNow,
 		"set_tab_layout": c.setTabLayout, "reset_tab_layout": c.resetTabLayout, "add_grade": c.addGrade,
 		"change_grade": c.changeGrade, "delete_grade": c.deleteGrade,
-		"list_library": c.listLibrary, "list_materials": c.listMaterials, "get_material": c.getMaterial,
+		"get_course_formula": c.getCourseFormula, "set_course_formula": c.setCourseFormula,
+		"link_course_formula": c.linkCourseFormula,
+		"list_library":        c.listLibrary, "list_materials": c.listMaterials, "get_material": c.getMaterial,
 		"list_classes": c.listClasses, "list_documents": c.listDocuments, "get_document": c.getDocument,
 		"get_cheatsheet": c.getCheatsheet, "get_guide": c.getGuide,
 		"build_document_version": c.buildDocumentVersion, "add_material": c.addMaterial, "sort_material": c.sortMaterial,
@@ -76,7 +78,7 @@ func (c *Catalog) ops() map[string]tools.Run {
 		"_mark_again":      c.markAgain,
 		"_set_course_back": c.setCourseBack, "_restore_course": c.restoreCourse, "_remove_own_sheet": c.removeOwnSheet,
 		"_restore_material": c.restoreMaterial, "_unpublish_version": c.unpublishVersion,
-		"_restore_document": c.restoreDocument}
+		"_restore_document": c.restoreDocument, "_restore_course_formula": c.restoreCourseFormula}
 }
 
 func (c *Catalog) today() time.Time { return clock.LocalDay(c.Conn.Now()) }
