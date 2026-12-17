@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -34,6 +35,24 @@ type fakeAPI struct {
 	data   map[int][]byte
 	done   chan struct{}
 	closed bool
+	asked  []string
+	answer []string
+	edits  []string
+}
+
+func (f *fakeAPI) Ask(_ context.Context, user int64, text string, choices []Choice) (int, error) {
+	f.asked = append(f.asked, fmt.Sprintf("%d:%s:%v", user, text, choices))
+	return 77, nil
+}
+
+func (f *fakeAPI) Edit(_ context.Context, _ int64, msgID int, text string) error {
+	f.edits = append(f.edits, fmt.Sprintf("%d:%s", msgID, text))
+	return nil
+}
+
+func (f *fakeAPI) Answer(_ context.Context, _ int64, text string) error {
+	f.answer = append(f.answer, text)
+	return nil
 }
 
 func (f *fakeAPI) Send(_ context.Context, chat int64, text string, options SendOptions) error {
@@ -307,5 +326,25 @@ func TestPrivateEvent(t *testing.T) {
 		if _, ok := PrivateEvent(m, tg.Entities{}); ok {
 			t.Fatal(m)
 		}
+	}
+}
+
+// A choice goes to OnChoice only when the owner presses it; the message's text is replaced by what it answers.
+func TestChoices(t *testing.T) {
+	b, api, _ := setup(t)
+	var pressed []string
+	b.OnChoice = func(_ context.Context, data string) (string, string) {
+		pressed = append(pressed, data)
+		return "Sent", "done"
+	}
+	if _, err := b.Ask(ctx, "Send?", []Choice{{"Send", "twin:send:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	b.OnPress(ctx, Press{QueryID: 1, UserID: owner + 1, MsgID: 77, Data: "twin:send:1"})
+	b.OnPress(ctx, Press{QueryID: 2, UserID: owner, MsgID: 77, Data: "twin:send:1"})
+	b.tasks.Wait()
+	if !reflect.DeepEqual(pressed, []string{"twin:send:1"}) || !reflect.DeepEqual(api.answer, []string{"Not yours.", "On it…"}) ||
+		!reflect.DeepEqual(api.edits, []string{"77:done"}) || len(api.asked) != 1 {
+		t.Fatal(pressed, api.answer, api.edits, api.asked)
 	}
 }

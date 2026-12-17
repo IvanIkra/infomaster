@@ -8,7 +8,8 @@
 //     file is downloaded by the bot itself, straight to disk.
 //
 // /start answers with the web app's address, for an old link of the forum or the calendar too. Anyone else's
-// messages are ignored. The twin never writes (D15).
+// messages are ignored. It also asks the owner about a draft Claude made for the twin, with Send and Cancel under the
+// message (D120, Ask and OnPress); only the owner's press counts. The service sends nothing on its own (D15).
 //
 // The session is gotd's, made from TG_BOT_TOKEN in its own file (SessionPath); Telethon's `bot.session` is not read.
 package bot
@@ -63,6 +64,28 @@ type Event struct {
 // Button is a URL button under a message.
 type Button struct{ Text, URL string }
 
+// Choice is a button under a message that answers the bot itself (a callback): the owner's Send or Cancel of a
+// draft of the twin (D120).
+type Choice struct{ Text, Data string }
+
+// Press is a press of a Choice.
+type Press struct {
+	QueryID int64
+	UserID  int64
+	MsgID   int
+	Data    string
+}
+
+// Asker is what the bot does with choices (gotd's; a test's fake may leave it out).
+type Asker interface {
+	// Ask sends a message with choices and gives its id.
+	Ask(ctx context.Context, userID int64, text string, choices []Choice) (int, error)
+	// Edit replaces a message's text and takes its choices away.
+	Edit(ctx context.Context, userID int64, msgID int, text string) error
+	// Answer answers a press with a short notice.
+	Answer(ctx context.Context, queryID int64, text string) error
+}
+
 // SendOptions of a message.
 type SendOptions struct {
 	Silent    bool
@@ -97,6 +120,9 @@ type Bot struct {
 	// OnStartParam answers the owner's /start with a parameter (t.me/<bot>?start=…): the answer, and whether the
 	// parameter was its; the plain /start answer is sent otherwise. The Even Hub plugin's sign-in link (D108).
 	OnStartParam func(ctx context.Context, param string) (string, bool)
+	// OnChoice is the owner's press of a choice: a short notice for the press, and the message's new text ("" keeps
+	// it with its choices).
+	OnChoice func(ctx context.Context, data string) (notice, text string)
 
 	mu       sync.Mutex
 	api      API
@@ -112,7 +138,7 @@ func New(env config.Env, session string, lang func() string) *Bot {
 	ctx, cancel := context.WithCancel(context.Background())
 	b := &Bot{Env: env, Session: session, Lang: lang, ctx: ctx, cancel: cancel}
 	b.Connect = func(ctx context.Context, session string, handle func(context.Context, Event)) (API, error) {
-		return ConnectGotd(ctx, b.Env, session, handle)
+		return ConnectGotd(ctx, b.Env, session, handle, b.OnPress)
 	}
 	return b
 }
@@ -163,6 +189,48 @@ func (b *Bot) Send(ctx context.Context, text string) error {
 		return errors.New("the bot is not connected")
 	}
 	return api.Send(ctx, b.Env.OwnerID, text, SendOptions{})
+}
+
+// Ask sends the owner a message with choices; their press goes to OnChoice.
+func (b *Bot) Ask(ctx context.Context, text string, choices []Choice) (int, error) {
+	asker, ok := b.current().(Asker)
+	if !ok {
+		return 0, errors.New("the bot is not connected")
+	}
+	return asker.Ask(ctx, b.Env.OwnerID, text, choices)
+}
+
+// OnPress is a press of a choice: answered at once (Telegram waits for the answer a few seconds only), then the
+// owner's goes to OnChoice in the background (a send may wait out a FLOOD_WAIT); anyone else's is dropped. The
+// message's text is replaced by OnChoice's; when it keeps the message, its notice comes as a message of its own.
+func (b *Bot) OnPress(ctx context.Context, p Press) {
+	asker, ok := b.current().(Asker)
+	if !ok {
+		return
+	}
+	owner := p.UserID == b.Env.OwnerID && b.OnChoice != nil
+	notice := b.tr("Not yours.", "Это не вам.")
+	if owner {
+		notice = b.tr("On it…", "Выполняю…")
+	}
+	if err := asker.Answer(ctx, p.QueryID, notice); err != nil {
+		slog.Info("the bot's answer to a press failed", "err", err)
+	}
+	if !owner {
+		return
+	}
+	b.Spawn(func(ctx context.Context) error {
+		notice, text := b.OnChoice(ctx, p.Data)
+		if text != "" {
+			return asker.Edit(ctx, p.UserID, p.MsgID, text)
+		}
+		if notice != "" {
+			if api := b.current(); api != nil {
+				return api.Send(ctx, p.UserID, notice, SendOptions{})
+			}
+		}
+		return nil
+	})
 }
 
 // Spawn runs a task in the background; failures go to the log. Stop cancels its context.

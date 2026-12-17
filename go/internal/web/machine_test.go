@@ -150,7 +150,7 @@ func TestOverview(t *testing.T) {
 		t.Fatal(seen)
 	}
 	sameJSON(t, "has", seen["has"], map[string]any{"twin": true, "settings": true, "grades": true, "reminders": true,
-		"pdf": false, "connector": true, "hseapp": true})
+		"pdf": false, "connector": true, "hseapp": true, "drafts": false})
 	if h.read("/feed")["problems"] != int64(4) || h.read("/news")["problems"] != int64(4) {
 		t.Fatal("the status dot")
 	}

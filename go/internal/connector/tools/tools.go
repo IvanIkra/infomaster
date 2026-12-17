@@ -64,6 +64,9 @@ type Output struct {
 	Undo   []Step
 	Note   string // why it cannot be undone, or what an undo does not bring back
 	Images []Image
+	// Unchanged (of a write): this call changed nothing, so it is not journaled (a draft the owner's approval sent
+	// already).
+	Unchanged bool
 }
 
 // Result is the Output of a tool that only reads: its data.

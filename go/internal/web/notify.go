@@ -193,6 +193,12 @@ func (n *Notifier) System(text i18n.Phrase, login string) {
 	n.Send("infomaster", text.Get(n.Lang()), "machine", tag, true, "failures")
 }
 
+// Draft tells the owner of a draft of the twin that waits for their approval (D120): it opens Machine → Twin's
+// drafts.
+func (n *Notifier) Draft(text string, id int64) {
+	n.Send("infomaster", text, "machine/twin", fmt.Sprintf("draft-%d", id), true, "")
+}
+
 // Budget announces the daily LLM limit spent: llm.Budget's Notify.
 func (n *Notifier) Budget(notice llm.Notice) {
 	if notice.Level != llm.Hard {

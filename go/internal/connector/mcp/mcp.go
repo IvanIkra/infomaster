@@ -392,7 +392,7 @@ func (e *Endpoint) Call(r *http.Request, params map[string]any, grantID int64) (
 	if err != nil {
 		return nil, nil, err
 	}
-	if tool.Write && tool.Journal() {
+	if tool.Write && tool.Journal() && !output.Unchanged {
 		changeID, err := e.Record(&grant, tool.Name, object, output)
 		if err != nil {
 			return nil, nil, err

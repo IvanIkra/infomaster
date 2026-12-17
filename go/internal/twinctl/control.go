@@ -101,6 +101,10 @@ type Control struct {
 	Twin  Source
 	Now   func() time.Time
 	Seen  *Seen
+	// OnDraft tells the owner of a new draft (Web Push, the bot's message with its buttons); OnSent journals a
+	// draft the owner's approval sent, by "web" or "bot".
+	OnDraft func(d *Draft)
+	OnSent  func(d *Draft, by string)
 
 	mu sync.Mutex // one check-and-use at a time
 }

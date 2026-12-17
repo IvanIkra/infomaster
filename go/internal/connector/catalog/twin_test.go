@@ -33,6 +33,9 @@ type fakeAccount struct {
 	pages    int
 	files    map[int]string // msg id -> the bytes a download writes
 	requests []telegram.Page
+	sent     []string // "chat:text" of each send, "chat<-from:ids" of each forward
+	deleted  []int
+	sendErr  error
 }
 
 const (
@@ -164,10 +167,28 @@ func (a *fakeAccount) Page(_ context.Context, chatID int64, q telegram.Page) ([]
 	return out, nil
 }
 
-func (a *fakeAccount) Send(context.Context, int64, string, int) (int, error)       { return 0, nil }
-func (a *fakeAccount) Forward(context.Context, int64, []int, int64) ([]int, error) { return nil, nil }
-func (a *fakeAccount) Delete(context.Context, int64, []int) error                  { return nil }
-func (a *fakeAccount) DialogCount(context.Context) (int, error)                    { return a.dialogs, nil }
+func (a *fakeAccount) Send(_ context.Context, chat int64, text string, _ int) (int, error) {
+	if a.sendErr != nil {
+		return 0, a.sendErr
+	}
+	a.sent = append(a.sent, fmt.Sprintf("%d:%s", chat, text))
+	return 900 + len(a.sent), nil
+}
+
+func (a *fakeAccount) Forward(_ context.Context, from int64, ids []int, to int64) ([]int, error) {
+	a.sent = append(a.sent, fmt.Sprintf("%d<-%d:%v", to, from, ids))
+	out := []int{}
+	for range ids {
+		out = append(out, 900+len(a.sent)+len(out))
+	}
+	return out, nil
+}
+
+func (a *fakeAccount) Delete(_ context.Context, _ int64, ids []int) error {
+	a.deleted = append(a.deleted, ids...)
+	return nil
+}
+func (a *fakeAccount) DialogCount(context.Context) (int, error) { return a.dialogs, nil }
 
 func (a *fakeAccount) Message(_ context.Context, chatID int64, msgID int) (*telegram.Msg, error) {
 	for _, m := range a.history[chatID] {
@@ -340,4 +361,78 @@ func TestTwinHistoryLimit(t *testing.T) {
 	equal(t, read["next_offset_id"], float64(131))
 	check(t, strings.Contains(f.refused("tg_history", map[string]any{"chat": "@matan_notes"}), "retry_after"),
 		"read over the limit")
+}
+
+// A draft is never sent by Claude: tg_send refuses it until the owner approves it; the approval sends it and the
+// journal's undo deletes it; Claude's tg_send after that only tells it went.
+func TestTwinDraftNeedsTheOwner(t *testing.T) {
+	f, twin := twinFixture(t)
+	ctl := f.services.Control
+	var told []int64
+	ctl.OnDraft = func(d *twinctl.Draft) { told = append(told, d.ID) }
+	ctl.OnSent = func(d *twinctl.Draft, by string) {
+		_, err := f.conn.Journal("tg_send", map[string]any{"draft_id": d.ID}, catalog.SentSummary(d),
+			catalog.SentUndo(d), "", by)
+		noErr(t, err)
+	}
+	draft := f.data("tg_prepare_send", map[string]any{"chat": "@matan_notes", "text": "Спасибо за конспект!"})
+	id := int64(draft["id"].(float64))
+	equal(t, draft["state"], "new")
+	equal(t, len(told), 1)
+	check(t, strings.Contains(f.refused("tg_send", map[string]any{"draft_id": id}), "not approved"), "sent unapproved")
+	equal(t, len(twin.account.sent), 0)
+
+	d, err := ctl.Approve(context.Background(), id, "web")
+	noErr(t, err)
+	equal(t, d.State(f.clock.now()), "sent")
+	equal(t, twin.account.sent, []string{fmt.Sprintf("%d:Спасибо за конспект!", channelID)})
+	again := f.data("tg_send", map[string]any{"draft_id": id})
+	equal(t, again["state"], "sent")
+	equal(t, len(twin.account.sent), 1) // not twice
+
+	f.undoLast()
+	equal(t, twin.account.deleted, []int{901})
+	_, err = ctl.Approve(context.Background(), id, "web")
+	check(t, err != nil, "a sent draft approved again")
+}
+
+// A failed send keeps the draft approved: Claude's tg_send sends it then. A cancelled or expired draft is never sent.
+func TestTwinDraftStates(t *testing.T) {
+	f, twin := twinFixture(t)
+	ctl := f.services.Control
+	twin.account.sendErr = tgerr.New(420, "FLOOD_WAIT_3600")
+	id := int64(f.data("tg_prepare_send", map[string]any{"chat": "@matan_notes", "text": "Привет"})["id"].(float64))
+	_, err := ctl.Approve(context.Background(), id, "bot")
+	check(t, err != nil, "the send did not fail")
+	d := must(ctl.Draft(id))
+	equal(t, d.State(f.clock.now()), "approved")
+	twin.account.sendErr = nil
+	check(t, strings.Contains(f.refused("tg_send", map[string]any{"draft_id": id}), "paused"), "no pause")
+
+	cancelled := int64(f.data("tg_prepare_send", map[string]any{"chat": "@matan_notes", "text": "Нет"})["id"].(float64))
+	_, err = ctl.Cancel(cancelled)
+	noErr(t, err)
+	_, err = ctl.Approve(context.Background(), cancelled, "web")
+	check(t, err != nil, "a cancelled draft approved")
+
+	old := int64(f.data("tg_prepare_send", map[string]any{"chat": "@matan_notes", "text": "Поздно"})["id"].(float64))
+	f.clock.moment = f.clock.moment.Add(25 * time.Hour)
+	_, err = ctl.Approve(context.Background(), old, "web")
+	check(t, err != nil, "an expired draft approved")
+	equal(t, len(twin.account.sent), 0)
+	check(t, strings.Contains(f.refused("tg_prepare_send", map[string]any{"chat": "@matan_notes", "text": " "}),
+		"empty"), "an empty text drafted")
+}
+
+// A forward draft names both chats; the undo of a draft is its cancel.
+func TestTwinForwardDraft(t *testing.T) {
+	f, twin := twinFixture(t)
+	ctl := f.services.Control
+	draft := f.data("tg_prepare_forward", map[string]any{"from_chat": "@matan_notes", "msg_ids": []any{250, 249},
+		"to_chat": "@matan_notes"})
+	id := int64(draft["id"].(float64))
+	equal(t, len(list(draft["msg_ids"])), 2)
+	f.undoLast()
+	equal(t, must(ctl.Draft(id)).State(f.clock.now()), "cancelled")
+	equal(t, len(twin.account.sent), 0)
 }

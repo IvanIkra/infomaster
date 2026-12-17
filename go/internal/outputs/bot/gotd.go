@@ -24,7 +24,7 @@ type gotdBot struct {
 // ConnectGotd logs the bot in from TG_BOT_TOKEN, keeping its session in sessionPath, and passes the private messages
 // to handle. The update state is in memory, as Telethon's was.
 func ConnectGotd(ctx context.Context, env config.Env, sessionPath string,
-	handle func(context.Context, Event)) (API, error) {
+	handle func(context.Context, Event), press func(context.Context, Press)) (API, error) {
 	d := tg.NewUpdateDispatcher()
 	b, err := bot.New(int(env.APIID), env.APIHash, env.BotToken, bot.Options{Client: telegram.Options(sessionPath),
 		Handler: d})
@@ -34,6 +34,12 @@ func ConnectGotd(ctx context.Context, env config.Env, sessionPath string,
 	d.OnNewMessage(func(ctx context.Context, e tg.Entities, u *tg.UpdateNewMessage) error {
 		if event, ok := PrivateEvent(u.Message, e); ok {
 			handle(ctx, event)
+		}
+		return nil
+	})
+	d.OnBotCallbackQuery(func(ctx context.Context, _ tg.Entities, u *tg.UpdateBotCallbackQuery) error {
+		if press != nil {
+			press(ctx, Press{QueryID: u.QueryID, UserID: u.UserID, MsgID: u.MsgID, Data: string(u.Data)})
 		}
 		return nil
 	})
@@ -105,6 +111,46 @@ func (g *gotdBot) Send(ctx context.Context, userID int64, text string, options S
 		request.ReplyMarkup = markup.InlineRow(markup.URL(options.Button.Text, options.Button.URL))
 	}
 	_, err := g.b.API().MessagesSendMessage(ctx, request)
+	return err
+}
+
+var _ Asker = (*gotdBot)(nil)
+
+func (g *gotdBot) Ask(ctx context.Context, userID int64, text string, choices []Choice) (int, error) {
+	peer, _ := g.inputUser(ctx, userID)
+	buttons := []tg.KeyboardInlineButton{}
+	for _, c := range choices {
+		buttons = append(buttons, markup.Callback(c.Text, []byte(c.Data)))
+	}
+	r := randomID()
+	result, err := g.b.API().MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{Peer: peer, Message: text,
+		RandomID: r, NoWebpage: true, ReplyMarkup: markup.InlineRow(buttons...)})
+	if err != nil {
+		return 0, err
+	}
+	switch v := result.(type) {
+	case *tg.UpdateShortSentMessage:
+		return v.ID, nil
+	case *tg.Updates:
+		for _, u := range v.Updates {
+			if sent, ok := u.(*tg.UpdateMessageID); ok && sent.RandomID == r {
+				return sent.ID, nil
+			}
+		}
+	}
+	return 0, nil
+}
+
+func (g *gotdBot) Edit(ctx context.Context, userID int64, msgID int, text string) error {
+	peer, _ := g.inputUser(ctx, userID)
+	_, err := g.b.API().MessagesEditMessage(ctx, &tg.MessagesEditMessageRequest{Peer: peer, ID: msgID,
+		Message: text, NoWebpage: true})
+	return err
+}
+
+func (g *gotdBot) Answer(ctx context.Context, queryID int64, text string) error {
+	_, err := g.b.API().MessagesSetBotCallbackAnswer(ctx, &tg.MessagesSetBotCallbackAnswerRequest{QueryID: queryID,
+		Message: text})
 	return err
 }
 

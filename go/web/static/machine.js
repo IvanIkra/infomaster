@@ -46,6 +46,44 @@ const TEXTS = {
   viaWeb: ["you", "вы"],
   viaClaude: ["Claude", "Claude"],
   viaGlasses: ["you, on the glasses", "вы, с очков"],
+  viaBot: ["you, in the bot", "вы, в боте"],
+  drafts: ["Twin's drafts", "Черновики твинка"],
+  draftsHint: ["What Claude would send from the twin. Nothing goes without your Send; a draft lives 24 hours, a sent message can be undone in the journal within 48 hours.",
+               "Что Claude хотел бы отправить от твинка. Без вашего «Отправить» ничего не уходит; черновик живёт сутки, отправленное можно отменить в журнале в течение 48 часов."],
+  noDrafts: ["No drafts.", "Черновиков нет."],
+  draftTo: ["To «{chat}»", "В «{chat}»"],
+  draftForward: ["Forward {n} message(s) of «{from}» to «{chat}»", "Переслать {n} сообщ. из «{from}» в «{chat}»"],
+  draftSuggested: ["The recipient was in Telegram text Claude read within the hour.",
+                   "Получатель встречался в тексте из Telegram, который Claude читал за последний час."],
+  send: ["Send", "Отправить"],
+  sendAsk: ["Send this from the twin?", "Отправить это от твинка?"],
+  cancel: ["Cancel", "Отмена"],
+  st_new: ["waits for you", "ждёт вас"],
+  st_approved: ["approved, not sent", "одобрен, не отправлен"],
+  st_sent: ["sent", "отправлен"],
+  st_cancelled: ["cancelled", "отменён"],
+  st_expired: ["expired", "истёк"],
+  twinUse: ["Claude's use of the twin", "Что Claude делал твинком"],
+  useHint: ["Last hour / last 24 hours. A limit reached refuses Claude's call with when to try again.",
+            "За час / за сутки. Когда лимит исчерпан, Claude получает отказ и время, когда можно повторить."],
+  k_join: ["Joins", "Вступления"],
+  k_leave: ["Leaves", "Выходы"],
+  k_search: ["Searches", "Поиски"],
+  k_history: ["Messages read", "Прочитано сообщений"],
+  k_download: ["Downloaded, MB", "Скачано, МБ"],
+  k_send: ["Sends and forwards", "Отправки и пересылки"],
+  pausedUntil: ["paused until {at}", "пауза до {at}"],
+  twinLimits: ["Limits", "Лимиты"],
+  limitsHint: ["Only you change them; Claude cannot.", "Меняете только вы; Claude не может."],
+  l_join_hour: ["Joins an hour", "Вступлений в час"],
+  l_join_day: ["Joins a day", "Вступлений в сутки"],
+  l_leave_hour: ["Leaves an hour", "Выходов в час"],
+  l_search_hour: ["Searches an hour", "Поисков в час"],
+  l_history_hour: ["Messages read an hour", "Сообщений прочитать в час"],
+  l_download_mb_hour: ["MB downloaded an hour", "МБ скачать в час"],
+  l_bulk_files: ["Files a bulk download", "Файлов за одно скачивание"],
+  l_send_hour: ["Sends an hour", "Отправок в час"],
+  l_max_chats: ["No joins from chats", "Не вступать от чатов"],
   undo: ["Undo", "Отменить"],
   undone: ["undone", "отменено"],
   undoneNote: ["Undone", "Отменено"],
@@ -407,6 +445,7 @@ export function Machine({ onOut, onLang }) {
         <${Go} href="#/handed-in" title=${t("handedIn")} />
         <${Go} href="#/machine/hidden" title=${m("hiddenRow")} />
         ${data.has.twin && html`<${Go} href="#/machine/chats" title=${m("twin")} />`}
+        ${data.has.drafts && html`<${Go} href="#/machine/twin" title=${m("drafts")} />`}
         ${data.has.hseapp && html`<${Go} href="#/machine/hseapp" title=${m("hseapp")} />`}
         ${data.has.grades && html`<${Go} href="#/machine/grades" title=${m("grades")} />`}
         ${data.has.settings && html`<${Go} href="#/machine/processing" title=${m("processing")} />`}
@@ -444,7 +483,7 @@ export function Journal({ onOut }) {
       : html`<div class="box list">${data.changes.map((c) => html`<div class="row" key=${c.id}>
           <div>
             <div class=${c.undone_at ? "mut" : ""}>${c.undone_at ? html`<s>${c.summary}</s>` : c.summary}</div>
-            <div class="mut small">${fresh(c.at)} · ${c.via === "claude" ? m("viaClaude") : c.via === "glasses" ? m("viaGlasses") : m("viaWeb")}
+            <div class="mut small">${fresh(c.at)} · ${c.via === "claude" ? m("viaClaude") : c.via === "glasses" ? m("viaGlasses") : c.via === "bot" ? m("viaBot") : m("viaWeb")}
               ${c.undone_at ? ` · ${m("undone")} ${fresh(c.undone_at)}` : !c.undo ? ` · ${m("cannotUndo")}` : ""}</div>
             ${c.note && html`<div class="mut small">${c.note}</div>`}
             ${c.undo_error && !c.undone_at && html`<div class="err small">${c.undo_error}</div>`}
@@ -1065,6 +1104,55 @@ export function Tab({ id, name, onOut }) {
         <div class="mut small">${m("column")} ${c.column}</div></div><b>${c.value}</b></div>`)}
     <//>
     ${tab.by === "you" && html`<button class="sec wide danger" disabled=${busy} onClick=${reset}>${m("backToHaiku")}</button>`}
+  <//>`;
+}
+
+// --- the twin in Claude's hands: drafts, use and limits (D120) -------------------------------------------------
+
+const USE_KINDS = ["join", "leave", "search", "history", "download", "send"];
+
+function DraftRow({ d, busy, act }) {
+  const open = d.state === "new" || d.state === "approved";
+  return html`<div class="row" style="align-items:flex-start">
+    <div style="min-width:0;flex:1">
+      <b>${d.kind === "send" ? m("draftTo", { chat: d.chat.title })
+        : m("draftForward", { n: d.msg_ids.length, from: d.from.title, chat: d.chat.title })}</b>
+      ${d.kind === "send" && html`<div style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px">${d.text}</div>`}
+      ${d.suggested_by_telegram_text && html`<div class="err small">⚠ ${m("draftSuggested")}</div>`}
+      <div class="mut small">${fresh(d.created_at)} · ${m("st_" + d.state)}${d.sent_at ? " " + fresh(d.sent_at) : ""}</div>
+      ${d.error && html`<div class="err small">${d.error}</div>`}
+      ${open && html`<div style="display:flex;gap:8px;margin-top:8px">
+        <button disabled=${busy} onClick=${() => confirm(m("sendAsk")) && act(d, "send")}>${m("send")}</button>
+        <button class="sec" disabled=${busy} onClick=${() => act(d, "cancel")}>${m("cancel")}</button></div>`}
+    </div>
+  </div>`;
+}
+
+export function TwinDrafts({ onOut }) {
+  const { data, error, busy, run } = useMachine("/machine/drafts", onOut);
+  const act = (d, action) => run(() => api("POST", `/machine/drafts/${d.id}/${action}`, {}));
+  const setLimit = (name, value, input, old) => {
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1) { keep(input, old); return; }
+    run(() => api("PATCH", "/machine/twin-limits", { [name]: n })).then((answer) => { if (!answer) keep(input, old); });
+  };
+  return html`<${Screen} title=${m("drafts")} error=${error}>
+    ${data && html`
+      <div class="note">${m("draftsHint")}</div>
+      ${data.drafts.length === 0 ? html`<div class="empty">${m("noDrafts")}</div>`
+        : html`<div class="box list">${data.drafts.map((d) => html`<${DraftRow} key=${d.id} d=${d} busy=${busy}
+            act=${act} />`)}</div>`}
+      <${Section} title=${m("twinUse")} foot=${m("useHint")}>
+        ${USE_KINDS.map((k) => html`<div class="row" key=${k}><div><b>${m("k_" + k)}</b>
+            ${data.status.paused[k] && html`<div class="err small">${m("pausedUntil", { at: fresh(data.status.paused[k]) })}</div>`}</div>
+          <span class="mut">${data.status.last_hour[k]} / ${data.status.last_day[k]}</span></div>`)}
+      <//>
+      <${Section} title=${m("twinLimits")} foot=${m("limitsHint")}>
+        ${data.limits.map((l) => html`<div class="row" key=${l.name}><div><b>${m("l_" + l.name)}</b>
+            <div class="mut small">1–${l.max}</div></div>
+          <${Field} class="field narrow" type="number" min="1" max=${l.max} value=${l.value} disabled=${busy}
+            onSave=${(v, input) => setLimit(l.name, v, input, l.value)} /></div>`)}
+      <//>`}
   <//>`;
 }
 

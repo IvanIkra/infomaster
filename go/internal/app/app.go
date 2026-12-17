@@ -80,6 +80,7 @@ type Notifier interface {
 	Reminder(name string, due []todo.Deadline)
 	Budget(notice llm.Notice)
 	System(text i18n.Phrase, login string)
+	Draft(text string, id int64)
 }
 
 // silent is the notifier of the shadow mode: nothing is pushed.
@@ -89,6 +90,7 @@ func (silent) Deadline(todo.Deadline, string)   {}
 func (silent) Reminder(string, []todo.Deadline) {}
 func (silent) Budget(llm.Notice)                {}
 func (silent) System(i18n.Phrase, string)       {}
+func (silent) Draft(string, int64)              {}
 
 // Options are what the command line gives besides the environment.
 type Options struct {
@@ -358,6 +360,7 @@ func (s *Service) build(options Options) error {
 	s.Grades.Wake = s.GradeSheets.Wake
 	s.Subjects.OnManual = s.dictionaryChanged
 	s.ports()
+	s.wireDrafts()
 	return nil
 }
 
@@ -378,7 +381,7 @@ func (s *Service) ports() {
 		Sources: s.Sources, Env: &s.Env, Budget: s.Budget, Settings: s.Settings, Inbox: s.Inbox,
 		ChatSettings: s.ChatSettings, Library: s.Library, Twin: true, Grades: true, Reminders: true, HseApp: true,
 		Sheets:  web.Publisher{P: s.SheetPublisher, CanUndo: s.Connector.Registry.HasOp},
-		Actions: s.Actions, Directory: s.Directory,
+		Actions: s.Actions, Directory: s.Directory, Control: s.TwinControl,
 	}
 	s.Web.Attach(mux) // so does the web app (§8.6)
 	s.EvenHub.Routes(mux)

@@ -52,6 +52,7 @@ const (
 	ViaClaude  = "claude"
 	ViaWeb     = "web"
 	ViaGlasses = "glasses" // «Done» on the Even Hub plugin's screen (D106)
+	ViaBot     = "bot"     // the owner's Send under the bot's message of a twin's draft (D120)
 )
 
 // Change is a row of the journal. Arguments are the decoded JSON, or {"cut": text} when the stored text was cut at

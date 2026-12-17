@@ -951,7 +951,7 @@ not journaled (nj).
 | edit_sheet, delete_sheet, join_sheet (W d), update_pdf_limits (W d i) | | settings and sheets |
 | update_grade_settings (W d), add_gradebook (W), remove_gradebook (W d), update_gradebook (W d i), read_gradebook_now (W i), set_tab_layout (W d i), reset_tab_layout (W d), add_grade (W), change_grade (W d i), delete_grade (W d) | | grades |
 | get_course_formula (read), set_course_formula (W d i), link_course_formula (W d i) | | grades; Go only (D119) |
-| tg_search, tg_search_posts, tg_chat_info, tg_history (read); tg_join (W), tg_leave (W d), tg_download (W), tg_download_bulk (W) | | the twin's control (`tg_download*` also the library); Go only (D120) |
+| tg_search, tg_search_posts, tg_chat_info, tg_history (read); tg_join (W), tg_leave (W d), tg_download (W), tg_download_bulk (W), tg_prepare_send (W), tg_prepare_forward (W), tg_send (W d), tg_forward (W d) | | the twin's control (`tg_download*` also the library); Go only (D120) |
 
 The course formula tools (D119) take `course` (the abbreviation). `set_course_formula {course, components, round?}`
 replaces the formula (`components: []` removes it) and checks that every linked part is a tab and column of one of
@@ -967,7 +967,13 @@ id the twin has met. Reads answer with `untrusted`; a chat is `{"id", "kind", "t
 pinned_only?}` gives `messages` and `next_offset_id`. `tg_join` answers `{"joined", "enabled": false, "note",
 "suggested_by_telegram_text"}` (or `{"requested": true, ...}` without an undo) and is undone by `tg_leave {chat_id}`;
 `tg_download` and `tg_download_bulk` by `remove_material`. A limit or a pause is refused with `retry_after: N s`.
-`get_status` adds `twin_control`: `{"last_hour", "last_day", "limits", "paused"}`.
+`get_status` adds `twin_control`: `{"last_hour", "last_day", "limits", "paused"}`. `tg_prepare_send {chat, text,
+reply_to?}` and `tg_prepare_forward {from_chat, msg_ids, to_chat}` answer the draft `{"id", "kind", "state": "new",
+"chat", "text" | "from", "msg_ids", "suggested_by_telegram_text", "created_at", "expires_at", "next"}`, undone by
+`_cancel_draft {id}`. `tg_send` and `tg_forward {draft_id}` refuse a draft not approved; an approved one is sent and
+undone by `_delete_sent {chat_id, ids, sent_at}` (48 hours); one sent by the approval comes back with `"state":
+"sent"` and no `change`. The web app: `GET /web/api/machine/drafts` (`drafts`, `status`, `limits` as `[{"name",
+"value", "max"}]`), `POST /web/api/machine/drafts/{id}/send|cancel`, `PATCH /web/api/machine/twin-limits`.
 
 `connector/library.py:512-620` (only when the library is wired; fragments at `:496-509`):
 

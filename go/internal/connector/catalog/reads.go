@@ -72,7 +72,8 @@ func (c *Catalog) runs() map[string]tools.Run {
 		"add_message_file_to_library": c.addMessageFileToLibrary,
 		"tg_search":                   c.tgSearch, "tg_search_posts": c.tgSearchPosts, "tg_chat_info": c.tgChatInfo, "tg_join": c.tgJoin,
 		"tg_leave": c.tgLeave, "tg_history": c.tgHistory, "tg_download": c.tgDownload,
-		"tg_download_bulk": c.tgDownloadBulk,
+		"tg_download_bulk": c.tgDownloadBulk, "tg_prepare_send": c.tgPrepareSend,
+		"tg_prepare_forward": c.tgPrepareForward, "tg_send": c.tgSend, "tg_forward": c.tgForward,
 	}
 }
 
@@ -81,7 +82,8 @@ func (c *Catalog) ops() map[string]tools.Run {
 		"_mark_again":      c.markAgain,
 		"_set_course_back": c.setCourseBack, "_restore_course": c.restoreCourse, "_remove_own_sheet": c.removeOwnSheet,
 		"_restore_material": c.restoreMaterial, "_unpublish_version": c.unpublishVersion,
-		"_restore_document": c.restoreDocument, "_restore_course_formula": c.restoreCourseFormula}
+		"_restore_document": c.restoreDocument, "_restore_course_formula": c.restoreCourseFormula,
+		"_cancel_draft": c.cancelDraft, "_delete_sent": c.deleteSent}
 }
 
 func (c *Catalog) today() time.Time { return clock.LocalDay(c.Conn.Now()) }

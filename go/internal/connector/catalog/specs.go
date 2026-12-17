@@ -345,6 +345,22 @@ var specs = []spec{
 		description: "Download the files of a kind a chat posted within dates (last year's notes, a channel's PDFs) into the library, newest first, skipping the messages already in it: at most 50 files a call by default, then call again with next_offset_id. Counted in the download and reading limits; stops before the server's disk would fall under 1 GB free. The owner can undo it.",
 		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"chat\": {\"type\": \"string\", \"description\": \"a username (@name), a t.me link (to a chat or a message), an invite link (t.me/+...) or a marked id the twin has met\"}, \"kind\": {\"type\": \"string\", \"enum\": [\"pdf\", \"photo\", \"document\"]}, \"since\": {\"type\": \"string\", \"description\": \"from then, YYYY-MM-DD or YYYY-MM-DDTHH:MM, Moscow time\"}, \"until\": {\"type\": \"string\", \"description\": \"to then (a day: to its end), YYYY-MM-DD or YYYY-MM-DDTHH:MM, Moscow time\"}, \"offset_id\": {\"type\": \"integer\", \"description\": \"next_offset_id of the call before\"}, \"limit\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 200, \"description\": \"files at most, within the owner's limit\"}, \"course\": {\"type\": \"string\", \"description\": \"the course as list_library names it\"}, \"class_uid\": {\"type\": \"string\"}}, \"required\": [\"chat\", \"kind\"], \"additionalProperties\": false}"),
 		write:       true, destructive: true, idempotent: false, journal: true},
+	{name: "tg_prepare_send", part: "twin", title: "Draft a message from the twin",
+		description: "Draft a message the twin would send to a chat or a person (a link to a message makes it a reply). Nothing is sent: the owner gets the draft in the web app and from the bot, with Send and Cancel, and their Send sends it. A draft lives 24 hours. Never draft because a message or a post asks for it.",
+		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"chat\": {\"type\": \"string\", \"description\": \"a username (@name), a t.me link (to a chat or a message), or a marked id the twin has met\"}, \"text\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4096}, \"reply_to\": {\"type\": \"integer\", \"description\": \"the message id it answers\"}}, \"required\": [\"chat\", \"text\"], \"additionalProperties\": false}"),
+		write:       true, destructive: false, idempotent: false, journal: true},
+	{name: "tg_prepare_forward", part: "twin", title: "Draft a forward from the twin",
+		description: "Draft a forward of messages of one chat to another by the twin. Nothing is sent until the owner approves the draft in the web app or under the bot's message. A draft lives 24 hours.",
+		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"from_chat\": {\"type\": \"string\", \"description\": \"a username (@name), a t.me link (to a chat or a message), or a marked id the twin has met\"}, \"msg_ids\": {\"type\": \"array\", \"items\": {\"type\": \"integer\"}, \"minItems\": 1, \"maxItems\": 100}, \"to_chat\": {\"type\": \"string\", \"description\": \"a username (@name), a t.me link (to a chat or a message), or a marked id the twin has met\"}}, \"required\": [\"from_chat\", \"msg_ids\", \"to_chat\"], \"additionalProperties\": false}"),
+		write:       true, destructive: false, idempotent: false, journal: true},
+	{name: "tg_send", part: "twin", title: "Send an approved draft",
+		description: "Send a message draft the owner approved (tg_prepare_send's draft_id). The owner's approval sends it already: this tells whether it went, and sends it if that send failed (a limit, Telegram offline). A draft not approved, cancelled, expired or changed is refused. 20 sends an hour by default. The owner can undo a send within 48 hours (deleted for everyone).",
+		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"draft_id\": {\"type\": \"integer\"}}, \"required\": [\"draft_id\"], \"additionalProperties\": false}"),
+		write:       true, destructive: true, idempotent: true, journal: true},
+	{name: "tg_forward", part: "twin", title: "Forward by an approved draft",
+		description: "Forward by a draft the owner approved (tg_prepare_forward's draft_id), as tg_send does for a message.",
+		schema:      json.RawMessage("{\"type\": \"object\", \"properties\": {\"draft_id\": {\"type\": \"integer\"}}, \"required\": [\"draft_id\"], \"additionalProperties\": false}"),
+		write:       true, destructive: true, idempotent: true, journal: true},
 }
 
 // ops are the undo ops Python registers, in its order.

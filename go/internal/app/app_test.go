@@ -33,6 +33,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/processing/events"
 	hsedl "github.com/IvanIkra/infomaster/go/internal/processing/hseapp"
 	"github.com/IvanIkra/infomaster/go/internal/processing/todo"
+	"github.com/IvanIkra/infomaster/go/internal/twinctl"
 )
 
 var names = map[string][2]string{
@@ -98,6 +99,7 @@ func (r *recorder) Reminder(name string, due []todo.Deadline) {
 	r.add(told{"reminder", name, ""})
 }
 func (r *recorder) Budget(notice llm.Notice)              { r.add(told{"budget", string(notice.Level), ""}) }
+func (r *recorder) Draft(text string, id int64)           { r.add(told{"draft", text, ""}) }
 func (r *recorder) System(text i18n.Phrase, login string) { r.add(told{"system", text.En, login}) }
 
 func (r *recorder) all() []told {
@@ -384,6 +386,17 @@ func TestNoticesGoToWebPush(t *testing.T) {
 		{"budget", "soft", ""}, {"budget", "hard", ""}}
 	if got := r.all(); compact(t, got) != compact(t, want) {
 		t.Fatalf("told %v", got)
+	}
+	// A draft of the twin (D120) is pushed, and the bot's buttons answer it; no one presses Send here.
+	if s.TwinControl.OnDraft == nil || s.TwinControl.OnSent == nil || s.Bot.OnChoice == nil {
+		t.Fatal("the twin's drafts are not wired")
+	}
+	s.TwinControl.OnDraft(&twinctl.Draft{ID: 5, Kind: "send", ChatTitle: "Example", Text: "hi"})
+	if got := r.all(); got[len(got)-1].Kind != "draft" {
+		t.Fatalf("told %v", got)
+	}
+	if notice, text := s.Bot.OnChoice(context.Background(), "twin:cancel:999"); text != "" || notice == "" {
+		t.Fatal(notice, text)
 	}
 }
 

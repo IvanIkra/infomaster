@@ -822,3 +822,167 @@ func (c *Catalog) tgDownloadBulk(tc *tools.Context, args map[string]any) (tools.
 	}
 	return out, nil
 }
+
+// --- drafts: what the owner approves before it is sent ------------------------------------------------------------
+
+func draftError(err error) error {
+	var r *twinctl.Refused
+	if errors.As(err, &r) {
+		return refuse("%s", r.Msg)
+	}
+	return twinError(err)
+}
+
+func intList(v any) []int {
+	out := []int{}
+	items, _ := v.([]any)
+	for _, item := range items {
+		if n, ok := item.(int64); ok {
+			out = append(out, int(n))
+		}
+	}
+	return out
+}
+
+func (c *Catalog) prepared(ctl *twinctl.Control, d *twinctl.Draft) (tools.Output, error) {
+	made, err := ctl.NewDraft(*d)
+	if err != nil {
+		return tools.Output{}, draftError(err)
+	}
+	data := append(made.View(ctl.Now()), httpx.Field{Key: "next", Value: "the owner approves the draft in the web " +
+		"app (Machine → Twin's drafts) or under the bot's message, and the approval sends it; tg_send or tg_forward " +
+		"with draft_id then tells whether it went, or sends it if the send failed. Nothing is sent without the " +
+		"owner's approval."})
+	what := "a message to «" + made.ChatTitle + "»"
+	if made.Kind == "forward" {
+		what = fmt.Sprintf("a forward of %d message(s) to «%s»", len(made.MsgIDs), made.ChatTitle)
+	}
+	mark := ""
+	if made.Suggested {
+		mark = " — the recipient was in Telegram text Claude read within the hour"
+	}
+	return tools.Output{Data: data, Summary: fmt.Sprintf("Drafted %s for the owner's approval (draft %d)%s", what,
+		made.ID, mark), Undo: steps(step("_cancel_draft", "id", made.ID))}, nil
+}
+
+func (c *Catalog) tgPrepareSend(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	ctl, account, err := c.control()
+	if err != nil {
+		return tools.Output{}, err
+	}
+	r, err := ref(args, "chat")
+	if err != nil {
+		return tools.Output{}, err
+	}
+	p, err := peerOfRef(callCtx(tc), ctl, account, r)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	reply, _ := integer(args, "reply_to")
+	if reply == 0 && r.MsgID > 0 {
+		reply = int64(r.MsgID)
+	}
+	suggested := ctl.Seen.Contains(ctl.Now(), r.Username, p.Username, p.Title)
+	return c.prepared(ctl, &twinctl.Draft{Kind: "send", ChatID: p.ID, ChatTitle: p.Title, Text: str(args, "text"),
+		ReplyTo: int(reply), Suggested: suggested})
+}
+
+func (c *Catalog) tgPrepareForward(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	ctl, account, err := c.control()
+	if err != nil {
+		return tools.Output{}, err
+	}
+	from, err := ref(args, "from_chat")
+	if err != nil {
+		return tools.Output{}, err
+	}
+	to, err := ref(args, "to_chat")
+	if err != nil {
+		return tools.Output{}, err
+	}
+	ctx := callCtx(tc)
+	source, err := peerOfRef(ctx, ctl, account, from)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	target, err := peerOfRef(ctx, ctl, account, to)
+	if err != nil {
+		return tools.Output{}, err
+	}
+	suggested := ctl.Seen.Contains(ctl.Now(), to.Username, target.Username, target.Title)
+	return c.prepared(ctl, &twinctl.Draft{Kind: "forward", ChatID: target.ID, ChatTitle: target.Title,
+		FromChatID: source.ID, FromTitle: source.Title, MsgIDs: intList(args["msg_ids"]), Suggested: suggested})
+}
+
+func (c *Catalog) sendDraft(tc *tools.Context, args map[string]any, kind string) (tools.Output, error) {
+	if c.A.Control == nil {
+		return tools.Output{}, notRunning
+	}
+	ctl := c.A.Control
+	id, _ := integer(args, "draft_id")
+	d, sent, err := ctl.SendApproved(callCtx(tc), id, kind)
+	if err != nil {
+		return tools.Output{}, draftError(err)
+	}
+	data := d.View(ctl.Now())
+	if !sent {
+		return tools.Output{Data: data, Unchanged: true}, nil // journaled by the approval
+	}
+	return tools.Output{Data: data, Summary: SentSummary(d), Undo: SentUndo(d)}, nil
+}
+
+// SentSummary is the journal's line of a sent draft.
+func SentSummary(d *twinctl.Draft) string {
+	if d.Kind == "forward" {
+		return fmt.Sprintf("Forwarded %d message(s) of «%s» to «%s» from the twin", len(d.MsgIDs), d.FromTitle,
+			d.ChatTitle)
+	}
+	text := []rune(d.Text)
+	if len(text) > 60 {
+		text = append(text[:60], '…')
+	}
+	return fmt.Sprintf("Sent to «%s» from the twin: %s", d.ChatTitle, string(text))
+}
+
+// SentUndo deletes a sent draft's messages for everyone, within 48 hours.
+func SentUndo(d *twinctl.Draft) []tools.Step {
+	ids := []any{}
+	for _, id := range d.SentIDs {
+		ids = append(ids, int64(id))
+	}
+	return steps(step("_delete_sent", "chat_id", d.ChatID, "ids", ids, "sent_at", clock.UTCISO(*d.SentAt)))
+}
+
+func (c *Catalog) tgSend(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	return c.sendDraft(tc, args, "send")
+}
+
+func (c *Catalog) tgForward(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	return c.sendDraft(tc, args, "forward")
+}
+
+func (c *Catalog) cancelDraft(_ *tools.Context, args map[string]any) (tools.Output, error) {
+	if c.A.Control == nil {
+		return tools.Output{}, notRunning
+	}
+	id, _ := integer(args, "id")
+	if _, err := c.A.Control.Cancel(id); err != nil {
+		return tools.Output{}, draftError(err)
+	}
+	return tools.Output{}, nil
+}
+
+func (c *Catalog) deleteSent(tc *tools.Context, args map[string]any) (tools.Output, error) {
+	if c.A.Control == nil {
+		return tools.Output{}, notRunning
+	}
+	chatID, _ := integer(args, "chat_id")
+	at, err := clock.ParseUTC(str(args, "sent_at"))
+	if err != nil {
+		return tools.Output{}, err
+	}
+	if err := c.A.Control.DeleteSent(callCtx(tc), chatID, intList(args["ids"]), at); err != nil {
+		return tools.Output{}, draftError(err)
+	}
+	return tools.Output{}, nil
+}

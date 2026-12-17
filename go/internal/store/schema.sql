@@ -264,3 +264,23 @@ create table if not exists twin_usage (         -- what Claude did with the twin
     amount integer not null     -- 1 an action; messages read; bytes downloaded
 );
 create index if not exists twin_usage_at on twin_usage(kind, at);
+create table if not exists twin_drafts (        -- what Claude would send by the twin, until the owner approves (D120)
+    id integer primary key,
+    kind text not null,         -- send, forward
+    chat_id integer not null,   -- where it goes
+    chat_title text not null,
+    text text not null default '',      -- a send's text
+    reply_to integer,           -- a send's reply
+    from_chat_id integer,       -- a forward's source
+    from_title text,
+    msg_ids text,               -- a forward's messages: JSON list
+    suggested integer not null default 0, -- the recipient was in Telegram text Claude read within the hour
+    created_at text not null,   -- UTC, ISO 8601; a draft lives 24 hours
+    approved_at text,
+    approved_by text,           -- web, bot
+    digest text,                -- of what was approved: a draft changed since is not sent
+    sent_at text,
+    sent_ids text,              -- the new messages' ids: JSON list
+    cancelled_at text,
+    error text                  -- the last failed send
+);

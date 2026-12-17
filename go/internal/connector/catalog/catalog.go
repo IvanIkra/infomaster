@@ -95,7 +95,8 @@ func Register(conn *connector.Connector, a *actions.Actions) *Catalog {
 		"set_deadline_course": {"_assume_again", "_set_course_back"}, "delete_course": {"_restore_course"},
 		"join_sheet": {"_remove_own_sheet"}, "remove_material": {"_restore_material"},
 		"publish_document_version": {"_unpublish_version"}, "delete_document": {"_restore_document"},
-		"set_course_formula": {"_restore_course_formula"}}
+		"set_course_formula": {"_restore_course_formula"}, "tg_prepare_forward": {"_cancel_draft"},
+		"tg_forward": {"_delete_sent"}}
 	ops := c.ops()
 	for i := range specs {
 		s := &specs[i]

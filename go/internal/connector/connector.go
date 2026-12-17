@@ -138,8 +138,8 @@ func (c *Connector) Act(ctx context.Context, tool string, arguments map[string]a
 		return 0, tools.Output{}, &tools.ToolError{Msg: tools.Join(problems)}
 	}
 	output, err := found.Run(c.Context(ctx, nil), arguments)
-	if err != nil {
-		return 0, tools.Output{}, err
+	if err != nil || output.Unchanged {
+		return 0, output, err
 	}
 	id, err := c.Changes.Record(nil, tool, arguments, output.Summary, output.Undo, output.Note, via)
 	return id, output, err

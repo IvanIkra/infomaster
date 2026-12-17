@@ -433,6 +433,7 @@ func (w *WebApp) Attach(mux *http.ServeMux) {
 	}))
 	routes := w.routes()
 	routes = append(routes, prefixed("/machine", w.machineRoutes())...)
+	routes = append(routes, prefixed("/machine", w.draftRoutes())...)
 	routes = append(routes, prefixed("/shelf", w.shelfRoutes())...)
 	routes = append(routes, prefixed("/fix", w.fixRoutes())...)
 	routes = append(routes, w.findRoutes()...)

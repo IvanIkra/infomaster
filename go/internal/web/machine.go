@@ -19,6 +19,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -35,6 +36,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/outputs/api"
 	"github.com/IvanIkra/infomaster/go/internal/pyjson"
 	"github.com/IvanIkra/infomaster/go/internal/settings"
+	"github.com/IvanIkra/infomaster/go/internal/twinctl"
 )
 
 // LateMinutes: a source is late when its last good read is older than this many minutes (its poll and some slack).
@@ -100,7 +102,8 @@ type Parts struct {
 	HseApp       bool             // HSE App X runs
 	Sheets       SheetTopic       // the sheets' publisher; nil: the sheets are off
 	Actions      Actions
-	Directory    Directory // HSE App X's search, timetables and free rooms (D93, D94); nil: none
+	Directory    Directory        // HSE App X's search, timetables and free rooms (D93, D94); nil: none
+	Control      *twinctl.Control // the twin's account in Claude's hands: drafts and limits (D120); nil: none
 }
 
 // unavailable is aiohttp's 503 of a part not running.
@@ -307,6 +310,14 @@ func (w *WebApp) attention(c *call) ([]httpx.Object, error) {
 	add := func(en, ru string, screen any) {
 		found = append(found, httpx.Object{{Key: "text", Value: i18n.Tr(lang, en, ru)}, {Key: "screen", Value: screen}})
 	}
+	if ctl := w.Parts.Control; ctl != nil { // Claude's drafts wait for the owner (D120)
+		if n, err := ctl.Pending(); err != nil {
+			return nil, err
+		} else if n > 0 {
+			add(fmt.Sprintf("Claude's drafts from the twin wait for you: %d", n),
+				fmt.Sprintf("Черновики Claude от твинка ждут вас: %d", n), "machine/twin")
+		}
+	}
 	if twin, ok := status["telegram"]; ok && !truthy(field(twin, "account")) {
 		add("The twin is not logged in: no chat is read", "Твинк не вошёл: чаты не читаются", "machine/chats")
 	} else if failure := str(field(twin, "error")); failure != "" {
@@ -512,7 +523,8 @@ func overview(c *call) error {
 		{Key: "has", Value: httpx.Object{{Key: "twin", Value: parts.Twin}, {Key: "settings", Value: parts.Settings != nil},
 			{Key: "grades", Value: parts.Grades}, {Key: "reminders", Value: parts.Reminders},
 			{Key: "pdf", Value: parts.Sheets != nil}, {Key: "connector", Value: w.Connector != nil},
-			{Key: "hseapp", Value: parts.HseApp && parts.Sources != nil}}},
+			{Key: "hseapp", Value: parts.HseApp && parts.Sources != nil},
+			{Key: "drafts", Value: parts.Control != nil}}},
 		{Key: "lang", Value: lang}})
 }
 

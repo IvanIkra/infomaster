@@ -109,7 +109,7 @@ The rule: collectors never call the LLM, and processing never goes to the networ
   keep their context.
 - Files are downloaded on demand: PDFs for problem sheets (§6.3), images only if the chat has "read images" on.
 - The twin **writes nothing** to chats on its own. Everything the service sends goes by the bot (D15); Claude joins,
-  leaves and reads through the twin (D120), and its sends will need the owner's approval.
+  leaves and reads through the twin (D120), and sends only drafts the owner approved with a button.
 
 **Chat settings:**
 
@@ -702,7 +702,10 @@ searches last, never paid), `tg_chat_info` (a chat or an invite link without joi
 with undo. A joined chat is off until `update_chat_settings` enables it. The server holds the limits (joins 5 an hour
 and 20 a day, none from 400 chats on; leaves 10, searches 30, 3000 messages and 500 MB an hour; 50 files a bulk call)
 and the pauses of a FLOOD_WAIT over 60 s; a call over them is refused with `retry_after`, and `get_status` shows the
-counts (`twin_control`). The twin's session and account settings are never in a tool.
+counts (`twin_control`). The twin's session and account settings are never in a tool. Sends and forwards are
+drafts (`tg_prepare_send`, `tg_prepare_forward`) that the owner approves with a button in the web app or under the
+bot's message, which sends them; `tg_send` and `tg_forward` tell that a draft went, or send an approved one whose
+send failed. A send is undone by deleting it for everyone within 48 hours.
 
 **Library tools** (`connector/library.py`, stage 14, D58). Registered when the public app holds the library
 (`library.links.add_routes` runs before the connector attaches). They serve §6.8's processing from two kinds of
@@ -818,6 +821,11 @@ way, and the key is what they share, so a course's lens is one filter over all o
 - `GET /web/api/course?key=`: a course's lens: the next class, the grades of its gradebooks (a plain average of the
   works on the 0–10 scale, and the course's grade now by the course formula or the one gradebook, D89, D119), its knowledge base
   documents with links, the counts of its sheets and raw material.
+
+**Machine → Twin's drafts** (D120). What Claude would send from the twin, with Send (after a confirm) and Cancel;
+what Claude did with the account in the last hour and day, with the pauses; and the limits, which only the owner
+changes here. Drafts waiting are a line of «Needs attention», and come by Web Push and from the bot with its own
+buttons.
 
 **Changes** (step 16.3, D62). The owner's changes are the connector's write tools (§8.5), called through
 `Connector.act`: the same checks as Claude's calls, and every change goes into the connector's journal (`via` web)
@@ -1363,9 +1371,9 @@ own; Claude is an optional door, not the brain (D53).
   evaluated with the gradebooks' engine, the hero, the lens's tile and the calculator on it. No new tables: one
   setting.
 - Stage 24: the twin's account in Claude's hands (17.12.2026, D120). Step 1: search, chat cards, joining and leaving,
-  history at any depth, files into the library, the server's limits and pauses (`twin_usage` — a new table). Step 2
-  (next): sending and forwarding by drafts the owner approves in the web app or the bot. Step 3: the limits in the
-  web app's settings.
+  history at any depth, files into the library, the server's limits and pauses (`twin_usage` — a new table). Step 2:
+  sending and forwarding by drafts the owner approves in the web app or the bot (`twin_drafts` — a new table; the
+  bot's buttons). Step 3: «Machine → Twin's drafts» with the use and the limits. Not deployed yet.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

@@ -753,10 +753,24 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   FLOOD_WAIT up to 60 s is waited out (the client's middleware), a longer one pauses that kind of action; the counts
   and pauses are in `get_status` (`twin_control`). Every change is journaled with its undo (a join is undone by
   leaving, a download by removing the item); a join whose link was in Telegram text Claude read within the hour is
-  marked so in the journal. The twin's session, logins and account settings are never in a tool. Sending and
-  forwarding come next, by drafts the owner approves in the web app or the bot, never by Claude itself (D15 holds
-  until then). The owner's own account is another matter, for later: what Claude may read and send there is decided
-  apart.
+  marked so in the journal. The twin's session, logins and account settings are never in a tool. The owner's own
+  account is another matter, for later: what Claude may read and send there is decided apart.
+
+  Sending and forwarding go by drafts (step 2): `tg_prepare_send` and `tg_prepare_forward` keep a draft
+  (`twin_drafts`, 24 hours) and tell the owner by Web Push and by the bot, with Send and Cancel under the bot's
+  message; «Machine → Twin's drafts» in the web app does the same. Only the owner's button approves, and it sends at
+  once; no tool approves. `tg_send` and `tg_forward` take an approved draft's id: they tell that it went (the call is
+  then not journaled: `tools.Output.Unchanged`) or send it when the approval's send failed (a limit, Telegram
+  offline). What was approved is kept as a digest; a draft that differs, is cancelled or expired is never sent, and
+  two presses at once send it once. 20 sends and forwards an hour. A send is journaled (`via` web or bot) with its
+  undo: the messages deleted for everyone within 48 hours. A recipient that was in Telegram text Claude read within
+  the hour is marked in the draft. The bot answers a press at once and sends in the background, so a FLOOD_WAIT
+  does not outlast Telegram's wait for the answer. The bot now writes to the twin's chats only by the owner's
+  approval; D15 still holds for the service: nothing goes out on its own.
+
+  The limits are on the same screen (step 3), and only the owner changes them there, within the bounds of
+  `twinctl.Bounds`; Claude has no tool for them. They are not journaled: they are not Claude's change to undo, but
+  the owner's guard over Claude.
 
 - **D118. PDF pages as images for Claude, 11.12.2026.** A scan or a page of formulas has no readable PDF text, and
   the connector could not give a page as a picture. The sandboxed TeX builder (D84) now also draws pages: `POST

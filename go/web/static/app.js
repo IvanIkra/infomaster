@@ -13,7 +13,7 @@ import { NewsCard, NewsList } from "./news.js";
 import { HandedIn, Hidden } from "./fixes.js";
 import { Find, Person, Room, Rooms, Timetable } from "./find.js";
 import { DocsList, GradesList, Inbox, ItemCard, RawList, SheetCard, SheetList, ShelfHome } from "./shelves.js";
-import { Chat, Chats, ConnectorScreen, Courses, Gradebook, Gradebooks, HseApp, Journal, Llm, Machine, Wiki,
+import { Chat, Chats, ConnectorScreen, Courses, TwinDrafts, Gradebook, Gradebooks, HseApp, Journal, Llm, Machine, Wiki,
          NotificationPrefs, Processing, Tab } from "./machine.js";
 
 const LANG_KEY = "infomaster.lang";  // the login screen's choice, before the server's setting is known
@@ -244,6 +244,7 @@ function machineScreen(at, out, load) {
     case "/machine/tab": return html`<${Tab} key=${p.get("id") + "|" + p.get("tab")} id=${p.get("id")}
       name=${p.get("tab")} onOut=${out} />`;
     case "/machine/connector": return html`<${ConnectorScreen} onOut=${out} />`;
+    case "/machine/twin": return html`<${TwinDrafts} onOut=${out} />`;
     case "/machine/hidden": return html`<${Hidden} onOut=${out} />`;
     default: return null;
   }
