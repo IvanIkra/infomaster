@@ -208,6 +208,7 @@ export function Find({ q, kind: kindParam, show, onOut }) {
       <span class="star-name">${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>
     </section>`}
     ${!enough && html`<a class="sec wide" href="#/rooms">${icon(ROOM_ICON, 18)}${t("freeRooms")}</a>`}
+    ${!enough && html`<a class="sec wide" href="#/handed-in">${icon(ICONS.check, 18)}${t("handedIn")}</a>`}
     </div><div class="pane-b">
     ${!enough && opened.length > 0 && html`<section class="sect">
       <div class="sech"><span class="lab">${t("recentSearches")}</span>

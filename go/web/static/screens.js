@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, CHANGED, ICONS, WIDE, act, api, changed, go, html, icon, mark, toast, useMedia } from "./common.js";
 import { day, kind, moscowToday, t, today } from "./i18n.js";
 import { EntryFix } from "./fixes.js";
-import { ToolsMenu } from "./tools.js";
 import { TeacherRow } from "./find.js";
 
 const hm = (iso) => iso.slice(11, 16);
@@ -199,7 +198,8 @@ export function Feed({ course, push, onOut }) {
   return html`<main class="screen wide">
     <header class="top">
       ${header}
-      ${!course && html`<${ToolsMenu} />`}
+      ${!course && html`<a class="rb navbtn" href="#/find" aria-label=${t("findTitle")} title=${t("findTitle")}>
+        ${icon(ICONS.search)}</a>`}
       <a class="rb navbtn" href=${data && data.inbox > 0 ? "#/inbox" : "#/shelf"} aria-label=${t("shelves")}>${icon(ICONS.shelf)}
         ${data && data.inbox > 0 && html`<span class="count">${data.inbox}</span>`}</a>
       <${MachineDot} data=${data} error=${error} />

@@ -783,9 +783,11 @@ highest still reachable beside it, and a calculator over the components. Without
 shows that gradebook's total (D89); with several it shows the average of works and says that no formula is set, and
 every gradebook's own total stays under its name. The lens's tile and the glasses show the same number.
 
-**Tools and the work handed in** (D113, D114, D115). One button in the feed's header opens infomaster's tools
-(`tools.js`): the search of people, groups and rooms, the free rooms, my teachers, the favourites and «Handed in»
-(`#/handed-in`, `GET /web/api/fix/handed-in`, `POST /web/api/fix/handed-in/unmark`); the sidebar shows the same list.
+**Tools and the work handed in** (D113, D114, D115, D121). The magnifier in the feed's header opens the search screen
+(`#/find`), which holds infomaster's tools again as before D114: the search of people, groups and rooms, the
+favourites, links to the free rooms and «Handed in», the cards opened last and my teachers. The sidebar of a wide
+screen lists the same tools (`tools.js`): the search, the free rooms, my teachers, the favourites and «Handed in»
+(`#/handed-in`, `GET /web/api/fix/handed-in`, `POST /web/api/fix/handed-in/unmark`).
 A deadline's «done» marks it handed in (`mark_handed_in`): it leaves the feed and stays on that screen for good. A
 course's screen lists its teachers (D115); a sheet's card on the shelves shows the owner's own solutions (D116).
 

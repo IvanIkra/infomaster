@@ -46,20 +46,6 @@ h2 { margin: 0; font: 600 18px/1.3 var(--fh); }
   width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; border: 1px solid var(--line);
   background: var(--card); display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
-/* The tools menu behind the header's button (D114): a list under the header, on its right side; the sidebar has the same
-   entries on a wide screen */
-.top:has(.tools) { position: relative; }
-.top > .tools { flex: none; }
-.tools-list {
-  position: absolute; top: 100%; right: 0; z-index: 8; width: min(280px, 100%); padding: 6px; display: flex;
-  flex-direction: column; gap: 2px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r);
-  box-shadow: 0 12px 32px var(--shade);
-}
-.tools-list[hidden] { display: none; }
-.tools-list a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px;
-                font: 700 15px var(--fb); }
-.tools-list a > .ic { color: var(--acc); }
-.tools-list a:active { background: var(--today); }
 .rb[aria-expanded="true"] { background: var(--raised); border-color: var(--mut); }
 .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--ok); }
 .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
@@ -463,7 +449,7 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .ava { line-height: 1; }
 .sect { display: flex; flex-direction: column; gap: 8px; }
-.sect:focus { outline: none; }  /* a section the tools menu scrolled to (D114) */
+.sect:focus { outline: none; }  /* a section the sidebar scrolled to (D114) */
 .sech { display: flex; justify-content: space-between; align-items: center; min-height: 24px; }
 .sech .linkish { min-height: 40px; margin: -8px 0; }
 /* The search's screens: one step between their blocks, so none keeps a margin of its own */
@@ -571,7 +557,7 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   :root { --side: 248px; --dock: 400px; }
   .shell.menu .shell-main { margin-left: var(--side); }
   .shell.menu .screen { --w: 1480px; --pad: 40px; padding-top: calc(env(safe-area-inset-top) + 28px); }
-  .shell.menu .bar, .shell.menu .navbtn, .shell.menu .tools, .shell.menu .lenses.courses { display: none; }
+  .shell.menu .bar, .shell.menu .navbtn, .shell.menu .lenses.courses { display: none; }
   .shell.menu .feed { padding-bottom: 40px; }
   .shell.menu .wk { margin-bottom: 40px; }
   :root:has(.shell.menu) .toast { left: var(--side); }
@@ -642,5 +628,4 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   .btn:hover, .plus:hover { filter: brightness(1.08); }
   .views button:not([aria-selected="true"]):not([aria-checked="true"]):hover { color: var(--fg); }
   .side-link:not([aria-current="page"]):hover { background: var(--today); color: var(--fg); }
-  .tools-list a:hover { background: var(--today); }
 }

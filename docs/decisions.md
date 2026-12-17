@@ -739,6 +739,11 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   the teacher adds a column before it. Without a formula a course with several gradebooks shows the average of works
   and says that no formula is set; each sheet's total stays with its sheet. Not chosen: reading the formula from
   the cheat sheet by the model (a wrong grade from a misread is worse than a formula set once).
+- **D121. The search screen back instead of the tools menu, 17.12.2026.** Amends D114. A dropdown in the corner of
+  the header was awkward on the phone, and the owner asked for the screen as it was: the feed's magnifier opens the
+  search screen again (`#/find`), with the favourites, the free rooms, the cards opened last and my teachers on it, and
+  a link to «Handed in» under the free rooms, since the menu was its short way in. The sidebar of a wide screen keeps
+  its list of tools (`tools.js`). The dark palette of D114 stays.
 - **D120. The twin's account in Claude's hands, 17.12.2026.** The twin is a separate Telegram account, and the owner
   gives it to Claude whole: the connector's tools search Telegram (`tg_search`; `tg_search_posts`, public posts by
   `channels.searchPosts`: a #hashtag is free; full text Telegram gives only to a Premium account, which the twin has
