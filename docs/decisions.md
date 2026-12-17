@@ -739,6 +739,11 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   the teacher adds a column before it. Without a formula a course with several gradebooks shows the average of works
   and says that no formula is set; each sheet's total stays with its sheet. Not chosen: reading the formula from
   the cheat sheet by the model (a wrong grade from a misread is worse than a formula set once).
+- **D123. Every question opens what it asks about; the shelves' button opens the shelves, 17.12.2026.** In «Please
+  check» the owner could answer a question but not see what it was about: each deadline in a question now has «Open»
+  under it, which opens its own card (where it came from, the message) and closes back to the question. The header's
+  shelves button opened the inbox whenever something waited there; it opens the shelves now, where the inbox is the
+  first row with its count.
 - **D122. The shelves by course, 17.12.2026.** The shelves' screen mixed kinds: the sheets of every course in one list,
   the raw material by course, and the knowledge base nowhere but in a course's lens. Now it is by course, as the owner
   chose: «To hand in» and the inbox on top, then each course with its sheets, its knowledge base and its raw material

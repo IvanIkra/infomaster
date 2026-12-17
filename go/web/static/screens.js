@@ -200,7 +200,7 @@ export function Feed({ course, push, onOut }) {
       ${header}
       ${!course && html`<a class="rb navbtn" href="#/find" aria-label=${t("findTitle")} title=${t("findTitle")}>
         ${icon(ICONS.search)}</a>`}
-      <a class="rb navbtn" href=${data && data.inbox > 0 ? "#/inbox" : "#/shelf"} aria-label=${t("shelves")}>${icon(ICONS.shelf)}
+      <a class="rb navbtn" href="#/shelf" aria-label=${t("shelves")}>${icon(ICONS.shelf)}
         ${data && data.inbox > 0 && html`<span class="count">${data.inbox}</span>`}</a>
       <${MachineDot} data=${data} error=${error} />
     </header>
@@ -654,7 +654,13 @@ export function CheckQueue({ start, course, onClose, onOut }) {
     </div></section>`;
 }
 
-function Choice({ d, kept, onPick }) {
+// A deadline in a question, and under it a way to its own card: where it came from, the message, the course (D123).
+function Choice(props) {
+  return html`<div class="stack" style="gap:6px"><${ChoiceBody} ...${props} />
+    <a class="sec sm" href=${"#/d?uid=" + encodeURIComponent(props.d.uid)}>${t("whatIsIt")}</a></div>`;
+}
+
+function ChoiceBody({ d, kept, onPick }) {
   const Tag = onPick ? "button" : "div";
   return html`<${Tag} class=${"choice" + (kept ? " kept" : "")} onClick=${onPick}
       type=${onPick ? "button" : undefined} aria-pressed=${onPick ? String(!!kept) : undefined}>

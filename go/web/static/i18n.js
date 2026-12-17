@@ -164,6 +164,7 @@ const TEXTS = {
   noTwins: ["No other deadlines of the course within two weeks.", "Других сроков курса в пределах двух недель нет."],
   // the «Check» queue
   checkPlease: ["Please check", "Проверь, пожалуйста"],
+  whatIsIt: ["Open", "Открыть"],
   checkOf: ["Check · {i} of {n}", "Проверь · {i} из {n}"],
   sameQ: ["«{a}» and «{b}»: the same?", "«{a}» и «{b}» — одно и то же?"],
   assumedQ: ["{title}: the date is guessed by the seminar", "{title}: срок угадан по семинару"],
