@@ -1,7 +1,7 @@
 // The screens (stages 16.2, 16.3): the feed with its lenses and the «Check» questions, a course's lens, the week, an
 // item's card with its actions, and the «Check» queue one question at a time.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ApiError, CHANGED, ICONS, WIDE, act, api, changed, go, html, icon, mark, toast, useMedia } from "./common.js";
+import { ApiError, CHANGED, ICONS, WIDE, act, api, backTo, changed, go, html, icon, mark, toast, useMedia } from "./common.js";
 import { day, kind, moscowToday, t, today } from "./i18n.js";
 import { EntryFix } from "./fixes.js";
 import { TeacherRow } from "./find.js";
@@ -113,45 +113,7 @@ function Days({ days, todayIso, skipToday }) {
   });
 }
 
-// The lens: «All» and a «Courses» button that opens the list of courses in a card; with a course chosen the button
-// names it, and «All» goes back.
-function Lenses({ courses, archived = [], active, onPick }) {
-  const [open, setOpen] = useState(false);
-  const chosen = courses.find((c) => c.key === active) || archived.find((c) => c.key === active);
-  const pick = (key) => { setOpen(false); if (key !== (active || null)) onPick(key); };
-  return html`<div class="lenses courses">
-    <button class="lens" aria-pressed=${!active} onClick=${() => pick(null)}>${t("all")}</button>
-    <button class="lens" aria-pressed=${!!active} aria-haspopup="dialog" onClick=${() => setOpen(true)}>
-      ${chosen ? chosen.title : t("courses")}<span class="caret" aria-hidden="true">▾</span></button>
-    ${open && html`<div class="scrim" onClick=${() => setOpen(false)}></div>
-      <section class="sheet" role="dialog" aria-label=${t("courses")}><div>
-        <div class="grab" aria-hidden="true"></div>
-        <h1>${t("courses")}</h1>
-        <div class="box list">
-          <button class="row pick" aria-current=${!active} onClick=${() => pick(null)}>
-            <b>${t("allCourses")}</b>${!active && icon(ICONS.check, 18)}</button>
-          ${courses.map((c) => html`<button key=${c.key} class="row pick" aria-current=${active === c.key}
-            onClick=${() => pick(c.key)}><span><b>${c.title}</b>${c.key !== c.title && html`<div class="mut small">${c.key}</div>`}</span>
-            ${active === c.key && icon(ICONS.check, 18)}</button>`)}
-        </div>
-        ${archived.length > 0 && html`<h2>${t("archive")}</h2>
-          <div class="box list">${archived.map((c) => html`<button key=${c.key} class="row pick"
-            aria-current=${active === c.key} onClick=${() => pick(c.key)}><span><b class="mut">${c.title}</b>
-              ${c.key !== c.title && html`<div class="mut small">${c.key}</div>`}</span>
-            ${active === c.key && icon(ICONS.check, 18)}</button>`)}</div>`}
-      </div></section>`}
-  </div>`;
-}
-
-// The status dot of «Machine»: green when all works, red when something needs attention, grey while there is no
-// answer from infomaster (no connection, or not yet loaded) — then nothing is known about the machine.
-export function MachineDot({ data, error }) {
-  const state = error || !data ? "off" : data.problems ? "bad" : "ok";
-  const label = state === "off" ? t(error ? "machineOff" : "machineWait")
-    : state === "bad" ? t("machineBad", { n: data.problems }) : t("machineOk");
-  return html`<a class="rb navbtn" href="#/machine" aria-label=${label} title=${label}><span class=${"dot " + state}></span></a>`;
-}
-
+// The views of the home and of a course (D124): the list and the week, and «+» (the sidebar holds «Add» on a laptop).
 export function Bar({ view, course }) {
   return html`<div class="bar"><div>
     <div class="views" role="tablist" aria-label="View">
@@ -159,8 +121,6 @@ export function Bar({ view, course }) {
         ${t("list")}</button>
       <button role="tab" aria-selected=${view === "week"} onClick=${() => go("/week", { course })}>
         ${t("weekView")}</button>
-      <button role="tab" aria-selected=${view === "news"} onClick=${() => go("/news", { course })}>
-        ${t("newsView")}</button>
     </div>
     <a class="plus" href=${course ? "#/add?course=" + encodeURIComponent(course) : "#/add"} aria-label=${t("add")}>${icon(ICONS.plus, 26)}</a>
   </div></div>`;
@@ -186,32 +146,29 @@ function PushHint() {
   </div>`;
 }
 
+// The home (D124): what needs the owner on top, then the class on now, the overdue and the days ahead. A course's
+// screen is the same feed of the course under its head (CourseHead), with a way back to the courses.
 export function Feed({ course, push, onOut }) {
   const { data, error } = useLoad("/feed" + (course ? "?course=" + encodeURIComponent(course) : ""), onOut);
   const info = useLoad(course ? "/course?key=" + encodeURIComponent(course) : null, onOut).data;
-  const pick = (key) => go(key ? "/course" : "/", { key });
   const { weekday, day: date } = today(data && data.today);
   const header = course
-    ? html`<div><div class="kicker">${t("course")}</div><h1>${(info && info.title) || course}</h1></div>`
+    ? html`<a class="rb" href=${backTo("#/courses")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+        <div><div class="kicker">${t("courseWord")}</div><h1>${(info && info.title) || course}</h1></div>`
     : html`<div><div class="kicker">${weekday}${data ? ` · ${hm(data.now)}` : ""}</div>
         <h1>${date}</h1></div>`;
   return html`<main class="screen wide">
-    <header class="top">
-      ${header}
-      ${!course && html`<a class="rb navbtn" href="#/find" aria-label=${t("findTitle")} title=${t("findTitle")}>
-        ${icon(ICONS.search)}</a>`}
-      <a class="rb navbtn" href="#/shelf" aria-label=${t("shelves")}>${icon(ICONS.shelf)}
-        ${data && data.inbox > 0 && html`<span class="count">${data.inbox}</span>`}</a>
-      <${MachineDot} data=${data} error=${error} />
-    </header>
-    ${data && html`<${Lenses} courses=${data.courses} archived=${data.archived} active=${course} onPick=${pick} />`}
+    <header class="top">${header}</header>
     <div class="err" role="alert">${error}</div>
     ${data && html`<div class="feed">
       <div class="side">
       ${!course && isIos() && !standalone() && html`<div class="hint">${t("installIos")}</div>`}
       ${!course && push === false && html`<${PushHint} />`}
       ${course && info && info.key && html`<${CourseHead} info=${info} todayIso=${data.today} />`}
-      ${data.check.length > 0 && html`<${CheckBox} items=${data.check} course=${course} />`}
+      ${(data.check.length > 0 || (!course && (data.inbox > 0 || data.attention.length > 0))) && html`<${CheckBox}
+        items=${data.check} course=${course} more=${course ? [] : [
+          ...(data.inbox > 0 ? [{ text: t("sortInbox", { n: data.inbox }), screen: "inbox" }] : []),
+          ...data.attention]} />`}
       ${!course && data.current && html`<${NowCard} item=${data.current} now=${data.now} />`}
       ${data.overdue.length > 0 && html`<section class="overdue">
         <div class="lab" style="color:var(--rev-fg)">${t("overdue")} · ${data.overdue.length}</div>
@@ -223,6 +180,7 @@ export function Feed({ course, push, onOut }) {
       <${Days} days=${data.days} todayIso=${data.today} />
       ${!data.days.some((d) => d.items.length) && !data.overdue.length &&
         html`<div class="empty">${t("nothingAhead")}</div>`}
+      ${course && info && info.key && html`<${ArchiveButton} info=${info} />`}
       </div>
     </div>`}
     <${Bar} view="list" course=${course} />
@@ -269,7 +227,6 @@ function CourseHead({ info, todayIso }) {
       <h2>${t("teachers")}</h2>
       <div class="box list">${info.teachers.map((p) => html`<${TeacherRow} key=${p.email || p.name} teacher=${p} />`)}</div>
     </section>`}
-    <${ArchiveButton} info=${info} />
   </div>`;
 }
 
@@ -345,14 +302,14 @@ export function Week({ start, course, onOut }) {
   const range = `${day(data.start, { day: "numeric" })} – ${day(sunday, { day: "numeric", month: "long" })}`;
   return html`<main class="screen wide">
     <header class="top">
+      ${course && html`<a class="rb" href=${backTo("#/course?key=" + encodeURIComponent(course))} aria-label=${t("back")}>
+        ${icon(ICONS.back)}</a>`}
       <div><div class="kicker">${thisWeek ? t("thisWeek") : html`<button class="linkish"
           onClick=${() => go("/week", { course })}>${t("backToThisWeek")}</button>`}</div>
         <h1>${range}</h1></div>
       <button class="rb" aria-label=${t("prevWeek")} onClick=${() => shift(-1)}>${icon(ICONS.back)}</button>
       <button class="rb" aria-label=${t("nextWeek")} onClick=${() => shift(1)}>${icon(ICONS.next)}</button>
     </header>
-    <${Lenses} courses=${data.courses} archived=${data.archived} active=${course}
-      onPick=${(key) => go("/week", { start: data.start, course: key })} />
     <div class="err" role="alert">${error}</div>
     <div class="wk">
       <div class="wk-head"><span></span>${data.days.map((d) => html`<div key=${d.date}
@@ -583,9 +540,10 @@ function question(q) {
   return t("courseQ", { title: q.item.title });
 }
 
-// The feed's box: how many questions, the first two with their quick answer (all of them once unfolded); a tap on
-// a question opens the queue at it.
-function CheckBox({ items, course }) {
+// The home's box of what needs the owner (D124): the deadlines' questions, the first two with their quick answer (all
+// of them once unfolded), a tap on one opening the queue at it; and above them the library's inbox to sort and what
+// «Machine» needs (`more`: {text, screen}), each opening the screen that settles it. A course's box: its questions.
+function CheckBox({ items, course, more = [] }) {
   const { busy, error, run } = useAct();
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, 2);
@@ -598,7 +556,11 @@ function CheckBox({ items, course }) {
     return [t("choose"), () => go("/check", { id: q.id, course })];
   };
   return html`<section class="check">
-    <div class="lab">${t("checkPlease")} · ${items.length}</div>
+    <div class="lab">${more.length ? t("attention") : t("checkPlease")} · ${items.length + more.length}</div>
+    ${more.map((a) => a.screen
+      ? html`<a class="cq" key=${a.text} href=${"#/" + a.screen}><span class="cq-text">${a.text}</span>
+          ${icon(ICONS.next, 16)}</a>`
+      : html`<div class="cq" key=${a.text}><span class="cq-text">${a.text}</span></div>`)}
     ${shown.map((q) => {
       const [label, answer] = quick(q);
       return html`<div class="cq" key=${q.id}>

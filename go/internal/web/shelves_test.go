@@ -116,10 +116,19 @@ func TestHomeAndTheLibraryOff(t *testing.T) {
 	must(sh.lib.Add("text", library.Item{Source: "web", Text: ptr("a loose note"), Title: "Note"}))
 	must(sh.lib.Add("text", library.Item{Source: "web", Text: ptr("Series"), Title: "Series", Course: calcName}))
 	home := sh.shelf("GET", "", nil, 200)
-	courses := list(home["courses"])
-	if home["library"] != true || home["inbox"] != int64(1) || home["sheets"] != int64(2) || len(courses) != 1 ||
-		obj(courses[0])["key"] != "Calc" || obj(courses[0])["title"] != "Calculus" ||
-		obj(courses[0])["sheets"] != int64(2) || obj(courses[0])["items"] != int64(1) || home["loose"] != int64(0) {
+	// Every course of the lenses is listed, its shelves empty or not (D124); Calculus holds the sheets and the note.
+	byKey := func(home map[string]any, key string) map[string]any {
+		for _, c := range list(home["courses"]) {
+			if obj(c)["key"] == key {
+				return obj(c)
+			}
+		}
+		return nil
+	}
+	calc, alg := byKey(home, "Calc"), byKey(home, "Alg")
+	if home["library"] != true || home["inbox"] != int64(1) || home["sheets"] != int64(2) || calc == nil ||
+		calc["title"] != "Calculus" || calc["sheets"] != int64(2) || calc["items"] != int64(1) ||
+		home["loose"] != int64(0) || alg == nil || alg["sheets"] != int64(0) || len(list(home["archived"])) != 0 {
 		t.Fatal(home)
 	}
 	if sh.read("/feed")["inbox"] != int64(1) {
@@ -127,7 +136,7 @@ func TestHomeAndTheLibraryOff(t *testing.T) {
 	}
 	bare := shelvesOf(t, false)
 	home = bare.shelf("GET", "", nil, 200)
-	if home["library"] != false || home["inbox"] != int64(0) || len(list(home["courses"])) != 0 {
+	if home["library"] != false || home["inbox"] != int64(0) || byKey(home, "Calc")["sheets"] != int64(0) {
 		t.Fatal(home)
 	}
 	// Without the library a course's shelf still holds its sheets; a sheet of no course counts apart (D122).
@@ -135,8 +144,7 @@ func TestHomeAndTheLibraryOff(t *testing.T) {
 	bare.topic.listed = append(bare.topic.listed, SheetListed{ID: 3, First: 3, Versions: 1, Status: "posted",
 		Name: "misc.pdf"})
 	home = bare.shelf("GET", "", nil, 200)
-	if courses := list(home["courses"]); len(courses) != 1 || obj(courses[0])["sheets"] != int64(2) ||
-		obj(courses[0])["items"] != int64(0) || home["loose"] != int64(1) {
+	if calc := byKey(home, "Calc"); calc["sheets"] != int64(2) || calc["items"] != int64(0) || home["loose"] != int64(1) {
 		t.Fatal(home)
 	}
 	for _, path := range []string{"/inbox", "/raw?course=Calc", "/classes?course=Calc"} {

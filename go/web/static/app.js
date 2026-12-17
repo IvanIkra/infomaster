@@ -6,7 +6,8 @@ import { ApiError, CHANGED, DOCK, ICONS, SIDEBAR, TOAST, api, backTo, closeTo, g
 import { Sidebar } from "./side.js";
 import { getLang, setLang, t, when } from "./i18n.js";
 import * as passkey from "./passkey.js";
-import { Card, CheckQueue, Feed, Week } from "./screens.js";
+import { Card, CheckQueue, Feed, Week, useLoad } from "./screens.js";
+import { TabBar } from "./nav.js";
 import { Notifications } from "./notifications.js";
 import { AddSheet } from "./add.js";
 import { NewsCard, NewsList } from "./news.js";
@@ -138,7 +139,7 @@ function Devices({ onOut }) {
 
   return html`<main class="screen">
     <header class="top">
-      <a class="rb" href=${backTo("#/machine")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+      <a class="rb" href=${backTo("#/more")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
       <div><h1>${t("login")}</h1></div>
     </header>
     <div class="err" role="alert">${error}</div>
@@ -226,7 +227,7 @@ function Toast() {
 function machineScreen(at, out, load) {
   const p = at.params;
   switch (at.path) {
-    case "/machine": return html`<${Machine} onOut=${out} onLang=${load} />`;
+    case "/more": case "/machine": return html`<${Machine} onOut=${out} onLang=${load} />`;  // D124: «Machine» is in «More»
     case "/machine/login": return html`<${Devices} onOut=${out} />`;
     case "/machine/push": return html`<${Notifications} onOut=${out} onChange=${load}>
       <${NotificationPrefs} onOut=${out} /><//>`;
@@ -271,13 +272,15 @@ function findScreen(at, out) {
 
 let base = { path: "/", params: new URLSearchParams() };  // the screen under a card
 
-// The frame of a logged-in screen: on an iPad on its side or a laptop, the sidebar on its left (D112); the phone's
-// screen as it was.
+// The frame of a logged-in screen: the four sections (D124) as the bar at the bottom of a phone, and as the sidebar on
+// the left of an iPad on its side or a laptop (D112). The feed tells both the courses and the state of «Machine».
 function Shell({ at, onOut, children }) {
   const side = useMedia(SIDEBAR);
+  const { data, error } = useLoad("/feed", onOut);
   return html`<div class=${"shell" + (side ? " menu" : "")}>
-    ${side && html`<${Sidebar} at=${at} onOut=${onOut} />`}
+    ${side && html`<${Sidebar} at=${at} data=${data} error=${error} />`}
     <div class="shell-main">${children}</div>
+    ${!side && html`<${TabBar} at=${at} data=${data} error=${error} />`}
   </div>`;
 }
 
@@ -323,13 +326,13 @@ function App() {
     const query = base.params.toString();
     closeTo("#" + base.path + (query ? "?" + query : ""));
   };
-  const shelf = base.path === "/shelf" ? html`<${ShelfHome} onOut=${out} />`
+  const shelf = base.path === "/courses" || base.path === "/shelf" ? html`<${ShelfHome} onOut=${out} />`
     : base.path === "/sheets" ? html`<${SheetList} course=${base.params.get("course")} onOut=${out} />`
     : base.path === "/raw" ? html`<${RawList} course=${base.params.get("course")} onOut=${out} />`
     : base.path === "/docs" ? html`<${DocsList} course=${base.params.get("course")} onOut=${out} />`
     : base.path === "/grades" ? html`<${GradesList} course=${base.params.get("course")} onOut=${out} />`
     : base.path === "/inbox" ? html`<${Inbox} onOut=${out} />` : null;
-  const screen = shelf ? shelf : base.path === "/news" ? html`<${NewsList} course=${base.params.get("course")} onOut=${out} />` : base.path === "/week"
+  const screen = shelf ? shelf : base.path === "/news" ? html`<${NewsList} onOut=${out} />` : base.path === "/week"
     ? html`<${Week} start=${base.params.get("start")} course=${base.params.get("course")} onOut=${out} />`
     : html`<${Feed} course=${base.path === "/course" ? base.params.get("key") : null} push=${me.push} onOut=${out} />`;
   return html`<${Shell} at=${base} onOut=${out}>${screen}${card && html`<${Card} key=${at.params.get("uid")} kind=${at.path.slice(1)}

@@ -739,7 +739,8 @@ func feed(c *call) error {
 		}
 	}
 	return c.json(append(answer, httpx.Field{Key: "check", Value: questions},
-		httpx.Field{Key: "problems", Value: len(problems)}, httpx.Field{Key: "inbox", Value: inbox}))
+		httpx.Field{Key: "problems", Value: len(problems)}, httpx.Field{Key: "attention", Value: problems},
+		httpx.Field{Key: "inbox", Value: inbox}))
 }
 
 func week(c *call) error {

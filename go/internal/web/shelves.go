@@ -242,8 +242,9 @@ func (c *call) fileURL(version *SheetVersion) (any, error) {
 	return "/web/api/shelf/sheets/" + strconv.FormatInt(version.ID, 10) + "/file", nil
 }
 
-// shelfHome is the shelves' entry: how many sheets, those to hand in (D90) by date, what waits in the inbox, and the
-// courses with something on their shelves: the sheets, the knowledge base and the raw material of each (D122).
+// shelfHome is the «Courses» section (D122, D124): how many sheets, those to hand in (D90) by date, what waits in the
+// inbox, every course of the lenses with what is on its shelves (the sheets, the knowledge base, the raw material),
+// courses with something on their shelves besides, and the archived courses.
 func shelfHome(c *call) error {
 	data, err := c.data()
 	if err != nil {
@@ -308,7 +309,7 @@ func shelfHome(c *call) error {
 		}
 		sort.SliceStable(due, func(i, j int) bool { return workDue(due[i]) < workDue(due[j]) })
 	}
-	// The lenses' courses in their order, then the others by title.
+	// The lenses' courses in their order, empty shelves too (D124), then the others by title.
 	lenses, err := data.Courses()
 	if err != nil {
 		return err
@@ -316,6 +317,9 @@ func shelfHome(c *call) error {
 	rank := map[string]int{}
 	for i, course := range lenses {
 		rank[course.Key] = i
+		if !archived[course.Key] {
+			at(course.Key)
+		}
 	}
 	type titled struct {
 		key, title string
@@ -346,9 +350,13 @@ func shelfHome(c *call) error {
 			{Key: "items", Value: course.one.items}, {Key: "new", Value: course.one.fresh},
 			{Key: "documents", Value: course.one.documents}, {Key: "sheets", Value: course.one.sheets}})
 	}
+	shelved, err := data.ArchivedCourses()
+	if err != nil {
+		return err
+	}
 	return c.jsonLang(httpx.Object{{Key: "library", Value: data.Library != nil}, {Key: "inbox", Value: inbox},
 		{Key: "sheets", Value: sheets}, {Key: "loose", Value: loose}, {Key: "due", Value: due},
-		{Key: "courses", Value: courses}})
+		{Key: "courses", Value: courses}, {Key: "archived", Value: shelved}})
 }
 
 // orNil is a text, or null when empty: a plain value, so that the entry's fields compare as strings.

@@ -99,6 +99,6 @@ func (s *Service) draftChoice(ctx context.Context, data string) (string, string)
 			i18n.Tr(lang, "✖ Cancelled.", "✖ Отменено.")
 	}
 	return i18n.Tr(lang, "Sent", "Отправлено"), d.Notice(lang) + "\n\n" +
-		i18n.Tr(lang, "✔ Sent. Undo within 48 hours in Machine → Journal.",
-			"✔ Отправлено. Отменить можно 48 часов в «Машина → Журнал».")
+		i18n.Tr(lang, "✔ Sent. Undo within 48 hours in More → Journal.",
+			"✔ Отправлено. Отменить можно 48 часов в «Ещё → Журнал».")
 }

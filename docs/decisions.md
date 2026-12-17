@@ -739,6 +739,22 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   the teacher adds a column before it. Without a formula a course with several gradebooks shows the average of works
   and says that no formula is set; each sheet's total stays with its sheet. Not chosen: reading the formula from
   the cheat sheet by the model (a wrong grade from a misread is worse than a formula set once).
+- **D124. Four sections instead of buttons added one by one, 17.12.2026.** Amends D121, D122, D123 and D112. The app
+  had grown by adding each new thing to the end of some list: the same screen was reached from two or three places
+  («Handed in» from the search and from «Machine», a course's sheets from its lens and from the shelves, the library
+  from «Machine»), what needed the owner was in three (the check questions on the feed, the inbox on the shelves,
+  «Needs attention» in «Machine»), a course was opened through a filter of the feed, and the owner's everyday lists
+  sat among the service's settings. Now every screen belongs to one of four sections, the bar at the bottom of a
+  phone and the sidebar of a wide screen: **Home** (the list and the week, «+», and one «Needs you» block: the
+  library's inbox to sort, what «Machine» needs, the deadlines' questions; every row opens what it is about, and
+  `GET /web/api/feed` gives «Machine»'s rows with their screens as `attention`); **Courses** (the sheets to hand in,
+  every course of the lenses even with empty shelves, «All problem sheets», the archive; a course opens its own
+  screen with its grade, next class, shelves, teachers, questions and days, and the archive button at its end;
+  `GET /web/api/shelf` gives `archived`); **Search** (people, groups, rooms, favourites, free rooms, teachers);
+  **More** (news, «Handed in», hidden, the journal, the twin's drafts, then «Machine»: its state, sources and
+  settings, the language). The feed's header buttons, the «All / Courses» lens, the views bar's «News» and the tools
+  list of the sidebar are gone; a section's own screen has no «Back», the screens under it go back to it. Old links
+  keep working: `#/machine` opens «More», `#/shelf` opens «Courses», and the pushes' screens are unchanged.
 - **D123. Every question opens what it asks about; the shelves' button opens the shelves, 17.12.2026.** In «Please
   check» the owner could answer a question but not see what it was about: each deadline in a question now has «Open»
   under it, which opens its own card (where it came from, the message) and closes back to the question. The header's

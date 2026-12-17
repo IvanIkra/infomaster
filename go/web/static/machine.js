@@ -1,5 +1,5 @@
-// «Machine» (§8.6, stage 16.6, D65): the sources and their freshness, the journal with undo, and the settings moved
-// over from the Mini App. A change of a setting is journaled on the server; the note at the top offers its undo.
+// «More» (D124) and «Machine» in it (§8.6, stage 16.6, D65): the news, the work handed in, the hidden, the journal with
+// undo; then the sources and their freshness and the settings moved over from the Mini App. A change of a setting is journaled on the server; the note at the top offers its undo.
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, CHANGED, ICONS, api, backTo, changed, go, html, icon, toast } from "./common.js";
 import { getLang, moscowToday, setLang, t } from "./i18n.js";
@@ -11,6 +11,7 @@ const TEXTS = {
   library: ["Library on disk", "Библиотека на диске"],
   free: ["{size} free", "свободно {size}"],
   allWorks: ["Everything works.", "Всё работает."],
+  onHome: ["Needs you: {n}. The list is on Home.", "Требует внимания: {n}. Список — на главной."],
   sources: ["Sources", "Источники"],
   setup: ["Setup", "Настройка"],
   service: ["The service", "Сервис"],
@@ -338,10 +339,11 @@ function useMachine(path, onOut) {
   return { data, setData, error, busy, run, reload: load };
 }
 
-function Screen({ title, sub, back = "#/machine", error, children }) {
+// A screen of «More»; `back` null: «More» itself, a section of its own.
+function Screen({ title, sub, back = "#/more", error, children }) {
   return html`<main class="screen">
     <header class="top">
-      <a class="rb" href=${backTo(back)} aria-label=${m("back")}>${icon(ICONS.back)}</a>
+      ${back && html`<a class="rb" href=${backTo(back)} aria-label=${m("back")}>${icon(ICONS.back)}</a>`}
       <div><h1>${title}</h1>${sub && html`<div class="mut small">${sub}</div>`}</div>
     </header>
     <div class="err" role="alert">${error}</div>
@@ -428,24 +430,25 @@ export function Machine({ onOut, onLang }) {
     setLang(value); onLang();
     return { change: answer.change };
   });
-  return html`<${Screen} title=${m("machine")} back="#/" error=${error}>
+  const lib = data && data.library;
+  return html`<${Screen} title=${t("more")} back=${null} error=${error}>
     ${data && html`
-      ${data.attention.length > 0 ? html`<section class="check">
-        <div class="lab">${m("attention")}</div>
-        ${data.attention.map((a) => a.screen
-          ? html`<a class="cq" key=${a.text} href=${"#/" + a.screen}><span class="cq-text">${a.text}</span>
-              ${icon(ICONS.next, 16)}</a>`
-          : html`<div class="cq" key=${a.text}><span class="cq-text">${a.text}</span></div>`)}
-      </section>` : html`<div class="note">${m("allWorks")}</div>`}
-      <${Section} title=${m("sources")}>
-        ${data.sources.map((s) => html`<${SourceRow} key=${s.key} s=${s} llm=${data.llm} />`)}
-      <//>
-      <${Section} title=${m("setup")} foot=${m("secrets")}>
-        <${Go} href="#/machine/journal" title=${m("journal")} />
+      <${Section}>
+        <${Go} href="#/news" title=${t("newsTitle")} />
         <${Go} href="#/handed-in" title=${t("handedIn")} />
         <${Go} href="#/machine/hidden" title=${m("hiddenRow")} />
-        ${data.has.twin && html`<${Go} href="#/machine/chats" title=${m("twin")} />`}
+        <${Go} href="#/machine/journal" title=${m("journal")} />
         ${data.has.drafts && html`<${Go} href="#/machine/twin" title=${m("drafts")} />`}
+      <//>
+      <section class="stack">
+      <h2 class="mach-h">${m("machine")}</h2>
+      ${data.attention.length > 0 ? html`<a class="note acc" href="#/">${m("onHome", { n: data.attention.length })}</a>`
+        : html`<div class="note">${m("allWorks")}</div>`}
+      ${data.sources.length > 0 && html`<${Section} title=${m("sources")}>
+        ${data.sources.map((s) => html`<${SourceRow} key=${s.key} s=${s} llm=${data.llm} />`)}
+      <//>`}
+      <${Section} title=${m("setup")} foot=${m("secrets")}>
+        ${data.has.twin && html`<${Go} href="#/machine/chats" title=${m("twin")} />`}
         ${data.has.hseapp && html`<${Go} href="#/machine/hseapp" title=${m("hseapp")} />`}
         ${data.has.grades && html`<${Go} href="#/machine/grades" title=${m("grades")} />`}
         ${data.has.settings && html`<${Go} href="#/machine/processing" title=${m("processing")} />`}
@@ -456,10 +459,11 @@ export function Machine({ onOut, onLang }) {
         ${data.has.connector && html`<${Go} href="#/machine/connector" title=${m("connector")}
           value=${data.connections} />`}
         <${Go} href="#/machine/push" title=${m("notifications")} value=${data.push} />
-        ${data.library && html`<${Go} href="#/shelf" title=${m("library")} value=${size(data.library.bytes)
-          + (data.library.free_bytes != null ? " · " + m("free", { size: size(data.library.free_bytes) }) : "")} />`}
         <${Go} href="#/machine/login" title=${m("loginDevices")} />
+        ${lib && html`<div class="link">${m("library")}<span><em>${size(lib.bytes)
+          + (lib.free_bytes != null ? " · " + m("free", { size: size(lib.free_bytes) }) : "")}</em></span></div>`}
       <//>
+      </section>
       ${data.has.settings && html`<div class="langs">
         <button aria-pressed=${getLang() === "ru"} onClick=${() => lang("ru")}>Русский</button> ·
         <button aria-pressed=${getLang() === "en"} onClick=${() => lang("en")}>English</button>

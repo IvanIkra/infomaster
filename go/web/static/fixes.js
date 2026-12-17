@@ -37,7 +37,7 @@ const TEXTS = {
   classCancelled: ["Class cancelled", "Пара отменена"],
   classBack: ["The class is back", "Пара возвращена"],
   hidden: ["Hidden", "Скрыто"],
-  deletedHidden: ["Deleted. To bring it back: Machine → Hidden", "Удалено. Вернуть: Машина → Скрытое"],
+  deletedHidden: ["Deleted. To bring it back: More → Hidden", "Удалено. Вернуть: Ещё → Скрытое"],
   shown: ["Shown again", "Снова показано"],
   deleted: ["Deleted", "Удалено"],
   calendarOptional: ["In the optional calendar now", "Теперь в необязательном календаре"],
@@ -261,7 +261,7 @@ export function Hidden({ onOut }) {
   const restore = (path, body) => run(() => fixIt(path, body, f("restored")));
   return html`<main class="screen">
     <header class="top">
-      <a class="rb" href=${backTo("#/machine")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+      <a class="rb" href=${backTo("#/more")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
       <div><h1>${f("hiddenTitle")}</h1><div class="mut small">${f("hiddenSub")}</div></div>
     </header>
     <div class="err" role="alert">${loadError || error}</div>
@@ -306,7 +306,7 @@ export function HandedIn({ onOut }) {
   const when = (iso) => capital(day(iso.slice(0, 10), { day: "numeric", month: "short" }));
   return html`<main class="screen">
     <header class="top">
-      <a class="rb" href=${backTo("#/")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+      <a class="rb" href=${backTo("#/more")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
       <div><h1>${t("handedIn")}</h1><div class="mut small">${f("handedInSub")}</div></div>
     </header>
     <div class="err" role="alert">${loadError || error}</div>

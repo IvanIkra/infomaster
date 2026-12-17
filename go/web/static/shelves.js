@@ -10,9 +10,7 @@ import { GradeRow } from "./fixes.js";
 import { fresh, m, readSoon } from "./machine.js";
 
 const TEXTS = {
-  shelves: ["Shelves", "Полки"],
   inboxRow: ["Library inbox", "Входящие библиотеки"],
-  inboxN: ["{n} to sort", "разобрать: {n}"],
   inboxEmpty: ["Nothing to sort.", "Разбирать нечего."],
   sheetsTitle: ["Problem sheets", "Листочки"],
   sheetsN: ["{n} sheets", "листочков: {n}"],
@@ -177,11 +175,12 @@ const done = (answer, text) => {
   toast(text, answer.change && answer.change.undo ? answer.change.id : null);
 };
 
-// A screen under the shelves: a way back, and no views bar (List, Week, News belong to the top screens).
+// A screen of a course's shelves: a way back, and no views bar (List and Week belong to the home and the course);
+// `back` null: «Courses» itself, a section of its own (D124).
 function Screen({ title, sub, back, error, children }) {
   return html`<main class="screen">
     <header class="top">
-      <a class="rb" href=${backTo(back)} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+      ${back && html`<a class="rb" href=${backTo(back)} aria-label=${t("back")}>${icon(ICONS.back)}</a>`}
       <div><h1>${title}</h1>${sub && html`<div class="mut small">${sub}</div>`}</div>
     </header>
     <div class="err" role="alert">${error}</div>
@@ -197,31 +196,27 @@ const Row = ({ onClick, href, title, sub, aside, lead }) => {
 
 // --- the entry --------------------------------------------------------------------------------------------------
 
-// The shelves by course (D122): what to hand in and the inbox on top, then each course with its sheets, its knowledge
-// base and its raw material, the shelves it has something on; the list of all the sheets last, for its search.
+// «Courses» (D122, D124): the sheets to hand in on top, then every course, its shelves in a line under its title (a
+// tap opens the course with all of it), the list of all the sheets for its search, and the archive last. The
+// library's inbox is not here: what waits in it is on the home, as all that needs the owner.
 export function ShelfHome({ onOut }) {
   const { data, error } = useLoad("/shelf", onOut);
-  const at = (path, key) => `#/${path}?course=${encodeURIComponent(key)}`;
-  return html`<${Screen} title=${s("shelves")} back="#/" error=${error}>
+  const course = (c, dim) => {
+    const has = [c.sheets > 0 && s("sheetsN", { n: c.sheets }), c.documents > 0 && t("docsN", { n: c.documents }),
+      c.items > 0 && s("itemsN", { n: c.items })].filter(Boolean);
+    return html`<${Row} key=${c.key} href=${"#/course?key=" + encodeURIComponent(c.key)}
+      title=${dim ? html`<span class="mut">${c.title}</span>` : c.title} sub=${has.join(" · ") || null}
+      aside=${c.new > 0 ? html`<span class="count">${c.new}</span>` : icon(ICONS.next, 16)} />`;
+  };
+  return html`<${Screen} title=${t("courses")} back=${null} error=${error}>
     ${data && html`
       ${data.due && data.due.length > 0 && html`<h2>${s("toHandIn")}</h2><${SheetRows} sheets=${data.due} />`}
-      ${data.library && html`<div class="box list"><${Row} href="#/inbox" title=${s("inboxRow")}
-        sub=${data.inbox ? s("inboxN", { n: data.inbox }) : s("inboxEmpty")}
-        aside=${data.inbox > 0 && html`<span class="count">${data.inbox}</span>`} /></div>`}
-      ${data.courses.map((c) => html`<section key=${c.key} class="stack" style="gap:6px"><h2>${c.title}</h2>
-        <div class="box list">
-          ${c.sheets > 0 && html`<${Row} href=${at("sheets", c.key)} lead=${mark("sheet")} title=${s("sheetsTitle")}
-            sub=${s("sheetsN", { n: c.sheets })} />`}
-          ${c.documents > 0 && html`<${Row} href=${at("docs", c.key)} lead=${mark("text")} title=${t("knowledge")}
-            sub=${t("docsN", { n: c.documents })} />`}
-          ${c.items > 0 && html`<${Row} href=${at("raw", c.key)} lead=${mark("file")} title=${s("rawTitle")}
-            sub=${[s("itemsN", { n: c.items }), c.new && s("newN", { n: c.new })].filter(Boolean).join(" · ")}
-            aside=${c.new > 0 && html`<span class="count">${c.new}</span>`} />`}
-        </div></section>`)}
-      ${!data.courses.length && data.library && html`<div class="note">${s("noItems")}</div>`}
-      ${data.sheets > 0 && html`<div class="box list"><${Row} href="#/sheets" title=${s("allSheets")}
+      ${data.courses.length > 0 && html`<div class="box list">${data.courses.map((c) => course(c))}</div>`}
+      ${data.sheets > 0 && html`<div class="box list"><${Row} href="#/sheets" lead=${mark("sheet")} title=${s("allSheets")}
         sub=${[s("sheetsN", { n: data.sheets }), data.loose > 0 && s("looseN", { n: data.loose })].filter(Boolean)
           .join(" · ")} /></div>`}
+      ${data.archived && data.archived.length > 0 && html`<h2>${t("archive")}</h2>
+        <div class="box list">${data.archived.map((c) => course({ ...c, sheets: 0, documents: 0, items: 0, new: 0 }, true))}</div>`}
       ${!data.library && html`<div class="note">${s("libraryOff")}</div>`}`}
   <//>`;
 }
@@ -288,7 +283,7 @@ export function SheetList({ course, onOut }) {
   const open = found.filter(isOpen).sort(byDue);
   const rest = found.filter((e) => !isOpen(e));
   return html`<${Screen} title=${(data && data.title) || s("sheetsTitle")} sub=${course ? s("sheetsTitle") : null}
-      back=${course ? "#/course?key=" + encodeURIComponent(course) : "#/shelf"} error=${error}>
+      back=${course ? "#/course?key=" + encodeURIComponent(course) : "#/courses"} error=${error}>
     ${data && html`
       ${adding ? html`<${AddSheet} courses=${data.courses} course=${course} onDone=${() => setAdding(false)} />`
         : html`<button class="sec" onClick=${() => setAdding(true)}>${icon(ICONS.plus, 18)}${s("addSheet")}</button>`}
@@ -783,7 +778,7 @@ export function Inbox({ onOut }) {
     setChosen([]); setSure(false);
     done(answer, s("removed"));
   });
-  return html`<${Screen} title=${s("inboxRow")} back="#/shelf" error=${error || act.error}>
+  return html`<${Screen} title=${s("inboxRow")} back="#/" error=${error || act.error}>
     ${data && html`
       <div class="box list">${data.items.length ? data.items.map((item) => html`<div class="row" key=${item.id}>
         <input type="checkbox" checked=${chosen.includes(item.id)} aria-label=${item.title || item.name || ""}

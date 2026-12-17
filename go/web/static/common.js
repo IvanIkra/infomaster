@@ -58,6 +58,8 @@ export const ICONS = {
   door: '<path d="M4 21h16M7 21V4h10v17M14 12h.01"/>',
   teacher: '<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  home: '<path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
   machine: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 };
 
@@ -85,10 +87,10 @@ export function route() {
   return { path: path || "/", params: new URLSearchParams(query || "") };
 }
 
-// The screens the owner went through since the last top screen (the feed, a course, the week, the news): «Back»
+// The screens the owner went through since the last top screen (a section's own screen, the week, a course): «Back»
 // returns to the one before, where they came from; with none (a link opened straight), to the screen's own parent.
 // Cards over a screen are not screens. Runs before the app reads the new route (registered first).
-const TOP = new Set(["/", "/week", "/news", "/course"]);
+const TOP = new Set(["/", "/week", "/course", "/courses", "/find", "/more"]);
 const OVER = new Set(["/d", "/c", "/n", "/s", "/i", "/check", "/add"]);
 let trail = [];
 let over = false;  // the card on screen was opened over the screen under it, one history entry ago

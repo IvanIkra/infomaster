@@ -61,7 +61,7 @@ export function Notifications({ onOut, onChange, children }) {
   const blocked = supported() && Notification.permission === "denied";
   return html`<main class="screen">
     <header class="top">
-      <a class="rb" href=${backTo("#/machine")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+      <a class="rb" href=${backTo("#/more")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
       <div><h1>${t("notifications")}</h1></div>
     </header>
     <div class="stack">

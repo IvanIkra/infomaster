@@ -767,9 +767,9 @@ calls itself a Mac, too).
 **iPad and laptop** (D111, D112). The phone's layout up to 767 px wide. From 768 px (an iPad upright) the screens
 are wider, chip rows wrap instead of scrolling, the tiles take four columns, the week's hours are taller with the
 classes' names readable, and a card opens in the middle of the screen (Esc closes it). From 1024 px (an iPad on its
-side, a laptop) a sidebar on the left (`side.js`) takes the place of the views bar, the courses' chips and the header's
-buttons: «Add», List, Week, News, the courses (keeping the view on screen; the archived folded), the search, the free
-rooms, the shelves with the inbox's count and «Machine» with its dot; the screen takes the rest of the width. From
+side, a laptop) a sidebar on the left (`side.js`) takes the place of the phone's bar of sections (D124): «Add», Home,
+Courses with every course under it (the archived folded), Search and More with «Machine»'s dot; the screen takes the
+rest of the width. From
 1180 px a card is docked on the right instead of over the screen, which stays, scrolls and opens the next card in its
 place; the feed is two columns (what is now, late and to check, or a course's lens, beside the days) while no card is
 docked, and from 1600 px always; the search and the free rooms are two panes (what is asked, what is found), and
@@ -783,11 +783,15 @@ highest still reachable beside it, and a calculator over the components. Without
 shows that gradebook's total (D89); with several it shows the average of works and says that no formula is set, and
 every gradebook's own total stays under its name. The lens's tile and the glasses show the same number.
 
-**Tools and the work handed in** (D113, D114, D115, D121). The magnifier in the feed's header opens the search screen
-(`#/find`), which holds infomaster's tools again as before D114: the search of people, groups and rooms, the
-favourites, links to the free rooms and «Handed in», the cards opened last and my teachers. The sidebar of a wide
-screen lists the same tools (`tools.js`): the search, the free rooms, my teachers, the favourites and «Handed in»
-(`#/handed-in`, `GET /web/api/fix/handed-in`, `POST /web/api/fix/handed-in/unmark`).
+**Sections** (D124, `nav.js`). Every screen belongs to one of four sections, the bar at the bottom of a phone: Home
+(the list or the week of all courses, «+», and «Needs you»: the library's inbox to sort, what «Machine» needs, the
+deadlines' questions, each row opening what it is about), Courses (`#/courses`: the sheets to hand in, every course,
+«All problem sheets», the archive; a course's screen `#/course?key=` holds its grade, next class, shelves, teachers,
+questions and days, and its list and week), Search (`#/find`: people, groups and rooms, the favourites, the free
+rooms, the cards opened last and my teachers) and More (`#/more`: the news, «Handed in» — `#/handed-in`,
+`GET /web/api/fix/handed-in`, `POST /web/api/fix/handed-in/unmark` —, the hidden, the journal, the twin's drafts, then
+«Machine» with its sources and settings). A section's own screen has no «Back»; `#/machine` and `#/shelf` still open
+More and Courses.
 A deadline's «done» marks it handed in (`mark_handed_in`): it leaves the feed and stays on that screen for good. A
 course's screen lists its teachers (D115); a sheet's card on the shelves shows the owner's own solutions (D116).
 
@@ -812,8 +816,8 @@ course's screen lists its teachers (D115); a sheet's card on the shelves shows t
 way, and the key is what they share, so a course's lens is one filter over all of them.
 
 - `GET /web/api/feed?course=`: the class going on or next today, the overdue deadlines, then every day with a class
-  in the next 14 days or a deadline however far, and the lenses (courses with a class in the last month or the next
-  two, the soonest first). Deadlines have a date and no time: a study deadline due on a day its course has a class
+  in the next 14 days or a deadline however far, the lenses (courses with a class in the last month or the next
+  two, the soonest first), the check questions, the inbox's count and what «Machine» needs (`attention`, D124). Deadlines have a date and no time: a study deadline due on a day its course has a class
   is shown at that class (a seminar first), since it is handed in there; the others close their day;
 - `GET /web/api/week?start=&course=`: the seven days of a week, past ones too;
 - `GET /web/api/deadline?uid=`: a deadline's card: its course, the class it is handed in at, the message it came
@@ -929,14 +933,13 @@ needs the owner (`problems` in the feed):
 - `POST /web/api/news/{id}/hide`: the connector's `hide_news`, journaled; its undo shows the item again, and the items
   that replaced it since.
 
-**Shelves** (step 16.8, D67, `web/shelves.py`): the problem sheets, the library's raw material and its inbox, behind
-the books button in the feed's header (a mark counts the inbox) and the course lens's «Sheets» and «Raw» shelves:
+**Shelves** (step 16.8, D67, `web/shelves.py`): the problem sheets, the library's raw material and its inbox, in the
+«Courses» section (D124), a course's «Sheets» and «Raw» shelves, and «Needs you» on Home for the inbox:
 
-- `GET /web/api/shelf`: what the entry shows: the sheets' count and those of no course (`loose`), the sheets to hand
-  in by date (`due`, D90), the inbox's count and the courses by course (D122): each with its sheets, documents of the
-  knowledge base and raw items (`sheets`, `documents`, `items`, `new`), the lenses' courses first. The screen shows
-  «To hand in» and the inbox on top, then each course with the shelves it has something on (sheets, knowledge base,
-  raw material), and «All problem sheets» last;
+- `GET /web/api/shelf`: what «Courses» shows (D122, D124): the sheets' count and those of no course (`loose`), the
+  sheets to hand in by date (`due`, D90), the inbox's count, every course of the lenses and any other with something
+  on its shelves, each with its sheets, documents of the knowledge base and raw items (`sheets`, `documents`,
+  `items`, `new`), the lenses' courses first, and the archived courses (`archived`);
 - `GET /web/api/shelf/sheets[?course=<key>]`: the sheets of a course (a lens's key) or all of them, each with its
   versions' count, due date (marked when it is a guess), source and state (not read yet, failed), `pdf` (the newest
   version's) and `work` (D90): `state` open, done, past or none, the deadline's `uid`, `due`, `overdue` and `submit`;
@@ -1057,7 +1060,7 @@ feed, the card and «now», a line in the week's grid. A deadline item has `subm
 link's host, a link icon in the feed's row.
 
 **People, groups, rooms and free rooms** (stage 20.1, D93, D94, `web/find.go`, client `find.js`). HSE App X's
-directory, read when a screen asks through `internal/directory` and never stored. A magnifier in the feed's header
+directory, read when a screen asks through `internal/directory` and never stored. The «Search» section (D124)
 opens the search, and the search's first screen has a button to the free rooms:
 
 - `GET /web/api/find?q=` (two characters at least): people (30 at most; a person's id is the email), groups and
@@ -1320,7 +1323,7 @@ own; Claude is an optional door, not the brain (D53).
 - Stage 20: HSE App X beyond the deadlines (02.12.2026; 20.1 deployed the same day). What the app's API has was taken from public reverses
   of the app and checked on the owner's account read-only.
     - 20.1 people, groups, rooms and free rooms (done, D93, D94): a search of HSE App X's directory with the
-      timetable of anyone found, and the rooms free for a window, in the web app (the magnifier in the feed's header) and the connector
+      timetable of anyone found, and the rooms free for a window, in the web app («Search», D124) and the connector
       (`search_people`, `get_hse_timetable`, `find_free_rooms`).
     - 20.2 the search as in HSE App X (05.12.2026, in progress): the free rooms by pairs with «free until» (D99,
       done); the search screen with photos, kinds, favourites, my teachers and recently opened (D100, done); a person's card
@@ -1379,6 +1382,9 @@ own; Claude is an optional door, not the brain (D53).
   history at any depth, files into the library, the server's limits and pauses (`twin_usage` — a new table). Step 2:
   sending and forwarding by drafts the owner approves in the web app or the bot (`twin_drafts` — a new table; the
   bot's buttons). Step 3: «Machine → Twin's drafts» with the use and the limits. Not deployed yet.
+- Stage 25: the app's structure (17.12.2026, D121–D124): the search screen back (D121), the shelves by course
+  (D122), «Open» in a check question (D123), and four sections — Home, Courses, Search, More — as a bar at the
+  bottom of a phone and the sidebar of a wide screen (D124). No new tables.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

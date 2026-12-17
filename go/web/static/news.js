@@ -1,8 +1,8 @@
 // News (stage 16.7): the live news in rank order, as Tablo has them, and an item's card with
 // the message it came from and «Hide» (journaled, with its undo).
-import { ICONS, api, changed, go, html, icon, toast } from "./common.js";
+import { ICONS, api, backTo, changed, go, html, icon, toast } from "./common.js";
 import { day, moscowToday, t } from "./i18n.js";
-import { Bar, MachineDot, Quote, useAct, useLoad } from "./screens.js";
+import { Quote, useAct, useLoad } from "./screens.js";
 
 const hm = (iso) => iso.slice(11, 16);
 const posted = (iso, todayIso) => (iso.slice(0, 10) === todayIso ? hm(iso)
@@ -19,20 +19,19 @@ function NewsRow({ item }) {
   </button>`;
 }
 
-export function NewsList({ course, onOut }) {
+// The news live under «More» (D124): they belong to no course.
+export function NewsList({ onOut }) {
   const { data, error } = useLoad("/news", onOut);
   return html`<main class="screen">
     <header class="top">
+      <a class="rb" href=${backTo("#/more")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
       <div><div class="kicker">${data ? t("newsLive", { n: data.ttl_hours }) : ""}</div><h1>${t("newsTitle")}</h1></div>
-      <a class="rb navbtn" href="#/shelf" aria-label=${t("shelves")}>${icon(ICONS.shelf)}</a>
-      <${MachineDot} data=${data} error=${error} />
     </header>
     <div class="err" role="alert">${error}</div>
     ${data && html`<div class="feed">
       ${data.items.length === 0 ? html`<div class="empty">${t("noNews")}</div>`
         : html`<div class="news-list">${data.items.map((item) => html`<${NewsRow} key=${item.id} item=${item} />`)}</div>`}
     </div>`}
-    <${Bar} view="news" course=${course} />
   </main>`;
 }
 

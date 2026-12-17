@@ -174,6 +174,22 @@ img.logo { display: block; background: none; box-shadow: 0 0 0 1px var(--line); 
                 font: 700 13px var(--fb); color: var(--mut); cursor: pointer; }
 .views button[aria-selected="true"] { background: var(--chip-bg); color: var(--chip-fg); }
 
+/* the four sections at the bottom of a phone (D124); the views and «+» stand above them */
+:root { --tabh: 58px; }
+.shell:not(.menu) .shell-main { padding-bottom: calc(var(--tabh) + env(safe-area-inset-bottom)); }
+.shell:not(.menu) .bar { bottom: calc(var(--tabh) + env(safe-area-inset-bottom)); padding-bottom: 12px; }
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; background: var(--card); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar > div { max-width: var(--w); margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tabh); }
+.tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+            font: 700 11px var(--fb); color: var(--mut); }
+.tabbar a[aria-current="page"] { color: var(--acc); }
+.tab-ic { position: relative; display: flex; }
+.tab-ic .dot { position: absolute; top: -2px; right: -6px; }
+.mach-h { margin: 14px 0 -4px; font-size: 24px; }
+
 /* a card over the screen */
 .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 10; touch-action: none; }
 html:has(.sheet), html:has(.sheet) body { overflow: hidden; }  /* the screen behind a card stays */
@@ -557,9 +573,10 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   :root { --side: 248px; --dock: 400px; }
   .shell.menu .shell-main { margin-left: var(--side); }
   .shell.menu .screen { --w: 1480px; --pad: 40px; padding-top: calc(env(safe-area-inset-top) + 28px); }
-  .shell.menu .bar, .shell.menu .navbtn, .shell.menu .lenses.courses { display: none; }
-  .shell.menu .feed { padding-bottom: 40px; }
-  .shell.menu .wk { margin-bottom: 40px; }
+  .shell.menu .bar { left: var(--side); }
+  .shell.menu .plus { display: none; }
+  .shell.menu .feed { padding-bottom: 90px; }
+  .shell.menu .wk { margin-bottom: 90px; }
   :root:has(.shell.menu) .toast { left: var(--side); }
   .sidebar {
     position: fixed; top: 0; bottom: 0; left: 0; z-index: 5; width: var(--side); overflow-y: auto;
@@ -582,8 +599,8 @@ input[type="search"].field { -webkit-appearance: none; appearance: none; }
   .side-archive summary { list-style: none; color: var(--mut); }
   .side-archive summary::-webkit-details-marker { display: none; }
   .side-archive summary::after { content: "▾"; font-size: 11px; }
-  .side-tools { margin-top: auto; }
-  .side-tools .dot { flex-shrink: 0; }
+  .side-link .dot { flex-shrink: 0; }
+  .side-sub { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 18px; }
 }
 @media (min-width: 1180px) {
   /* a card on the right; the screen beside it stays, scrolls and opens the next card in its place */

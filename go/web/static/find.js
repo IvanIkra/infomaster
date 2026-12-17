@@ -49,9 +49,10 @@ function Failure({ error }) {
   return html`<div class="err" role="alert">${error.message}</div>`;
 }
 
-function Head({ kicker, title, children }) {
+// The header of a screen of «Search»; `back` null: the search itself, a section of its own (D124).
+function Head({ kicker, title, back = "#/find", children }) {
   return html`<header class="top">
-    <a class="rb" href=${backTo("#/")} aria-label=${t("back")}>${icon(ICONS.back)}</a>
+    ${back && html`<a class="rb" href=${backTo(back)} aria-label=${t("back")}>${icon(ICONS.back)}</a>`}
     <div><div class="kicker">${kicker}</div><h1>${title}</h1></div>
     ${children}
   </header>`;
@@ -182,8 +183,8 @@ export function Find({ q, kind: kindParam, show, onOut }) {
   const favourites = stars ? stars.favourites : [];
   const teachers = mine ? mine.teachers : [];
 
-  // The tools menu opens the search on a section of it (D114): the search is emptied, and the section is scrolled to
-  // and focused once its list is there (the lists above it may still load).
+  // A link may open the search on a section of it (D114): the search is emptied, and the section is scrolled to and
+  // focused once its list is there (the lists above it may still load).
   useEffect(() => { if (show) { setTyped(""); setQuery(""); } }, [show]);
   useEffect(() => {
     const section = show && !enough ? document.getElementById("find-" + show) : null;
@@ -193,7 +194,7 @@ export function Find({ q, kind: kindParam, show, onOut }) {
   }, [show, enough, stars, mine]);
 
   return html`<main class="screen flow">
-    <${Head} kicker=${t("tools")} title=${t("findTitle")} />
+    <${Head} kicker=${t("search")} title=${t("findTitle")} back=${null} />
     <div class="panes"><div class="pane-a">
     <input class="field" type="search" enterkeyhint="search" autofocus=${!show} value=${typed} maxlength="100"
       placeholder=${t(HINTS[kind])} aria-label=${t(HINTS[kind])} onInput=${(e) => type(e.target.value)} />
@@ -208,7 +209,6 @@ export function Find({ q, kind: kindParam, show, onOut }) {
       <span class="star-name">${f.kind === "person" ? f.title.split(/\s+/).slice(0, 2).join(" ") : f.title}</span></button>`)}</div>
     </section>`}
     ${!enough && html`<a class="sec wide" href="#/rooms">${icon(ROOM_ICON, 18)}${t("freeRooms")}</a>`}
-    ${!enough && html`<a class="sec wide" href="#/handed-in">${icon(ICONS.check, 18)}${t("handedIn")}</a>`}
     </div><div class="pane-b">
     ${!enough && opened.length > 0 && html`<section class="sect">
       <div class="sech"><span class="lab">${t("recentSearches")}</span>
@@ -603,7 +603,7 @@ export function Rooms({ onOut }) {
   const time = sel ? `${hm(sel.from)}–${hm(sel.to)}` : "";
 
   return html`<main class="screen flow">
-    <${Head} kicker=${t("tools")} title=${t("freeRooms")} />
+    <${Head} kicker=${t("search")} title=${t("freeRooms")} />
     <${Failure} error=${stateError || dayError || ownError} />
     <div class="panes"><div class="pane-a">
     ${state && building && html`

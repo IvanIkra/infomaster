@@ -154,6 +154,8 @@ func TestOverview(t *testing.T) {
 	if h.read("/feed")["problems"] != int64(4) || h.read("/news")["problems"] != int64(4) {
 		t.Fatal("the status dot")
 	}
+	// The home's attention block lists them, each with its screen (D124).
+	sameJSON(t, "feed attention", h.read("/feed")["attention"], seen["attention"])
 }
 
 func TestSettingsJournaledWithUndo(t *testing.T) {
