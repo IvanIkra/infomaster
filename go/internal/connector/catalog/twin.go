@@ -263,6 +263,10 @@ func (c *Catalog) tgSearchPosts(tc *tools.Context, args map[string]any) (tools.O
 	if useErr := ctl.Use(twinctl.Search, 1); useErr != nil {
 		return tools.Output{}, useErr
 	}
+	if tgerr.Is(err, "PREMIUM_ACCOUNT_REQUIRED") {
+		return tools.Output{}, refuse("Telegram searches the text of posts only for a Premium account, and the " +
+			"twin has none: search one #hashtag, or find channels with tg_search and read them with tg_history")
+	}
 	if err != nil {
 		return tools.Output{}, failed(ctl, twinctl.Search, err)
 	}
@@ -818,7 +822,7 @@ func (c *Catalog) tgDownloadBulk(tc *tools.Context, args map[string]any) (tools.
 	if len(ids) > 0 {
 		out.Undo = steps(step("remove_material", "ids", ids))
 	} else {
-		out.Undo = steps()
+		out.Undo, out.Unchanged = steps(), true // nothing taken: no journal line
 	}
 	return out, nil
 }

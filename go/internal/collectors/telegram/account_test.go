@@ -1,6 +1,10 @@
 package telegram
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/gotd/td/tg"
+)
 
 func TestParseRef(t *testing.T) {
 	cases := map[string]Ref{
@@ -27,5 +31,20 @@ func TestParseRef(t *testing.T) {
 		if got, err := ParseRef(bad); err == nil {
 			t.Errorf("%q: %+v, want an error", bad, got)
 		}
+	}
+}
+
+// A chat with several usernames has them in Usernames only: the first active one is its username.
+func TestUsernameOfMany(t *testing.T) {
+	channel := &tg.Channel{ID: 5, Title: "Конспекты", Usernames: []tg.Username{{Username: "old_notes"},
+		{Username: "notes_main", Active: true}, {Username: "notes_more", Active: true}}}
+	if name := Username(channel); name == nil || *name != "notes_main" {
+		t.Fatalf("username %v", name)
+	}
+	if name := Username(&tg.Channel{ID: 6, Username: "plain"}); name == nil || *name != "plain" {
+		t.Fatalf("username %v", name)
+	}
+	if name := Username(&tg.Channel{ID: 7}); name != nil {
+		t.Fatalf("username %v", *name)
 	}
 }

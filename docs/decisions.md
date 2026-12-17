@@ -741,7 +741,8 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   the cheat sheet by the model (a wrong grade from a misread is worse than a formula set once).
 - **D120. The twin's account in Claude's hands, 17.12.2026.** The twin is a separate Telegram account, and the owner
   gives it to Claude whole: the connector's tools search Telegram (`tg_search`; `tg_search_posts`, public posts by
-  `channels.searchPosts`: a #hashtag is free, full text while Telegram's free searches last, never paid with Stars),
+  `channels.searchPosts`: a #hashtag is free; full text Telegram gives only to a Premium account, which the twin has
+  not, so the tool refuses it with what to do instead; never paid with Stars),
   show a chat or an invite link without joining (`tg_chat_info`, with its pinned messages in full), join and leave
   (`tg_join`, `tg_leave`), read any chat the twin is in or a public one without joining, at any depth
   (`tg_history`: straight from Telegram, not stored, so the 14 days and the batches stay as they are), and take files

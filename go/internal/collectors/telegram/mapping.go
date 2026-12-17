@@ -130,11 +130,18 @@ func ChatTitle(entity any) string {
 // Username is the entity's username for t.me links; nil without one.
 func Username(entity any) *string {
 	var name string
+	var more []tg.Username
 	switch e := entity.(type) {
 	case *tg.User:
-		name = e.Username
+		name, more = e.Username, e.Usernames
 	case *tg.Channel:
-		name = e.Username
+		name, more = e.Username, e.Usernames
+	}
+	// A chat with several usernames (or a bought one) has them in Usernames and none in Username.
+	for _, u := range more {
+		if name == "" && u.Active {
+			name = u.Username
+		}
 	}
 	if name == "" {
 		return nil

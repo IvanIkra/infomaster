@@ -695,8 +695,8 @@ Not exposed: the secrets of `.env`, the twin's login and logout, the HSE App X l
 prices (a lower price would raise the limit too), anything of the summaries.
 
 **The twin's tools** (D120, `internal/twinctl` and `catalog/twin.go`). The twin's account is Claude's to use:
-`tg_search` (Telegram's global search), `tg_search_posts` (public posts: a #hashtag free, full text while the free
-searches last, never paid), `tg_chat_info` (a chat or an invite link without joining, pinned messages in full),
+`tg_search` (Telegram's global search), `tg_search_posts` (public posts: a #hashtag free; full text only for a
+Premium account, which the twin has not, and never paid), `tg_chat_info` (a chat or an invite link without joining, pinned messages in full),
 `tg_history` (any chat the twin is in, or a public one, at any depth, read from Telegram and not stored) are reads;
 `tg_join`, `tg_leave`, `tg_download` and `tg_download_bulk` (files into the library, each message once) are writes
 with undo. A joined chat is off until `update_chat_settings` enables it. The server holds the limits (joins 5 an hour

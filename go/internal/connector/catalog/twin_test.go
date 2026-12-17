@@ -83,6 +83,9 @@ func (a *fakeAccount) SearchPeers(_ context.Context, query string, limit int) ([
 }
 
 func (a *fakeAccount) SearchPosts(_ context.Context, query string, limit int) (*telegram.Posts, error) {
+	if query == "без премиума" {
+		return nil, tgerr.New(400, "PREMIUM_ACCOUNT_REQUIRED")
+	}
 	if query == "платный" {
 		return &telegram.Posts{Remains: 0, WaitTill: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)},
 			telegram.ErrPaidSearch
@@ -335,10 +338,12 @@ func TestTwinDownloadBulk(t *testing.T) {
 	undone := f.data("tg_download_bulk", map[string]any{"chat": "@matan_notes", "kind": "pdf",
 		"since": "2025-10-22"})
 	equal(t, len(list(undone["added"])), 4) // the undo removed them: they come again
+	before := must(f.conn.Changes.Recent(1, ""))[0].ID
 	again := f.data("tg_download_bulk", map[string]any{"chat": "@matan_notes", "kind": "pdf",
 		"since": "2025-10-22"})
 	equal(t, len(list(again["added"])), 0)
 	equal(t, again["already_in_library"], float64(4))
+	equal(t, must(f.conn.Changes.Recent(1, ""))[0].ID, before) // nothing taken: no «Took 0» in the journal
 	items := f.data("list_materials", map[string]any{})
 	check(t, strings.Contains(fmt.Sprint(items), "lecture-250.pdf"), "not in the library: %v", items)
 
@@ -435,4 +440,16 @@ func TestTwinForwardDraft(t *testing.T) {
 	f.undoLast()
 	equal(t, must(ctl.Draft(id)).State(f.clock.now()), "cancelled")
 	equal(t, len(twin.account.sent), 0)
+}
+
+// Post search by text says why it cannot run: no Premium, or no free search left; a hashtag goes through.
+func TestTwinSearchPosts(t *testing.T) {
+	f, _ := twinFixture(t)
+	check(t, strings.Contains(f.refused("tg_search_posts", map[string]any{"query": "без премиума"}), "Premium"),
+		"no Premium")
+	check(t, strings.Contains(f.refused("tg_search_posts", map[string]any{"query": "платный"}),
+		"2026-12-18T12:00:00"), "the next free search")
+	tagged := f.data("tg_search_posts", map[string]any{"query": "#матанализ"})
+	_, counted := tagged["free_searches_left"]
+	equal(t, counted, false)
 }

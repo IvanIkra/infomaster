@@ -44,7 +44,8 @@ func (c *gotdClient) SearchPeers(ctx context.Context, query string, limit int) (
 			out = append(out, PeerOf(entity))
 		}
 	}
-	return out, nil
+	// Telegram gives up to limit of the twin's own chats and up to limit of the others.
+	return out[:min(len(out), limit)], nil
 }
 
 func (c *gotdClient) SearchPosts(ctx context.Context, query string, limit int) (*Posts, error) {
@@ -277,8 +278,10 @@ func (c *gotdClient) Page(ctx context.Context, chatID int64, q Page) ([]Msg, err
 		if filter == nil {
 			filter = &tg.InputMessagesFilterEmpty{}
 		}
+		// No MinDate: with it Telegram left out the oldest match of the range (a test on 17.12.2026 lost one file
+		// of two, and the only one of a day); the caller stops at the first message older than Since instead.
 		result, err = c.u.API().MessagesSearch(ctx, &tg.MessagesSearchRequest{Peer: p.InputPeer(), Q: q.Text,
-			Filter: filter, MinDate: unix(q.Since), MaxDate: unix(q.Until), OffsetID: q.OffsetID, Limit: limit})
+			Filter: filter, MaxDate: unix(q.Until), OffsetID: q.OffsetID, Limit: limit})
 	}
 	if err != nil {
 		return nil, err
