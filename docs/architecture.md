@@ -108,7 +108,8 @@ The rule: collectors never call the LLM, and processing never goes to the networ
 - Only messages from enabled chats reach the database. Albums (`grouped_id`) are glued together; replies and forwards
   keep their context.
 - Files are downloaded on demand: PDFs for problem sheets (§6.3), images only if the chat has "read images" on.
-- The twin **writes nothing** to chats. Everything outgoing is sent by the bot (D15).
+- The twin **writes nothing** to chats on its own. Everything the service sends goes by the bot (D15); Claude joins,
+  leaves and reads through the twin (D120), and its sends will need the owner's approval.
 
 **Chat settings:**
 
@@ -692,6 +693,16 @@ with the same checks and the same side effects (the reminders rescheduled), so n
 
 Not exposed: the secrets of `.env`, the twin's login and logout, the HSE App X login, the LLM limit and the model
 prices (a lower price would raise the limit too), anything of the summaries.
+
+**The twin's tools** (D120, `internal/twinctl` and `catalog/twin.go`). The twin's account is Claude's to use:
+`tg_search` (Telegram's global search), `tg_search_posts` (public posts: a #hashtag free, full text while the free
+searches last, never paid), `tg_chat_info` (a chat or an invite link without joining, pinned messages in full),
+`tg_history` (any chat the twin is in, or a public one, at any depth, read from Telegram and not stored) are reads;
+`tg_join`, `tg_leave`, `tg_download` and `tg_download_bulk` (files into the library, each message once) are writes
+with undo. A joined chat is off until `update_chat_settings` enables it. The server holds the limits (joins 5 an hour
+and 20 a day, none from 400 chats on; leaves 10, searches 30, 3000 messages and 500 MB an hour; 50 files a bulk call)
+and the pauses of a FLOOD_WAIT over 60 s; a call over them is refused with `retry_after`, and `get_status` shows the
+counts (`twin_control`). The twin's session and account settings are never in a tool.
 
 **Library tools** (`connector/library.py`, stage 14, D58). Registered when the public app holds the library
 (`library.links.add_routes` runs before the connector attaches). They serve §6.8's processing from two kinds of
@@ -1351,6 +1362,10 @@ own; Claude is an optional door, not the brain (D53).
 - Stage 23: the course grade over several gradebooks (13.12.2026, D119): a course formula set through the connector,
   evaluated with the gradebooks' engine, the hero, the lens's tile and the calculator on it. No new tables: one
   setting.
+- Stage 24: the twin's account in Claude's hands (17.12.2026, D120). Step 1: search, chat cards, joining and leaving,
+  history at any depth, files into the library, the server's limits and pauses (`twin_usage` — a new table). Step 2
+  (next): sending and forwarding by drafts the owner approves in the web app or the bot. Step 3: the limits in the
+  web app's settings.
 
 No agent runs on the server: when the code needs changing, Claude Code connects over SSH.
 

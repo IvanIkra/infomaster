@@ -45,6 +45,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/pyjson"
 	"github.com/IvanIkra/infomaster/go/internal/settings"
 	"github.com/IvanIkra/infomaster/go/internal/store"
+	"github.com/IvanIkra/infomaster/go/internal/twinctl"
 )
 
 const publicURL = "https://infomaster.example.ts.net"
@@ -228,8 +229,12 @@ func TestListingIsPythons(t *testing.T) {
 	f.services.Reminders = reminders.New(f.store, f.merged, f.settings)
 	f.services.Links = must(links.New(f.store, must(library.New(f.store, t.TempDir())), publicURL))
 	f.services.Directory = directory.New(directory.NewFake(), f.schedule, f.clock.now)
+	f.services.Control = twinctl.New(f.store, &fakeTwin{account: newFakeAccount()}, f.clock.now)
 	f.register()
 	listed := f.conn.Registry.Listing()
+	if os.Getenv("WRITE_TOOLS_JSON") != "" {
+		noErr(t, os.WriteFile("testdata/tools.json", []byte(must(pyjson.Dumps(httpx.PyValue(listed)))), 0o644))
+	}
 	equal(t, must(pyjson.Dumps(httpx.PyValue(listed))), string(must(os.ReadFile("testdata/tools.json"))))
 	state := must(f.conn.State())
 	tools := state.Get("tools").(httpx.Object)

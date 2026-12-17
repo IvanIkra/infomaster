@@ -951,6 +951,7 @@ not journaled (nj).
 | edit_sheet, delete_sheet, join_sheet (W d), update_pdf_limits (W d i) | | settings and sheets |
 | update_grade_settings (W d), add_gradebook (W), remove_gradebook (W d), update_gradebook (W d i), read_gradebook_now (W i), set_tab_layout (W d i), reset_tab_layout (W d), add_grade (W), change_grade (W d i), delete_grade (W d) | | grades |
 | get_course_formula (read), set_course_formula (W d i), link_course_formula (W d i) | | grades; Go only (D119) |
+| tg_search, tg_search_posts, tg_chat_info, tg_history (read); tg_join (W), tg_leave (W d), tg_download (W), tg_download_bulk (W) | | the twin's control (`tg_download*` also the library); Go only (D120) |
 
 The course formula tools (D119) take `course` (the abbreviation). `set_course_formula {course, components, round?}`
 replaces the formula (`components: []` removes it) and checks that every linked part is a tab and column of one of
@@ -958,6 +959,15 @@ the course's gradebooks. `link_course_formula {course, part, sheet_id?, tab?, co
 or unlinks it. All three answer `{"course", "gradebooks": [{"sheet_id", "name"}], "formula", "now", "best",
 "components": [{"name", "brings", "parts": [{"name", "value", "best", "pending", "broken"?}]}], "weights_sum"}`
 (`get_course_formula` adds `untrusted`; `formula` alone, null, when none is set).
+
+The twin's tools (D120) take `chat` as a username, a t.me link (to a chat or a message), an invite link or a marked
+id the twin has met. Reads answer with `untrusted`; a chat is `{"id", "kind", "title", "username", "link", "members",
+"member"}`, a message `{"id", "at", "sender", "sender_id", "text", "reply_to"?, "forward"?, "files"?, "pinned"?,
+"link"?}` with hidden links spelled out in `text`. `tg_history {chat, limit?, offset_id?, since?, until?, text?,
+pinned_only?}` gives `messages` and `next_offset_id`. `tg_join` answers `{"joined", "enabled": false, "note",
+"suggested_by_telegram_text"}` (or `{"requested": true, ...}` without an undo) and is undone by `tg_leave {chat_id}`;
+`tg_download` and `tg_download_bulk` by `remove_material`. A limit or a pause is refused with `retry_after: N s`.
+`get_status` adds `twin_control`: `{"last_hour", "last_day", "limits", "paused"}`.
 
 `connector/library.py:512-620` (only when the library is wired; fragments at `:496-509`):
 

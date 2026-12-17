@@ -257,3 +257,10 @@ create table if not exists own_grades (         -- the owner's grades (D44): add
     sheet_value real,           -- the sheet's grade when it was changed: once the sheet changes it, the sheet wins
     created_at text not null    -- or changed: new for Tablo from then
 );
+create table if not exists twin_usage (         -- what Claude did with the twin's account (D120): the limits' count
+    id integer primary key,
+    kind text not null,         -- join, leave, search, history, download, send
+    at text not null,           -- UTC, ISO 8601
+    amount integer not null     -- 1 an action; messages read; bytes downloaded
+);
+create index if not exists twin_usage_at on twin_usage(kind, at);

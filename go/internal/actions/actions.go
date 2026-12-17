@@ -44,6 +44,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/processing/schedule"
 	"github.com/IvanIkra/infomaster/go/internal/processing/subjects"
 	"github.com/IvanIkra/infomaster/go/internal/settings"
+	"github.com/IvanIkra/infomaster/go/internal/twinctl"
 )
 
 // The limits of the owner's fields.
@@ -100,7 +101,8 @@ type Services struct {
 	Reminders    *reminders.Reminders
 	Library      *library.Library // with Links: the library's signed links and the connector's library tools
 	Links        *links.Links
-	Files        *files.Files // the files of chat messages Claude asks for (D117); nil: none
+	Files        *files.Files     // the files of chat messages Claude asks for (D117); nil: none
+	Control      *twinctl.Control // the twin's account in Claude's hands (D120); nil: none
 }
 
 // Actions are the owner's actions over the services.

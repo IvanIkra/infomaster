@@ -66,6 +66,7 @@ import (
 	"github.com/IvanIkra/infomaster/go/internal/pytext"
 	"github.com/IvanIkra/infomaster/go/internal/settings"
 	"github.com/IvanIkra/infomaster/go/internal/store"
+	"github.com/IvanIkra/infomaster/go/internal/twinctl"
 	"github.com/IvanIkra/infomaster/go/internal/web"
 	"github.com/IvanIkra/infomaster/go/internal/web/passkey"
 )
@@ -112,6 +113,7 @@ type Service struct {
 	Inbox           *inbox.Inbox
 	ChatSettings    *settings.ChatSettings
 	Twin            *telegram.Twin
+	TwinControl     *twinctl.Control // the twin's account in Claude's hands (D120)
 	News            *news.News
 	Deadlines       *deadlines.Deadlines
 	Subjects        *subjects.Subjects
@@ -192,6 +194,7 @@ func (s *Service) build(options Options) error {
 	s.ChatSettings = settings.NewChats(st)
 	s.Twin = telegram.New(env, s.Inbox, s.ChatSettings, telegram.SessionPath(s.DataDir), s.toSystem)
 	s.Twin.NotifyLogin = s.twinNotice
+	s.TwinControl = twinctl.New(st, s.Twin, nil)
 	s.News, s.Deadlines = news.Open(st), deadlines.Open(st)
 	s.Subjects = subjects.New(st, s.LLM)
 	s.Ruz = ruz.New(env.RuzICalURL, st)
@@ -367,7 +370,7 @@ func (s *Service) ports() {
 		Directory: s.Directory,
 		Settings:  s.Settings, Sheets: s.SheetPublisher, Grades: s.Grades, Twin: s.Twin, Calendar: s.Calendar,
 		Reminders: s.Reminders, Links: s.Links, // the links' routes come with it
-		Files: s.Files,
+		Files: s.Files, Control: s.TwinControl,
 	})
 	catalog.Register(s.Connector, s.Actions) // the tools, before the port serves
 	s.Connector.Attach(mux, s.Actions)       // the MCP connector (§8.5)

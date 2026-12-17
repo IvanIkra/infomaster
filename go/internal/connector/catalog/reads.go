@@ -70,6 +70,9 @@ func (c *Catalog) runs() map[string]tools.Run {
 		"delete_document": c.deleteDocument, "search_people": c.searchPeople, "get_hse_timetable": c.getHseTimetable,
 		"find_free_rooms": c.findFreeRooms, "get_message_file": c.getMessageFile,
 		"add_message_file_to_library": c.addMessageFileToLibrary,
+		"tg_search":                   c.tgSearch, "tg_search_posts": c.tgSearchPosts, "tg_chat_info": c.tgChatInfo, "tg_join": c.tgJoin,
+		"tg_leave": c.tgLeave, "tg_history": c.tgHistory, "tg_download": c.tgDownload,
+		"tg_download_bulk": c.tgDownloadBulk,
 	}
 }
 
@@ -189,8 +192,16 @@ func (c *Catalog) getStatus(_ *tools.Context, _ map[string]any) (tools.Output, e
 	if err != nil {
 		return tools.Output{}, err
 	}
-	return tools.Result(httpx.Object{{Key: "untrusted", Value: UntrustedStatus},
-		{Key: "needs_attention", Value: found}, {Key: "sources", Value: statuses}, {Key: "llm", Value: budget}}), nil
+	data := httpx.Object{{Key: "untrusted", Value: UntrustedStatus},
+		{Key: "needs_attention", Value: found}, {Key: "sources", Value: statuses}, {Key: "llm", Value: budget}}
+	if c.A.Control != nil { // the twin's account in Claude's hands (D120): counts, limits and pauses
+		control, err := c.A.Control.Status()
+		if err != nil {
+			return tools.Output{}, err
+		}
+		data = append(data, httpx.Field{Key: "twin_control", Value: control})
+	}
+	return tools.Result(data), nil
 }
 
 func (c *Catalog) listDeadlines(_ *tools.Context, args map[string]any) (tools.Output, error) {

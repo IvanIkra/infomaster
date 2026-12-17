@@ -82,6 +82,7 @@ func Register(conn *connector.Connector, a *actions.Actions) *Catalog {
 		"update_pdf_limits": settings && sheets,
 		"get_message_file":  a.Files != nil, "add_message_file_to_library": a.Files != nil,
 		"search_people": a.Directory != nil, "get_hse_timetable": a.Directory != nil, "find_free_rooms": a.Directory != nil,
+		"tg_download": library && a.Control != nil, "tg_download_bulk": library && a.Control != nil,
 	}
 	for _, name := range []string{"list_grades", "get_gradebook", "update_grade_settings", "add_gradebook",
 		"remove_gradebook", "update_gradebook", "read_gradebook_now", "set_tab_layout", "reset_tab_layout",
@@ -99,7 +100,7 @@ func Register(conn *connector.Connector, a *actions.Actions) *Catalog {
 	for i := range specs {
 		s := &specs[i]
 		on, conditional := wired[s.name]
-		if s.part == "library" && !library || conditional && !on {
+		if s.part == "library" && !library || s.part == "twin" && a.Control == nil || conditional && !on {
 			continue
 		}
 		run, ok := runs[s.name]

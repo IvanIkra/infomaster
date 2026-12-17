@@ -739,6 +739,24 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   the teacher adds a column before it. Without a formula a course with several gradebooks shows the average of works
   and says that no formula is set; each sheet's total stays with its sheet. Not chosen: reading the formula from
   the cheat sheet by the model (a wrong grade from a misread is worse than a formula set once).
+- **D120. The twin's account in Claude's hands, 17.12.2026.** The twin is a separate Telegram account, and the owner
+  gives it to Claude whole: the connector's tools search Telegram (`tg_search`; `tg_search_posts`, public posts by
+  `channels.searchPosts`: a #hashtag is free, full text while Telegram's free searches last, never paid with Stars),
+  show a chat or an invite link without joining (`tg_chat_info`, with its pinned messages in full), join and leave
+  (`tg_join`, `tg_leave`), read any chat the twin is in or a public one without joining, at any depth
+  (`tg_history`: straight from Telegram, not stored, so the 14 days and the batches stay as they are), and take files
+  into the library (`tg_download`, `tg_download_bulk`, each message once). Two models share the account: the
+  service's own reads every message of the enabled chats in the background; the connector's Claude acts only when
+  asked. A chat joined is off until `update_chat_settings` enables it. The limits are the server's, not Claude's
+  (`internal/twinctl`): joins 5 an hour and 20 a day, none from 400 chats on, leaves 10, searches 30, 3000 messages
+  read and 500 MB downloaded an hour, 50 files a bulk call; a call over them is refused with `retry_after`. A
+  FLOOD_WAIT up to 60 s is waited out (the client's middleware), a longer one pauses that kind of action; the counts
+  and pauses are in `get_status` (`twin_control`). Every change is journaled with its undo (a join is undone by
+  leaving, a download by removing the item); a join whose link was in Telegram text Claude read within the hour is
+  marked so in the journal. The twin's session, logins and account settings are never in a tool. Sending and
+  forwarding come next, by drafts the owner approves in the web app or the bot, never by Claude itself (D15 holds
+  until then). The owner's own account is another matter, for later: what Claude may read and send there is decided
+  apart.
 
 - **D118. PDF pages as images for Claude, 11.12.2026.** A scan or a page of formulas has no readable PDF text, and
   the connector could not give a page as a picture. The sandboxed TeX builder (D84) now also draws pages: `POST
