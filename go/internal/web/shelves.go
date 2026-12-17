@@ -243,7 +243,7 @@ func (c *call) fileURL(version *SheetVersion) (any, error) {
 }
 
 // shelfHome is the shelves' entry: how many sheets, those to hand in (D90) by date, what waits in the inbox, and the
-// courses with raw material.
+// courses with something on their shelves: the sheets, the knowledge base and the raw material of each (D122).
 func shelfHome(c *call) error {
 	data, err := c.data()
 	if err != nil {
@@ -253,7 +253,15 @@ func shelfHome(c *call) error {
 	if err != nil {
 		return err
 	}
-	courses := []httpx.Object{}
+	// The shelves by course (D122): each course's sheets, knowledge base and raw material together.
+	type shelf struct{ items, fresh, documents, sheets int64 }
+	byKey := map[string]*shelf{}
+	at := func(key string) *shelf {
+		if byKey[key] == nil {
+			byKey[key] = &shelf{}
+		}
+		return byKey[key]
+	}
 	inbox := int64(0)
 	if lib := data.Library; lib != nil {
 		listed, err := lib.Courses()
@@ -266,13 +274,10 @@ func shelfHome(c *call) error {
 				return err
 			}
 			if key != "" && !archived[key] && (course.Items > 0 || course.Documents > 0) {
-				title, err := data.Title(key)
-				if err != nil {
-					return err
-				}
-				courses = append(courses, httpx.Object{{Key: "key", Value: key}, {Key: "title", Value: title},
-					{Key: "items", Value: course.Items}, {Key: "new", Value: course.New},
-					{Key: "documents", Value: course.Documents}})
+				one := at(key)
+				one.items += course.Items
+				one.fresh += course.New
+				one.documents += course.Documents
 			}
 		}
 		if inbox, err = lib.InboxCount(); err != nil {
@@ -281,6 +286,7 @@ func shelfHome(c *call) error {
 	}
 	var sheets any
 	due := []httpx.Object{}
+	loose := 0 // the sheets of no known course: the list of all of them shows them
 	if c.app.Parts.Sheets != nil {
 		listed, keys, err := c.entries()
 		if err != nil {
@@ -291,14 +297,58 @@ func shelfHome(c *call) error {
 			if archived[keys[i]] {
 				continue // an archived course's sheets are in its lens (D91)
 			}
+			if keys[i] == "" {
+				loose++
+			} else {
+				at(keys[i]).sheets++
+			}
 			if work, _ := entry.Get("work").(httpx.Object); work != nil && work.Get("state") == "open" {
 				due = append(due, entry)
 			}
 		}
 		sort.SliceStable(due, func(i, j int) bool { return workDue(due[i]) < workDue(due[j]) })
 	}
+	// The lenses' courses in their order, then the others by title.
+	lenses, err := data.Courses()
+	if err != nil {
+		return err
+	}
+	rank := map[string]int{}
+	for i, course := range lenses {
+		rank[course.Key] = i
+	}
+	type titled struct {
+		key, title string
+		one        *shelf
+	}
+	order := []titled{}
+	for key, one := range byKey {
+		title, err := data.Title(key)
+		if err != nil {
+			return err
+		}
+		order = append(order, titled{key, title, one})
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		ri, iok := rank[order[i].key]
+		rj, jok := rank[order[j].key]
+		if iok != jok {
+			return iok
+		}
+		if iok && ri != rj {
+			return ri < rj
+		}
+		return order[i].title < order[j].title
+	})
+	courses := []httpx.Object{}
+	for _, course := range order {
+		courses = append(courses, httpx.Object{{Key: "key", Value: course.key}, {Key: "title", Value: course.title},
+			{Key: "items", Value: course.one.items}, {Key: "new", Value: course.one.fresh},
+			{Key: "documents", Value: course.one.documents}, {Key: "sheets", Value: course.one.sheets}})
+	}
 	return c.jsonLang(httpx.Object{{Key: "library", Value: data.Library != nil}, {Key: "inbox", Value: inbox},
-		{Key: "sheets", Value: sheets}, {Key: "due", Value: due}, {Key: "courses", Value: courses}})
+		{Key: "sheets", Value: sheets}, {Key: "loose", Value: loose}, {Key: "due", Value: due},
+		{Key: "courses", Value: courses}})
 }
 
 // orNil is a text, or null when empty: a plain value, so that the entry's fields compare as strings.

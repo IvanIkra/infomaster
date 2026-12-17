@@ -739,6 +739,12 @@ The move happens in one step (D35). First stop Tablo and copy the data (`import-
   the teacher adds a column before it. Without a formula a course with several gradebooks shows the average of works
   and says that no formula is set; each sheet's total stays with its sheet. Not chosen: reading the formula from
   the cheat sheet by the model (a wrong grade from a misread is worse than a formula set once).
+- **D122. The shelves by course, 17.12.2026.** The shelves' screen mixed kinds: the sheets of every course in one list,
+  the raw material by course, and the knowledge base nowhere but in a course's lens. Now it is by course, as the owner
+  chose: «To hand in» and the inbox on top, then each course with its sheets, its knowledge base and its raw material
+  (only the shelves it has something on), the lenses' courses first; «All problem sheets» stays last for its search
+  and the sheets of no course. Not chosen: sections by kind with the courses inside (the owner looks for a course's
+  things together).
 - **D121. The search screen back instead of the tools menu, 17.12.2026.** Amends D114. A dropdown in the corner of
   the header was awkward on the phone, and the owner asked for the screen as it was: the feed's magnifier opens the
   search screen again (`#/find`), with the favourites, the free rooms, the cards opened last and my teachers on it, and

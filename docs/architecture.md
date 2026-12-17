@@ -932,8 +932,11 @@ needs the owner (`problems` in the feed):
 **Shelves** (step 16.8, D67, `web/shelves.py`): the problem sheets, the library's raw material and its inbox, behind
 the books button in the feed's header (a mark counts the inbox) and the course lens's «Sheets» and «Raw» shelves:
 
-- `GET /web/api/shelf`: what the entry shows: the sheets' count, the sheets to hand in by date (`due`, D90), the
-  inbox's count and the courses with material;
+- `GET /web/api/shelf`: what the entry shows: the sheets' count and those of no course (`loose`), the sheets to hand
+  in by date (`due`, D90), the inbox's count and the courses by course (D122): each with its sheets, documents of the
+  knowledge base and raw items (`sheets`, `documents`, `items`, `new`), the lenses' courses first. The screen shows
+  «To hand in» and the inbox on top, then each course with the shelves it has something on (sheets, knowledge base,
+  raw material), and «All problem sheets» last;
 - `GET /web/api/shelf/sheets[?course=<key>]`: the sheets of a course (a lens's key) or all of them, each with its
   versions' count, due date (marked when it is a guess), source and state (not read yet, failed), `pdf` (the newest
   version's) and `work` (D90): `state` open, done, past or none, the deadline's `uid`, `due`, `overdue` and `submit`;

@@ -18,7 +18,8 @@ const TEXTS = {
   sheetsN: ["{n} sheets", "листочков: {n}"],
   noSheets: ["No sheets yet.", "Листочков пока нет."],
   rawTitle: ["Raw material", "Сырьё"],
-  rawCourses: ["Raw material by course", "Сырьё по курсам"],
+  allSheets: ["All problem sheets", "Все листочки"],
+  looseN: ["{n} of no course", "без курса: {n}"],
   itemsN: ["{n} items", "записей: {n}"],
   newN: ["{n} new", "новых: {n}"],
   noItems: ["Nothing here yet.", "Здесь пока пусто."],
@@ -196,24 +197,31 @@ const Row = ({ onClick, href, title, sub, aside, lead }) => {
 
 // --- the entry --------------------------------------------------------------------------------------------------
 
+// The shelves by course (D122): what to hand in and the inbox on top, then each course with its sheets, its knowledge
+// base and its raw material, the shelves it has something on; the list of all the sheets last, for its search.
 export function ShelfHome({ onOut }) {
   const { data, error } = useLoad("/shelf", onOut);
+  const at = (path, key) => `#/${path}?course=${encodeURIComponent(key)}`;
   return html`<${Screen} title=${s("shelves")} back="#/" error=${error}>
     ${data && html`
       ${data.due && data.due.length > 0 && html`<h2>${s("toHandIn")}</h2><${SheetRows} sheets=${data.due} />`}
-      <div class="box list">
-        ${data.library && html`<${Row} href="#/inbox" title=${s("inboxRow")}
-          sub=${data.inbox ? s("inboxN", { n: data.inbox }) : s("inboxEmpty")}
-          aside=${data.inbox > 0 && html`<span class="count">${data.inbox}</span>`} />`}
-        ${data.sheets !== null && html`<${Row} href="#/sheets" title=${s("sheetsTitle")}
-          sub=${s("sheetsN", { n: data.sheets })} />`}
-      </div>
-      ${data.library && html`<h2>${s("rawCourses")}</h2>
-        <div class="box list">${data.courses.some((c) => c.items > 0) ? data.courses.filter((c) => c.items > 0)
-          .map((c) => html`<${Row} key=${c.key}
-          href=${"#/raw?course=" + encodeURIComponent(c.key)} title=${c.title}
-          sub=${[s("itemsN", { n: c.items }), c.new && s("newN", { n: c.new })].filter(Boolean).join(" · ")} />`)
-          : html`<div class="note">${s("noItems")}</div>`}</div>`}
+      ${data.library && html`<div class="box list"><${Row} href="#/inbox" title=${s("inboxRow")}
+        sub=${data.inbox ? s("inboxN", { n: data.inbox }) : s("inboxEmpty")}
+        aside=${data.inbox > 0 && html`<span class="count">${data.inbox}</span>`} /></div>`}
+      ${data.courses.map((c) => html`<section key=${c.key} class="stack" style="gap:6px"><h2>${c.title}</h2>
+        <div class="box list">
+          ${c.sheets > 0 && html`<${Row} href=${at("sheets", c.key)} lead=${mark("sheet")} title=${s("sheetsTitle")}
+            sub=${s("sheetsN", { n: c.sheets })} />`}
+          ${c.documents > 0 && html`<${Row} href=${at("docs", c.key)} lead=${mark("text")} title=${t("knowledge")}
+            sub=${t("docsN", { n: c.documents })} />`}
+          ${c.items > 0 && html`<${Row} href=${at("raw", c.key)} lead=${mark("file")} title=${s("rawTitle")}
+            sub=${[s("itemsN", { n: c.items }), c.new && s("newN", { n: c.new })].filter(Boolean).join(" · ")}
+            aside=${c.new > 0 && html`<span class="count">${c.new}</span>`} />`}
+        </div></section>`)}
+      ${!data.courses.length && data.library && html`<div class="note">${s("noItems")}</div>`}
+      ${data.sheets > 0 && html`<div class="box list"><${Row} href="#/sheets" title=${s("allSheets")}
+        sub=${[s("sheetsN", { n: data.sheets }), data.loose > 0 && s("looseN", { n: data.loose })].filter(Boolean)
+          .join(" · ")} /></div>`}
       ${!data.library && html`<div class="note">${s("libraryOff")}</div>`}`}
   <//>`;
 }
