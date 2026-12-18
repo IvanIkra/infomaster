@@ -603,10 +603,16 @@ func TestPorts(t *testing.T) {
 		t.Fatalf("the connector on the internal port: %d", code)
 	}
 
-	// the twin has no session: the service runs on and asks for a login
+	// the twin has no session: the service runs on and asks for a login; the twin connects in its own goroutine,
+	// so the notice may come after the ports answer
 	found := false
-	for _, line := range r.all() {
-		found = found || (line.Kind == "system" && line.Was == "twin")
+	for deadline := time.Now().Add(10 * time.Second); !found && time.Now().Before(deadline); {
+		for _, line := range r.all() {
+			found = found || (line.Kind == "system" && line.Was == "twin")
+		}
+		if !found {
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
 	if !found {
 		t.Fatalf("no login notice of the twin: %v", r.all())
